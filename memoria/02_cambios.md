@@ -40,7 +40,7 @@
 - **BD:** —
 - **Por qué:** decisiones previas a F0 (prompt §2 y §4).
 - **Cómo revertir:** —
-- **Commit:** —
+- **Commit:** `b29d9ca` ([F0/B0.3] Plantilla base MVC)
 
 ### 2026-12-05 23:53 · F0 · B0.1 · T0.1.1–T0.1.3 · Memoria
 - **Qué:** creación de la carpeta `memoria/` y de los 5 archivos de memoria a partir de `plantillas/` (con `{FECHA_INICIO}` = 2026-12-05), y de `CLAUDE.md` en la raíz desde `plantillas/CLAUDE_raiz.md`. `PROMPT_AppVentas.md` y `plantillas/` quedan en la raíz como referencia, sin modificar.
@@ -48,7 +48,7 @@
 - **BD:** —
 - **Por qué:** arranque del proyecto (prompt §8.1), tareas T0.1.1–T0.1.3.
 - **Cómo revertir:** eliminar la carpeta `memoria/` y `CLAUDE.md`.
-- **Commit:** —
+- **Commit:** `b29d9ca` ([F0/B0.3] Plantilla base MVC)
 
 ### 2026-12-05 23:53 · F0 · B0.1 · — · Memoria
 - **Qué:** se aplica la decisión `scripts_db/`: texto de T0.3.7 en Pasos, ruta en las reglas de oro y en los comandos frecuentes de `CLAUDE.md`. Se agregan en `05_instrucciones.md` (F0) las decisiones aprobadas que ajustan el prompt §8.
@@ -56,7 +56,7 @@
 - **BD:** —
 - **Por qué:** decisión del usuario (entrada anterior).
 - **Cómo revertir:** volver a `scripts bd/` en esos tres archivos y quitar el bloque de decisiones de F0.
-- **Commit:** —
+- **Commit:** `b29d9ca` ([F0/B0.3] Plantilla base MVC)
 
 ### 2026-12-05 23:53 · F0 · B0.1 · T0.3.7 · Aviso
 - **Qué:** nuevo aviso A-015: el contexto general y el prompt dicen `scripts bd/`, pero la carpeta real es `scripts_db/`. T0.3.7 marcada con `⚠️ A-015`.
@@ -64,7 +64,7 @@
 - **BD:** —
 - **Por qué:** el contexto general es inmutable; la discrepancia se documenta en Avisos (prompt §5.2).
 - **Cómo revertir:** eliminar A-015 y su marca en T0.3.7.
-- **Commit:** —
+- **Commit:** `b29d9ca` ([F0/B0.3] Plantilla base MVC)
 
 ### 2026-12-05 23:55 · F0 · B0.1 · T0.1.1–T0.1.4 · Memoria
 - **Qué:** cierre de B0.1 confirmado por el usuario: tareas marcadas ✅ y "Estado actual" actualizado (siguiente: B0.2).
@@ -72,7 +72,7 @@
 - **BD:** —
 - **Por qué:** confirmación del usuario (prompt §6.9). Sin commit propio por la excepción de F0.
 - **Cómo revertir:** desmarcar T0.1.1–T0.1.4 y restaurar "Estado actual".
-- **Commit:** — (entra en el commit de B0.3)
+- **Commit:** `b29d9ca` ([F0/B0.3] Plantilla base MVC)
 
 ### 2026-12-05 23:57 · F0 · B0.2 · T0.2.1 · Configuración
 - **Qué:** verificación inicial de herramientas.
@@ -90,7 +90,7 @@
 - **BD:** —
 - **Por qué:** T0.2.1 (prompt §8.2).
 - **Cómo revertir:** —
-- **Commit:** —
+- **Commit:** `b29d9ca` ([F0/B0.3] Plantilla base MVC)
 
 ### 2026-12-06 00:33 · F0 · B0.2 · T0.2.2–T0.2.3 · Decisión
 - **Qué:** versión de SQL Server local. Opciones: A) actualizar `SQLEXPRESS` a 2025, B) instancia nueva 2025, C) quedarse en 2022 con compatibilidad 160. El usuario desinstaló 2022 e instaló **SQL Server 2025 Express** en `.\SQLEXPRESS` (equivalente a A, sin conservar bases anteriores).
@@ -98,7 +98,7 @@
 - **BD:** — (instancia nueva, solo bases del sistema)
 - **Por qué:** A-012.
 - **Cómo revertir:** —
-- **Commit:** —
+- **Commit:** `b29d9ca` ([F0/B0.3] Plantilla base MVC)
 
 ### 2026-12-06 00:33 · F0 · B0.2 · T0.2.4 · Configuración
 - **Qué:** verificación final de herramientas.
@@ -116,7 +116,7 @@
 - **BD:** —
 - **Por qué:** T0.2.3–T0.2.4.
 - **Cómo revertir:** quitar `-C` de ambos archivos.
-- **Commit:** —
+- **Commit:** `b29d9ca` ([F0/B0.3] Plantilla base MVC)
 
 ### 2026-12-06 00:33 · F0 · B0.2 · — · Aviso
 - **Qué:** A-012 resuelto y movido a "Avisos resueltos"; marcas `⚠️ A-012` → `☑️ A-012` en B0.2, B1.1 y B7.1. La comparación de intercalación con el hosting queda anotada para B1.7/B7.1.
@@ -124,7 +124,7 @@
 - **BD:** —
 - **Por qué:** SQL Server local = 2025, igual que el hosting.
 - **Cómo revertir:** regresar A-012 a "Abierto" y restaurar las marcas.
-- **Commit:** —
+- **Commit:** `b29d9ca` ([F0/B0.3] Plantilla base MVC)
 
 ### 2026-12-06 00:37 · F0 · B0.2 · T0.2.1–T0.2.4 · Memoria
 - **Qué:** cierre de B0.2 confirmado por el usuario: tareas marcadas ✅ y "Estado actual" actualizado (siguiente: B0.3).
@@ -132,7 +132,7 @@
 - **BD:** —
 - **Por qué:** confirmación del usuario. Sin commit propio por la excepción de F0.
 - **Cómo revertir:** desmarcar T0.2.1–T0.2.4 y restaurar "Estado actual".
-- **Commit:** — (entra en el commit de B0.3)
+- **Commit:** `b29d9ca` ([F0/B0.3] Plantilla base MVC)
 
 ### 2026-12-06 00:37 · F0 · B0.3 · T0.3.1–T0.3.3 · Creación
 - **Qué:** repositorio Git (rama `main`, sin commits todavía), `.gitignore` de .NET + exclusiones (`src/AppVentas.Web/almacen/*`, `appsettings.Local.json`, `*.local.json`, `.claude/settings.local.json`). Solución `AppVentas.slnx` (formato del SDK 10), `src/AppVentas.Web` (MVC, net10.0) y `tests/AppVentas.Tests` (xUnit, con referencia a la web). Estructura de carpetas del prompt §8.3 con `.gitkeep`.
@@ -140,7 +140,7 @@
 - **BD:** —
 - **Por qué:** T0.3.1–T0.3.3.
 - **Cómo revertir:** borrar `.git/`, `.gitignore`, `AppVentas.slnx`, `src/` y `tests/`.
-- **Commit:** —
+- **Commit:** `b29d9ca` ([F0/B0.3] Plantilla base MVC)
 
 ### 2026-12-06 00:37 · F0 · B0.3 · T0.3.4–T0.3.5 · Configuración
 - **Qué:** paquetes preaprobados en la web: `Dapper` 2.1.100 y `Microsoft.Data.SqlClient` 8.0.0. LibMan CLI 3.0.114 como herramienta local (`dotnet-tools.json`). `libman.json` (proveedor jsDelivr): `bootstrap-icons@1.13.2`, `@microsoft/signalr@10.0.0` (misma versión mayor que .NET 10), `chart.js@4.6.2`, `@fontsource-variable/inter@5.3.0` (latin y latin-ext, normal e itálica, + `LICENSE` OFL en `wwwroot/fonts/inter/`, A-013). Las librerías se versionan en Git como las de la plantilla.
@@ -148,7 +148,7 @@
 - **BD:** —
 - **Por qué:** T0.3.4–T0.3.5; decisiones del 2026-12-05.
 - **Cómo revertir:** `dotnet remove package`, borrar `libman.json`, las carpetas de librerías y `dotnet-tools.json`.
-- **Commit:** —
+- **Commit:** `b29d9ca` ([F0/B0.3] Plantilla base MVC)
 
 ### 2026-12-06 00:37 · F0 · B0.3 · T0.3.6 · Configuración
 - **Qué:** `user-secrets` inicializado; `ConnectionStrings:AppVentas` local guardada ahí (Windows auth, BD `AppVentas`). `appsettings.json`: `ConnectionStrings:AppVentas` vacía, `Regional` (`es-MX`, `America/Mexico_City`, `MXN`) y `Storage:RootPath = almacen`. `Program.cs`: cultura por defecto y `UseRequestLocalization` con es-MX; `public partial class Program` para pruebas de integración. Pruebas: `appsettings.Test.json` (apunta a `AppVentas_Test`, sin secretos, copiado a la salida); `RegionalSettingsTests` (zona horaria y formato de moneda) reemplaza a `UnitTest1.cs` de la plantilla.
@@ -156,7 +156,7 @@
 - **BD:** —
 - **Por qué:** T0.3.6, A-007.
 - **Cómo revertir:** `dotnet user-secrets clear`, restaurar los archivos de la plantilla.
-- **Commit:** —
+- **Commit:** `b29d9ca` ([F0/B0.3] Plantilla base MVC)
 
 ### 2026-12-06 00:37 · F0 · B0.3 · T0.3.7 · Creación
 - **Qué:** `scripts_db/00`–`04` con encabezado (sin objetos) y `historial/`; esqueleto de `herramientas/recrear-bd.ps1` (parámetros `-Servidor`, `-Base`, `-SinDemo`, `-Forzar`; lista los scripts y no ejecuta nada; UTF-8 con BOM para PowerShell 5.1). Probado: corre y termina con código 0.
@@ -164,7 +164,7 @@
 - **BD:** —
 - **Por qué:** T0.3.7, A-015.
 - **Cómo revertir:** borrar `scripts_db/` y `herramientas/`.
-- **Commit:** —
+- **Commit:** `b29d9ca` ([F0/B0.3] Plantilla base MVC)
 
 ### 2026-12-06 00:37 · F0 · B0.3 · T0.3.8 · Aviso
 - **Qué:** `dotnet build` correcto (0 advertencias, 0 errores), pero **Smart App Control** de Windows (estado 1 = activo) bloquea la carga de `AppVentas.Tests.dll` y la ejecución de `AppVentas.Web.exe` ("An Application Control policy has blocked this file", 0x800711C7). No se puede ejecutar la app ni `dotnet test`. Nuevo aviso A-016; T0.3.8 marcada con `⚠️ A-016`.
@@ -172,7 +172,7 @@
 - **BD:** —
 - **Por qué:** bloqueo del entorno; la decisión es del usuario (configuración de seguridad del sistema).
 - **Cómo revertir:** —
-- **Commit:** —
+- **Commit:** `b29d9ca` ([F0/B0.3] Plantilla base MVC)
 
 ### 2026-12-06 00:46 · F0 · B0.3 · T0.3.1 · Decisión
 - **Qué:** repositorio remoto. Opciones: GitHub / solo local → GitHub: `https://github.com/axelramos54/AppVentas` (configurado como `origin`; estaba vacío). El usuario configuró su identidad de Git (`user.name`, `user.email`).
@@ -180,7 +180,7 @@
 - **BD:** —
 - **Por qué:** T0.3.1; regla de Git §1.12 (push después de cada commit confirmado).
 - **Cómo revertir:** `git remote remove origin`.
-- **Commit:** —
+- **Commit:** `b29d9ca` ([F0/B0.3] Plantilla base MVC)
 
 ### 2026-12-06 00:46 · F0 · B0.3 · T0.3.8 · Aviso
 - **Qué:** A-016 resuelto (el usuario desactivó Smart App Control) y movido a "Avisos resueltos"; T0.3.8 marcada `☑️ A-016`. Ronda de pruebas: `dotnet build` 0 advertencias / 0 errores; `dotnet test` 2/2 correctas; `dotnet run` → `http://localhost:5193` responde 200 ("Home Page - AppVentas.Web") y sirve Inter (licencia), Bootstrap Icons, SignalR y Chart.js con 200.
@@ -188,7 +188,7 @@
 - **BD:** —
 - **Por qué:** T0.3.8.
 - **Cómo revertir:** —
-- **Commit:** —
+- **Commit:** `b29d9ca` ([F0/B0.3] Plantilla base MVC)
 
 ### 2026-12-06 00:47 · F0 · B0.3 · T0.3.1–T0.3.9 · Memoria
 - **Qué:** cierre de B0.3 y de la Fase 0 confirmado por el usuario: tareas marcadas ✅, "Estado actual" actualizado (siguiente: B1.1). Commit `[F0/B0.3] Plantilla base MVC` (incluye B0.1 y B0.2), etiqueta `fase-0` y push a `origin`.
@@ -196,4 +196,72 @@
 - **BD:** —
 - **Por qué:** confirmación del usuario (prompt §6.9 y §7).
 - **Cómo revertir:** desmarcar T0.3.1–T0.3.9; `git tag -d fase-0`.
-- **Commit:** ver entrada siguiente (hash agregado tras el commit).
+- **Commit:** `b29d9ca` ([F0/B0.3] Plantilla base MVC) · etiqueta `fase-0`
+
+### 2026-12-06 00:55 · F1 · B1.1 · — · Decisión
+- **Qué:** decisiones de B1.1 aprobadas por el usuario (todas las recomendadas):
+  1. Repositorios con **clase base común** (solo SPs, `CancellationToken`, traducción de errores 50001–50005 a `Result`) — opciones: base común / Dapper directo.
+  2. Los **consolidados registran en `SchemaVersions` los incrementales que incluyen** (al final de `03_datos_iniciales.sql`, que corre en todo entorno) — opciones: registrar / no registrar.
+  3. `AppVentas_Test` se **recrea manualmente con `recrear-bd.ps1` antes de cada ronda**; si no existe, las pruebas fallan con un mensaje claro — opciones: manual / automático en las pruebas.
+  4. **Sin intercalación forzada** al crear la BD (igual que el hosting); las búsquedas de F2 usarán comparación sin acentos explícita — opciones: heredar / `Modern_Spanish_CI_AI`.
+- **Archivos:** —
+- **BD:** —
+- **Por qué:** presentación de B1.1 (protocolo §6.2–6.3).
+- **Cómo revertir:** —
+- **Commit:** —
+
+### 2026-12-06 00:55 · F1 · B1.1 · — · Configuración
+- **Qué:** `.gitattributes` para normalizar saltos de línea (CRLF en `.sql`, `.ps1`, `.cs`; LF en `.md`; fuentes e íconos binarios).
+- **Archivos:** `.gitattributes` (creado)
+- **BD:** —
+- **Por qué:** detalle interno anunciado en la presentación de B1.1 (advertencias LF/CRLF del commit de F0).
+- **Cómo revertir:** borrar `.gitattributes`.
+- **Commit:** —
+
+### 2026-12-06 00:58 · F1 · B1.1 · T1.1.1–T1.1.2 · BD
+- **Qué:** `00_crear_bd.sql` crea la BD de `$(NombreBD)` si no existe (sin intercalación forzada). Incremental `2026-12-06_001_F1-B1.1_base_inicial.sql`: esquemas `auth`, `catalog`, `sales`, `bot`, `logs`; tabla `dbo.SchemaVersions` (`Id` PK, `AppliedAt`, `Block`, `Description`; índice por `AppliedAt`); SPs `dbo.usp_System_Ping` y `dbo.usp_SchemaVersions_GetLatest` (`@Top` 1–100, `THROW 50002` fuera de rango). Aplicado a `AppVentas` (creada) dos veces: re-ejecutable. Consolidados `01` (esquemas + tabla), `02` (SPs) y `03` (registro de incrementales incluidos con `MERGE`, decisión B1.1) actualizados.
+- **Archivos:** `scripts_db/00_crear_bd.sql`, `scripts_db/01_base_de_datos.sql`, `scripts_db/02_procedimientos.sql`, `scripts_db/03_datos_iniciales.sql` (modificados); `scripts_db/historial/2026-12-06_001_F1-B1.1_base_inicial.sql` (creado)
+- **BD:** `AppVentas` y `AppVentas_Test` creadas en `.\SQLEXPRESS`; objetos: 5 esquemas, `dbo.SchemaVersions`, `dbo.usp_System_Ping`, `dbo.usp_SchemaVersions_GetLatest`.
+- **Por qué:** T1.1.1–T1.1.2.
+- **Cómo revertir:** `DROP PROCEDURE dbo.usp_SchemaVersions_GetLatest, dbo.usp_System_Ping; DROP TABLE dbo.SchemaVersions;` y los esquemas; o eliminar las BD.
+- **Commit:** —
+
+### 2026-12-06 00:58 · F1 · B1.1 · T1.1.3 · Creación
+- **Qué:** `herramientas/recrear-bd.ps1` funcional: valida el nombre (solo `[A-Za-z0-9_]`), solo elimina `AppVentas_Test` salvo `-Forzar`, ejecuta `00` en `master` y `01`–`04` en la BD con `sqlcmd -C -b -f 65001`, `-SinDemo` omite `04`, reporta el script que falla (código 1). Correcciones durante el bloque: BOM duplicado y la salida de `sqlcmd` mezclada con el código de retorno (ahora va a `Out-Host`). Verificado: dos ejecuciones seguidas correctas; rechaza `AppVentas` sin `-Forzar` y nombres inválidos; `AppVentas` y `AppVentas_Test` tienen los mismos 5 objetos y la misma fila en `SchemaVersions`.
+- **Archivos:** `herramientas/recrear-bd.ps1` (modificado)
+- **BD:** —
+- **Por qué:** T1.1.3.
+- **Cómo revertir:** restaurar el esqueleto de B0.3.
+- **Commit:** —
+
+### 2026-12-06 00:58 · F1 · B1.1 · T1.1.4–T1.1.5 · Creación
+- **Qué:** acceso a datos con Dapper. `Result`/`Result<T>` + `BusinessErrorCode` (50001–50005) con mensajes en español y `Detail` técnico. `ISqlConnectionFactory`/`SqlConnectionFactory` (lee `ConnectionStrings:AppVentas`; mensaje claro si falta). `RepositoryBase` (solo SPs, `CancellationToken`, timeout 30 s, traduce `SqlException` 50001–50005 a `Result`). `ISystemRepository`/`SystemRepository` (ping y versiones). DTOs `DatabasePingDto` y `SchemaVersionDto`. `IDatabaseHealthService`/`DatabaseHealthService` (nunca lanza salvo cancelación; registra la falla). Registro en DI con `AddDataAccess()` en `Program.cs`.
+- **Archivos:** `src/AppVentas.Web/Infrastructure/Result.cs`, `src/AppVentas.Web/Data/ISqlConnectionFactory.cs`, `src/AppVentas.Web/Data/DataServiceCollectionExtensions.cs`, `src/AppVentas.Web/Data/Repositories/RepositoryBase.cs`, `src/AppVentas.Web/Data/Repositories/SystemRepository.cs`, `src/AppVentas.Web/Models/Dtos/SystemDtos.cs`, `src/AppVentas.Web/Services/DatabaseHealthService.cs` (creados); `src/AppVentas.Web/Program.cs` (modificado); `.gitkeep` de `Data/Repositories`, `Services`, `Models/Dtos` (eliminados, las carpetas ya tienen archivos)
+- **BD:** —
+- **Por qué:** T1.1.4–T1.1.5; decisión 1A.
+- **Cómo revertir:** borrar los archivos creados y quitar `AddDataAccess()`.
+- **Commit:** —
+
+### 2026-12-06 00:58 · F1 · B1.1 · T1.1.6–T1.1.7 · Creación
+- **Qué:** contrato `IDevCheck` + `DevCheckResult`/`DevCheckStatus` (§1.10) y 3 *checks* de B1.1: conexión a la BD, versión de SQL Server (Ok con 17.x y compatibilidad ≥ 170; si no, Warning) y últimos scripts aplicados. Se mostrarán en `/dev` desde B1.2. Pruebas: `TestDatabaseFixture` (lee `appsettings.Test.json` + variables `APPVENTAS_*`; si falta la BD, falla con la instrucción de `recrear-bd.ps1`), 7 de integración (conexión, ping, SchemaVersions, error 50002 traducido para `@Top` 0 y 101, salud, los 3 checks en Ok) y 7 unitarias (fábrica sin cadena, rango de códigos, mensaje por defecto).
+- **Archivos:** `src/AppVentas.Web/Infrastructure/DevChecks/IDevCheck.cs`, `src/AppVentas.Web/Infrastructure/DevChecks/B1_1_DatabaseChecks.cs`, `tests/AppVentas.Tests/Integration/TestDatabaseFixture.cs`, `tests/AppVentas.Tests/Integration/B1_1_DatabaseTests.cs`, `tests/AppVentas.Tests/Unit/B1_1_DataAccessUnitTests.cs` (creados); `Infrastructure/DevChecks/.gitkeep` (eliminado)
+- **BD:** —
+- **Por qué:** T1.1.6–T1.1.7; decisión 3A.
+- **Cómo revertir:** borrar los archivos creados.
+- **Commit:** —
+
+### 2026-12-06 00:58 · F1 · B1.1 · — · Configuración
+- **Qué:** ronda de pruebas de B1.1: `recrear-bd.ps1 -Base AppVentas_Test` correcto; `dotnet build` 0 advertencias / 0 errores; `dotnet test` 16/16 correctas (incluye las 2 de B0.3); la app arranca y responde 200 con el nuevo registro en DI.
+- **Archivos:** —
+- **BD:** —
+- **Por qué:** ronda de pruebas (prompt §10.3; sin `/dev` todavía).
+- **Cómo revertir:** —
+- **Commit:** —
+
+### 2026-12-06 01:06 · F1 · B1.1 · T1.1.1–T1.1.7 · Memoria
+- **Qué:** cierre de B1.1 confirmado por el usuario: tareas marcadas ✅ y "Estado actual" actualizado (siguiente: B1.2). Commit `[F1/B1.1] Base de datos y acceso a datos` y push.
+- **Archivos:** `memoria/03_pasos.md` (modificado)
+- **BD:** —
+- **Por qué:** confirmación del usuario (prompt §6.9).
+- **Cómo revertir:** desmarcar T1.1.1–T1.1.7 y restaurar "Estado actual".
+- **Commit:** —

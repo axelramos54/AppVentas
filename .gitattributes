@@ -1,0 +1,9 @@
+# Normalización de saltos de línea (F1/B1.1)
+* text=auto
+*.sql  text eol=crlf
+*.ps1  text eol=crlf
+*.cs   text eol=crlf
+*.md   text eol=lf
+*.woff  binary
+*.woff2 binary
+*.ico   binary

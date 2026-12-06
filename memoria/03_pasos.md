@@ -11,8 +11,8 @@
 
 ## Estado actual
 
-- **Último bloque cerrado:** B0.3 — Plantilla base MVC (2026-12-06) · Fase F0 cerrada (etiqueta `fase-0`)
-- **Bloque en curso / siguiente:** B1.1 — Base de datos y acceso a datos (inicio de F1)
+- **Último bloque cerrado:** B1.1 — Base de datos y acceso a datos (2026-12-06)
+- **Bloque en curso / siguiente:** B1.2 — Hub de desarrollador `/dev`
 - **Fecha de inicio del proyecto:** 2026-12-05
 
 ---
@@ -47,13 +47,13 @@
 ## F1 — Fundamentos
 
 ### B1.1 — Base de datos y acceso a datos ☑️ A-012
-- [ ] T1.1.1 `00_crear_bd.sql` con variable `$(NombreBD)`; crear `AppVentas` y `AppVentas_Test` en local.
-- [ ] T1.1.2 Esquemas `auth`, `catalog`, `sales`, `bot`, `logs` y tabla `dbo.SchemaVersions`.
-- [ ] T1.1.3 `herramientas/recrear-bd.ps1` funcional (recrea una BD desde los scripts 00–04).
-- [ ] T1.1.4 `ISqlConnectionFactory` y base de repositorios con Dapper.
-- [ ] T1.1.5 SP `dbo.usp_System_Ping` y servicio de salud de la BD.
-- [ ] T1.1.6 Pruebas de integración: conexión y `SchemaVersions`.
-- [ ] T1.1.7 *Checks* del bloque (visibles desde B1.2).
+- [x] T1.1.1 `00_crear_bd.sql` con variable `$(NombreBD)`; crear `AppVentas` y `AppVentas_Test` en local. ✅ 2026-12-06
+- [x] T1.1.2 Esquemas `auth`, `catalog`, `sales`, `bot`, `logs` y tabla `dbo.SchemaVersions`. ✅ 2026-12-06
+- [x] T1.1.3 `herramientas/recrear-bd.ps1` funcional (recrea una BD desde los scripts 00–04). ✅ 2026-12-06
+- [x] T1.1.4 `ISqlConnectionFactory` y base de repositorios con Dapper. ✅ 2026-12-06
+- [x] T1.1.5 SP `dbo.usp_System_Ping` y servicio de salud de la BD. ✅ 2026-12-06
+- [x] T1.1.6 Pruebas de integración: conexión y `SchemaVersions`. ✅ 2026-12-06
+- [x] T1.1.7 *Checks* del bloque (visibles desde B1.2). ✅ 2026-12-06
 
 ### B1.2 — Hub de desarrollador `/dev` ⚠️ A-004
 - [ ] T1.2.1 Área `Dev`, accesible solo en `Development` (temporal).

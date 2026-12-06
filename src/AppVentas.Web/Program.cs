@@ -1,4 +1,5 @@
 using System.Globalization;
+using AppVentas.Web.Data;
 using Microsoft.AspNetCore.Localization;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -15,6 +16,7 @@ builder.Services.Configure<RequestLocalizationOptions>(options =>
 });
 
 builder.Services.AddControllersWithViews();
+builder.Services.AddDataAccess();
 
 var app = builder.Build();
 
