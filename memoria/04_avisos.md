@@ -1,0 +1,164 @@
+# Avisos — AppVentas
+
+> Notas sobre cambios que requieren **revisión futura** o que **solo se pueden probar o implementar más adelante**.
+> Se actualiza **solo cuando es necesario**. Cada vez que se crea o actualiza un aviso:
+> 1. se agrega una entrada en `02_cambios.md` (tipo `Aviso`);
+> 2. se marca la tarea afectada en `03_pasos.md` con `⚠️ A-###` (abierto) o `☑️ A-###` (resuelto).
+>
+> Revisa los avisos abiertos **al iniciar cada bloque**.
+
+---
+
+## Formato
+
+```
+### A-### · Título corto
+- **Estado:** Abierto | En revisión | Resuelto (AAAA-MM-DD)
+- **Origen:** fase/bloque donde surgió (o "Investigación previa")
+- **Afecta a:** tareas o bloques
+- **Detalle:** qué pasa y por qué importa
+- **Revisar en:** bloque, fase o condición
+- **Acción requerida:** qué hacer y quién (Claude Code / usuario)
+```
+
+---
+
+## Avisos abiertos
+
+### A-001 · Límites del plan gratuito de MonsterASP.NET
+- **Estado:** Abierto
+- **Origen:** Investigación previa (2026-12-05)
+- **Afecta a:** B1.7, B4.5, B5.3, F6, F7
+- **Detalle:** 1 sitio, 256 MB de RAM, 1 BD de 1 GB, sin envío de correo, sin tareas programadas, HTTPS por ticket, solo centro de datos en Europa. Por eso: los bots van dentro de la misma app, los archivos en disco, la recuperación de contraseña es sin correo y no hay procesos programados (la depuración de logs es manual y las estadísticas se calculan bajo demanda).
+- **Revisar en:** B1.7 y F7; antes si el usuario cambia a Premium.
+- **Acción requerida:** Claude Code respeta estas restricciones. Si el usuario cambia de plan, proponer los ajustes.
+
+### A-002 · HTTPS en el hosting se pide por ticket
+- **Estado:** Abierto
+- **Origen:** Investigación previa (2026-12-05)
+- **Afecta a:** B1.7, F6, B7.2
+- **Detalle:** Telegram y WhatsApp exigen HTTPS para los webhooks. En el plan gratuito, el certificado Let's Encrypt se solicita por ticket.
+- **Revisar en:** B1.7 (si se hace) o antes de F6.
+- **Acción requerida:** el **usuario** abre el ticket; Claude Code le recuerda cuándo hacerlo.
+
+### A-003 · WebSockets no confirmados en el hosting
+- **Estado:** Abierto
+- **Origen:** Investigación previa (2026-12-05)
+- **Afecta a:** B1.7, B3.5, B7.2
+- **Detalle:** si el servidor no admite WebSockets, SignalR cambia automáticamente a Server-Sent Events o long polling. Debe funcionar igual, pero hay que confirmarlo en producción.
+- **Revisar en:** B1.7 y B7.2.
+- **Acción requerida:** Claude Code muestra en `/dev` el transporte usado; el usuario lo verifica en producción.
+
+### A-004 · `/dev` sin autenticación hasta B1.5
+- **Estado:** Abierto
+- **Origen:** Investigación previa (2026-12-05)
+- **Afecta a:** B1.2, B1.5
+- **Detalle:** el hub `/dev` se construye antes que la autenticación. Mientras tanto solo debe responder en el entorno `Development`.
+- **Revisar en:** B1.5.
+- **Acción requerida:** Claude Code protege `/dev` con el permiso `Dev.Access` en B1.5 y resuelve este aviso.
+
+### A-005 · Costos y requisitos de WhatsApp
+- **Estado:** Abierto
+- **Origen:** Investigación previa (2026-12-05)
+- **Afecta a:** F6 (B6.3)
+- **Detalle:** desde el 1 de octubre de 2026, cada número tiene 1,000 mensajes de servicio gratis al mes (después se cobran a tarifa de utilidad) y toda plantilla de utilidad se cobra. Requiere cuenta de Meta Business, número dedicado y plantillas aprobadas. El diseño hace que el usuario siempre escriba primero; los avisos posteriores a 24 horas sí tienen costo.
+- **Revisar en:** inicio de F6.
+- **Acción requerida:** el **usuario** decide si acepta los costos y prepara la cuenta de Meta; Claude Code verifica las tarifas vigentes antes de implementar.
+
+### A-006 · Telegram: webhook o long polling, nunca ambos
+- **Estado:** Abierto
+- **Origen:** Investigación previa (2026-12-05)
+- **Afecta a:** B6.2, B7.2
+- **Detalle:** en local se usa long polling (no necesita URL pública); en producción, webhook HTTPS (puertos 443, 80, 88 u 8443, IPv4) con *secret token*. Mientras haya un webhook registrado, el polling no recibe actualizaciones.
+- **Revisar en:** B6.2 y B7.2.
+- **Acción requerida:** Claude Code configura el modo por entorno y documenta cómo cambiar entre ambos.
+
+### A-007 · Secretos fuera del repositorio
+- **Estado:** Abierto
+- **Origen:** Investigación previa (2026-12-05)
+- **Afecta a:** T0.3.6, B1.5, F6, F7
+- **Detalle:** cadenas de conexión de producción, tokens de bots y contraseñas iniciales van en `user-secrets` (local) y en la configuración del hosting (producción). Los `user-secrets` **no se suben** al publicar, así que hay que configurarlos en el host.
+- **Revisar en:** cada publicación.
+- **Acción requerida:** Claude Code da los comandos; el **usuario** escribe los valores.
+
+### A-008 · Vincular pedidos de invitado a una cuenta
+- **Estado:** Abierto
+- **Origen:** Investigación previa (2026-12-05)
+- **Afecta a:** B4.4, B6.4
+- **Detalle:** vincular pedidos solo porque el teléfono coincide permitiría ver pedidos ajenos. La vinculación segura es por código de pedido + token del ticket, o por teléfono **verificado** (por ejemplo, mediante WhatsApp en F6).
+- **Revisar en:** B4.4.
+- **Acción requerida:** Claude Code propone las opciones al usuario antes de implementar.
+
+### A-009 · Aviso de privacidad
+- **Estado:** Abierto
+- **Origen:** Investigación previa (2026-12-05)
+- **Afecta a:** B4.1, B5.3
+- **Detalle:** el sitio recopila datos personales (nombre, teléfono, correo). En México normalmente se requiere un aviso de privacidad. Claude Code **no redacta textos legales**: deja la página y el texto configurable.
+- **Revisar en:** B4.1.
+- **Acción requerida:** el **usuario** proporciona el texto.
+
+### A-010 · Scripts en la base de datos del hosting
+- **Estado:** Abierto
+- **Origen:** Investigación previa (2026-12-05)
+- **Afecta a:** B1.7, B7.1
+- **Detalle:** en MonsterASP la BD se crea desde el panel, así que **no** se ejecuta `00_crear_bd.sql`. Se ejecutan `01`, `02` y `03` conectados a esa BD (SSMS o `sqlcmd`). `04_datos_demo.sql` **nunca** va a producción.
+- **Revisar en:** cada publicación.
+- **Acción requerida:** Claude Code prepara el orden de ejecución; el usuario lo ejecuta o autoriza.
+
+### A-011 · Datos demo solo en local y pruebas
+- **Estado:** Abierto
+- **Origen:** Investigación previa (2026-12-05)
+- **Afecta a:** T2.1.4, F7
+- **Detalle:** `04_datos_demo.sql` contiene datos ficticios para probar la carga dinámica y los flujos. No debe llegar a producción.
+- **Revisar en:** F7.
+- **Acción requerida:** Claude Code mantiene la separación entre datos iniciales y demo.
+
+### A-013 · Licencia de la fuente Inter
+- **Estado:** Abierto
+- **Origen:** Investigación previa (2026-12-05)
+- **Afecta a:** T0.3.5, B1.4
+- **Detalle:** Inter usa la licencia SIL Open Font License 1.1, que permite autoalojarla; hay que incluir el archivo de licencia junto a la fuente. SF Pro (la fuente de Apple) **no** se puede usar en web.
+- **Revisar en:** B1.4.
+- **Acción requerida:** Claude Code incluye la licencia en `wwwroot/fonts/`.
+
+### A-014 · Plataforma de la pasarela de pago sin definir
+- **Estado:** Abierto
+- **Origen:** Investigación previa (2026-12-05)
+- **Afecta a:** T3.1.4, F8
+- **Detalle:** la pasarela se implementará cuando el usuario elija plataforma. Por ahora solo se prepara la estructura (interfaz, tabla, opción "Próximamente").
+- **Revisar en:** cuando el usuario lo indique.
+- **Acción requerida:** el **usuario** elige la plataforma.
+
+### A-015 · La carpeta de scripts se llama `scripts_db`, no `scripts bd`
+- **Estado:** Abierto
+- **Origen:** F0 / B0.1 (decisión del usuario, 2026-12-05)
+- **Afecta a:** T0.3.7 y todo bloque que toque la BD
+- **Detalle:** `01_contexto_general.md` (inmutable) y `PROMPT_AppVentas.md` mencionan `scripts bd/`. El usuario aprobó usar `scripts_db/` para evitar el espacio en las rutas. Donde esos archivos digan `scripts bd`, léase `scripts_db`. `CLAUDE.md`, `03_pasos.md` y `05_instrucciones.md` ya usan el nombre nuevo.
+- **Revisar en:** cada vez que se consulten el contexto general o el prompt.
+- **Acción requerida:** Claude Code usa siempre `scripts_db/`.
+
+---
+
+## Avisos resueltos
+
+*(Los avisos resueltos se mueven aquí con su fecha de resolución.)*
+
+### A-016 · Smart App Control bloquea la app y las pruebas
+- **Estado:** Resuelto (2026-12-06)
+- **Resolución:** el usuario desactivó Smart App Control. Verificado: compilación, `dotnet test` (2/2) y la app responde HTTP 200 con sus librerías.
+- **Origen:** F0 / B0.3 (2026-12-06)
+- **Afecta a:** T0.3.8 y toda ejecución local (`dotnet run`, `dotnet test`, *checks* de `/dev`)
+- **Detalle:** Windows 11 tiene Smart App Control activo. Bloquea los ejecutables y DLLs compilados localmente porque no están firmados ni tienen reputación (`0x800711C7`). La compilación funciona; la ejecución no.
+- **Revisar en:** antes de cerrar B0.3.
+- **Acción requerida:** el **usuario** decide cómo resolverlo (es una configuración de seguridad del sistema; Claude Code no la cambia).
+
+
+### A-012 · Misma versión de SQL Server en local y en el hosting
+- **Estado:** Resuelto (2026-12-06)
+- **Resolución:** el usuario desinstaló SQL Server 2022 Express e instaló **SQL Server 2025 Express (RTM 17.0.1000.7)** en `.\SQLEXPRESS`; bases del sistema con nivel de compatibilidad 170. Intercalación local: `SQL_Latin1_General_CP1_CI_AS`; la del hosting se compara en B1.7/B7.1 (todo el texto es `NVARCHAR`, así que el impacto esperado es solo en orden y comparación).
+- **Origen:** Investigación previa (2026-12-05)
+- **Afecta a:** B0.2, B1.1, B7.1
+- **Detalle:** el hosting usa SQL Server 2025. Si la instancia local es de otra versión, hay que fijar el nivel de compatibilidad y evitar funciones que no existan en ambas.
+- **Revisar en:** B0.2 y B1.1.
+- **Acción requerida:** Claude Code verifica la versión local y lo informa.
+

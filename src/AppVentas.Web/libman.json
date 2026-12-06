@@ -1,0 +1,44 @@
+{
+  "version": "3.0",
+  "defaultProvider": "jsdelivr",
+  "libraries": [
+    {
+      "library": "bootstrap-icons@1.13.2",
+      "destination": "wwwroot/lib/bootstrap-icons/",
+      "files": [
+        "font/bootstrap-icons.min.css",
+        "font/fonts/bootstrap-icons.woff",
+        "font/fonts/bootstrap-icons.woff2",
+        "LICENSE"
+      ]
+    },
+    {
+      "library": "@microsoft/signalr@10.0.0",
+      "destination": "wwwroot/lib/microsoft-signalr/",
+      "files": [
+        "dist/browser/signalr.js",
+        "dist/browser/signalr.min.js"
+      ]
+    },
+    {
+      "library": "chart.js@4.6.2",
+      "destination": "wwwroot/lib/chartjs/",
+      "files": [
+        "dist/chart.umd.js",
+        "dist/chart.umd.min.js",
+        "LICENSE.md"
+      ]
+    },
+    {
+      "library": "@fontsource-variable/inter@5.3.0",
+      "destination": "wwwroot/fonts/inter/",
+      "files": [
+        "files/inter-latin-wght-normal.woff2",
+        "files/inter-latin-wght-italic.woff2",
+        "files/inter-latin-ext-wght-normal.woff2",
+        "files/inter-latin-ext-wght-italic.woff2",
+        "LICENSE"
+      ]
+    }
+  ]
+}
