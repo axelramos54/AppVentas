@@ -1,0 +1,39 @@
+@model DevIndexViewModel
+@{
+    ViewData["Title"] = "Índice";
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div>
+        <h1 class="h3 mb-1">Hub de desarrollador</h1>
+        <p class="text-body-secondary mb-0">Estado de los checks por fase y bloque. Los resultados se guardan en memoria hasta reiniciar la app.</p>
+    </div>
+    <button type="button" class="btn btn-primary" data-dev-run data-dev-reload>
+        <i class="bi bi-play-fill" aria-hidden="true"></i> Probar todo
+    </button>
+</div>
+
+@foreach (var phase in Model.Phases)
+{
+    <section class="mb-4" aria-labelledby="fase-@phase.Id">
+        <h2 id="fase-@phase.Id" class="h5">@phase.Id — @phase.Name</h2>
+        <div class="list-group">
+            @foreach (var block in phase.Blocks)
+            {
+                <a class="list-group-item list-group-item-action d-flex flex-wrap align-items-center gap-2" href="/dev/bloque/@block.Id">
+                    <span class="fw-semibold dev-block-id">@block.Id</span>
+                    <span class="flex-grow-1">@block.Name</span>
+                    @if (block.CheckCount > 0)
+                    {
+                        <small class="text-body-secondary">@block.CheckCount @(block.CheckCount == 1 ? "check" : "checks")</small>
+                    }
+                    @if (block.LastRunLocal is not null)
+                    {
+                        <small class="text-body-secondary">· @block.LastRunLocal</small>
+                    }
+                    <partial name="_DevStatusBadge" model="@block.Status.ToString()" />
+                </a>
+            }
+        </div>
+    </section>
+}

@@ -208,7 +208,7 @@
 - **BD:** —
 - **Por qué:** presentación de B1.1 (protocolo §6.2–6.3).
 - **Cómo revertir:** —
-- **Commit:** —
+- **Commit:** `414d756` ([F1/B1.1] Base de datos y acceso a datos)
 
 ### 2026-12-06 00:55 · F1 · B1.1 · — · Configuración
 - **Qué:** `.gitattributes` para normalizar saltos de línea (CRLF en `.sql`, `.ps1`, `.cs`; LF en `.md`; fuentes e íconos binarios).
@@ -216,7 +216,7 @@
 - **BD:** —
 - **Por qué:** detalle interno anunciado en la presentación de B1.1 (advertencias LF/CRLF del commit de F0).
 - **Cómo revertir:** borrar `.gitattributes`.
-- **Commit:** —
+- **Commit:** `414d756` ([F1/B1.1] Base de datos y acceso a datos)
 
 ### 2026-12-06 00:58 · F1 · B1.1 · T1.1.1–T1.1.2 · BD
 - **Qué:** `00_crear_bd.sql` crea la BD de `$(NombreBD)` si no existe (sin intercalación forzada). Incremental `2026-12-06_001_F1-B1.1_base_inicial.sql`: esquemas `auth`, `catalog`, `sales`, `bot`, `logs`; tabla `dbo.SchemaVersions` (`Id` PK, `AppliedAt`, `Block`, `Description`; índice por `AppliedAt`); SPs `dbo.usp_System_Ping` y `dbo.usp_SchemaVersions_GetLatest` (`@Top` 1–100, `THROW 50002` fuera de rango). Aplicado a `AppVentas` (creada) dos veces: re-ejecutable. Consolidados `01` (esquemas + tabla), `02` (SPs) y `03` (registro de incrementales incluidos con `MERGE`, decisión B1.1) actualizados.
@@ -224,7 +224,7 @@
 - **BD:** `AppVentas` y `AppVentas_Test` creadas en `.\SQLEXPRESS`; objetos: 5 esquemas, `dbo.SchemaVersions`, `dbo.usp_System_Ping`, `dbo.usp_SchemaVersions_GetLatest`.
 - **Por qué:** T1.1.1–T1.1.2.
 - **Cómo revertir:** `DROP PROCEDURE dbo.usp_SchemaVersions_GetLatest, dbo.usp_System_Ping; DROP TABLE dbo.SchemaVersions;` y los esquemas; o eliminar las BD.
-- **Commit:** —
+- **Commit:** `414d756` ([F1/B1.1] Base de datos y acceso a datos)
 
 ### 2026-12-06 00:58 · F1 · B1.1 · T1.1.3 · Creación
 - **Qué:** `herramientas/recrear-bd.ps1` funcional: valida el nombre (solo `[A-Za-z0-9_]`), solo elimina `AppVentas_Test` salvo `-Forzar`, ejecuta `00` en `master` y `01`–`04` en la BD con `sqlcmd -C -b -f 65001`, `-SinDemo` omite `04`, reporta el script que falla (código 1). Correcciones durante el bloque: BOM duplicado y la salida de `sqlcmd` mezclada con el código de retorno (ahora va a `Out-Host`). Verificado: dos ejecuciones seguidas correctas; rechaza `AppVentas` sin `-Forzar` y nombres inválidos; `AppVentas` y `AppVentas_Test` tienen los mismos 5 objetos y la misma fila en `SchemaVersions`.
@@ -232,7 +232,7 @@
 - **BD:** —
 - **Por qué:** T1.1.3.
 - **Cómo revertir:** restaurar el esqueleto de B0.3.
-- **Commit:** —
+- **Commit:** `414d756` ([F1/B1.1] Base de datos y acceso a datos)
 
 ### 2026-12-06 00:58 · F1 · B1.1 · T1.1.4–T1.1.5 · Creación
 - **Qué:** acceso a datos con Dapper. `Result`/`Result<T>` + `BusinessErrorCode` (50001–50005) con mensajes en español y `Detail` técnico. `ISqlConnectionFactory`/`SqlConnectionFactory` (lee `ConnectionStrings:AppVentas`; mensaje claro si falta). `RepositoryBase` (solo SPs, `CancellationToken`, timeout 30 s, traduce `SqlException` 50001–50005 a `Result`). `ISystemRepository`/`SystemRepository` (ping y versiones). DTOs `DatabasePingDto` y `SchemaVersionDto`. `IDatabaseHealthService`/`DatabaseHealthService` (nunca lanza salvo cancelación; registra la falla). Registro en DI con `AddDataAccess()` en `Program.cs`.
@@ -240,7 +240,7 @@
 - **BD:** —
 - **Por qué:** T1.1.4–T1.1.5; decisión 1A.
 - **Cómo revertir:** borrar los archivos creados y quitar `AddDataAccess()`.
-- **Commit:** —
+- **Commit:** `414d756` ([F1/B1.1] Base de datos y acceso a datos)
 
 ### 2026-12-06 00:58 · F1 · B1.1 · T1.1.6–T1.1.7 · Creación
 - **Qué:** contrato `IDevCheck` + `DevCheckResult`/`DevCheckStatus` (§1.10) y 3 *checks* de B1.1: conexión a la BD, versión de SQL Server (Ok con 17.x y compatibilidad ≥ 170; si no, Warning) y últimos scripts aplicados. Se mostrarán en `/dev` desde B1.2. Pruebas: `TestDatabaseFixture` (lee `appsettings.Test.json` + variables `APPVENTAS_*`; si falta la BD, falla con la instrucción de `recrear-bd.ps1`), 7 de integración (conexión, ping, SchemaVersions, error 50002 traducido para `@Top` 0 y 101, salud, los 3 checks en Ok) y 7 unitarias (fábrica sin cadena, rango de códigos, mensaje por defecto).
@@ -248,7 +248,7 @@
 - **BD:** —
 - **Por qué:** T1.1.6–T1.1.7; decisión 3A.
 - **Cómo revertir:** borrar los archivos creados.
-- **Commit:** —
+- **Commit:** `414d756` ([F1/B1.1] Base de datos y acceso a datos)
 
 ### 2026-12-06 00:58 · F1 · B1.1 · — · Configuración
 - **Qué:** ronda de pruebas de B1.1: `recrear-bd.ps1 -Base AppVentas_Test` correcto; `dotnet build` 0 advertencias / 0 errores; `dotnet test` 16/16 correctas (incluye las 2 de B0.3); la app arranca y responde 200 con el nuevo registro en DI.
@@ -256,7 +256,7 @@
 - **BD:** —
 - **Por qué:** ronda de pruebas (prompt §10.3; sin `/dev` todavía).
 - **Cómo revertir:** —
-- **Commit:** —
+- **Commit:** `414d756` ([F1/B1.1] Base de datos y acceso a datos)
 
 ### 2026-12-06 01:06 · F1 · B1.1 · T1.1.1–T1.1.7 · Memoria
 - **Qué:** cierre de B1.1 confirmado por el usuario: tareas marcadas ✅ y "Estado actual" actualizado (siguiente: B1.2). Commit `[F1/B1.1] Base de datos y acceso a datos` y push.
@@ -264,4 +264,94 @@
 - **BD:** —
 - **Por qué:** confirmación del usuario (prompt §6.9).
 - **Cómo revertir:** desmarcar T1.1.1–T1.1.7 y restaurar "Estado actual".
+- **Commit:** `414d756` ([F1/B1.1] Base de datos y acceso a datos)
+
+### 2026-12-06 01:22 · F1 · B1.2 · — · Decisión
+- **Qué:** decisiones de B1.2 aprobadas por el usuario (todas las recomendadas):
+  1. Catálogo de fases y bloques del hub como **lista fija en C#** (`DevCatalog`) + prueba de consistencia — opciones: C# / JSON / leer `03_pasos.md`.
+  2. Último resultado de cada check **en memoria** (se pierde al reiniciar) — opciones: memoria / ejecutar al abrir / tabla en BD.
+  3. **Agregar `Microsoft.AspNetCore.Mvc.Testing`** al proyecto de pruebas — opciones: agregar / verificar a mano.
+- **Archivos:** —
+- **BD:** —
+- **Por qué:** presentación de B1.2.
+- **Cómo revertir:** —
+- **Commit:** —
+
+### 2026-12-06 01:22 · F1 · B1.2 · — · Configuración
+- **Qué:** paquete `Microsoft.AspNetCore.Mvc.Testing` **10.0.15** en `tests/AppVentas.Tests` (se fija la versión 10.0.x: la más reciente es 11.0.0, que requiere .NET 11; coincide con el runtime ASP.NET Core 10.0.15 instalado).
+- **Archivos:** `tests/AppVentas.Tests/AppVentas.Tests.csproj` (modificado)
+- **BD:** —
+- **Por qué:** decisión 3A.
+- **Cómo revertir:** `dotnet remove tests/AppVentas.Tests package Microsoft.AspNetCore.Mvc.Testing`.
+- **Commit:** —
+
+### 2026-12-06 01:22 · F1 · B1.2 · T1.2.1–T1.2.5 · Creación
+- **Qué:** hub `/dev`.
+  - **Acceso:** `DevAccessFilter` (filtro de recurso) → 404 fuera de `Development` (A-004). `DevOptions` + clave `Dev:EnabledInProduction=false` en `appsettings.json` (sin uso hasta B1.5).
+  - **Núcleo:** `DevCatalog` (F0–F8 con sus bloques y enlaces), `DevCheckRunner` (de uno en uno, límite de 10 s configurable, excepciones → Fail con log), `DevCheckResultStore` (singleton en memoria), descubrimiento por reflexión de `IDevCheck` en `AddDevHub()`; cliente HTTP con nombre `DevSelf` y `IHttpContextAccessor`.
+  - **Páginas** (área `Dev`, diseño provisional con Bootstrap): `GET /dev` (fases, bloques, n.º de checks, estado agregado y hora del último resultado), `GET /dev/bloque/{id}` (checks con Probar/Probar todo, resultado, duración, detalle; sección "Últimos errores" → "Disponible en B1.3"; enlaces), `POST /dev/probar` (antiforgery por encabezado `RequestVerificationToken`), `GET /dev/api/checks?bloque={id}` (JSON; sin bloque, todos; bloque inexistente → 404).
+  - **Front-end:** `wwwroot/js/dev.js` (módulo vanilla, `fetch` + token, hora en `America/Mexico_City`), `wwwroot/css/dev.css`.
+  - **Regional:** `RegionalSettings` (opciones de la sección `Regional`, `ToLocal` para mostrar horas UTC en la zona del negocio).
+- **Archivos:** `src/AppVentas.Web/Areas/Dev/Controllers/DevController.cs`, `src/AppVentas.Web/Areas/Dev/Controllers/DevApiController.cs`, `src/AppVentas.Web/Areas/Dev/Views/_ViewImports.cshtml`, `src/AppVentas.Web/Areas/Dev/Views/_ViewStart.cshtml`, `src/AppVentas.Web/Areas/Dev/Views/Shared/_DevLayout.cshtml`, `src/AppVentas.Web/Areas/Dev/Views/Shared/_DevStatusBadge.cshtml`, `src/AppVentas.Web/Areas/Dev/Views/Dev/Index.cshtml`, `src/AppVentas.Web/Areas/Dev/Views/Dev/Block.cshtml`, `src/AppVentas.Web/Infrastructure/DevChecks/DevCatalog.cs`, `src/AppVentas.Web/Infrastructure/DevChecks/DevCheckRunner.cs`, `src/AppVentas.Web/Infrastructure/DevChecks/DevAccessFilter.cs`, `src/AppVentas.Web/Infrastructure/DevChecks/DevServiceCollectionExtensions.cs`, `src/AppVentas.Web/Infrastructure/RegionalSettings.cs`, `src/AppVentas.Web/Models/ViewModels/DevViewModels.cs`, `src/AppVentas.Web/wwwroot/js/dev.js`, `src/AppVentas.Web/wwwroot/css/dev.css` (creados); `src/AppVentas.Web/Program.cs`, `src/AppVentas.Web/appsettings.json` (modificados)
+- **BD:** —
+- **Por qué:** T1.2.1–T1.2.5; decisiones 1A y 2A; A-004.
+- **Cómo revertir:** borrar el área `Dev` y los archivos creados; quitar `AddDevHub()` y `Configure<RegionalSettings>` de `Program.cs`.
+- **Commit:** —
+
+### 2026-12-06 01:22 · F1 · B1.2 · T1.2.6 · Creación
+- **Qué:** checks de B1.2: `DevCheckDiscoveryCheck` (hay checks, todos de bloques del catálogo, mismas clases que registros en DI) y `DevApiEndpointCheck` (petición HTTP real a `/dev/api/checks?bloque=B1.1` y validación del JSON). Pruebas: `AppFactory` (`WebApplicationFactory` con `AppVentas_Test` y entorno configurable; el cliente `DevSelf` usa el servidor en memoria), 17 de punta a punta (páginas 200, índice con todos los bloques, 404 de bloque inexistente, JSON de B1.1/B1.2/todos en Ok, 404 en Production y Staging, POST sin token → 400, POST con token ejecuta y guarda) y 5 unitarias (catálogo, consistencia de bloques, excepción → Fail, tiempo agotado → Fail, filtros).
+- **Archivos:** `src/AppVentas.Web/Infrastructure/DevChecks/B1_2_DevHubChecks.cs`, `tests/AppVentas.Tests/Integration/AppFactory.cs`, `tests/AppVentas.Tests/Integration/B1_2_DevHubTests.cs`, `tests/AppVentas.Tests/Unit/B1_2_DevHubUnitTests.cs` (creados)
+- **BD:** —
+- **Por qué:** T1.2.6.
+- **Cómo revertir:** borrar los archivos creados.
+- **Commit:** —
+
+### 2026-12-06 01:22 · F1 · B1.2 · — · Corrección
+- **Qué:** Razor codificaba los caracteres no ASCII como entidades (`Conexi&#xF3;n`); detectado por una prueba. Se configura `WebEncoderOptions` con `UnicodeRanges.All`: acentos y "ñ" se escriben tal cual; `<`, `>`, `&` y comillas se siguen codificando.
+- **Archivos:** `src/AppVentas.Web/Program.cs` (modificado)
+- **BD:** —
+- **Por qué:** HTML legible y más ligero en un sitio en español.
+- **Cómo revertir:** quitar el `Configure<WebEncoderOptions>`.
+- **Commit:** —
+
+### 2026-12-06 01:22 · F1 · B1.2 · — · Configuración
+- **Qué:** ronda de pruebas de B1.2. El `dotnet watch` del usuario bloqueaba `bin/`, así que se compiló y probó con `--artifacts-path` en una carpeta temporal (sin detenerlo). Resultados: `dotnet build` 0 advertencias / 0 errores; `dotnet test` **38/38**; arranque limpio en Development (puerto 5299): `/dev`, `/dev/bloque/B1.1`, `/dev/api/checks?bloque=B1.1` y `?bloque=B1.2` → 200, 5 checks en Ok. La instancia de `dotnet watch` en curso devolvía 500 ("Falta la cadena de conexión") tras 5 recargas en caliente con cambios de `Program.cs` y configuración; los `user-secrets` están correctos y un arranque limpio funciona → se le pide al usuario reiniciar `watch`.
+- **Archivos:** —
+- **BD:** —
+- **Por qué:** ronda de pruebas (prompt §10.3).
+- **Cómo revertir:** —
+- **Commit:** —
+
+### 2026-12-06 01:38 · F1 · B1.2 · T1.1.4–T1.1.5 · Corrección
+- **Qué:** corrección de **B1.1** aprobada por el usuario. `SqlConnectionFactory` validaba la cadena en el constructor: si faltaba, cualquier página que usara la BD (incluido `/dev`) respondía 500. Ahora la valida **al abrir la conexión** (y la relee en cada apertura), así `/dev` carga y el check "Conexión a la BD" muestra Fail con el mensaje. Además, `ISqlConnectionFactory.DescribeTarget()` devuelve solo servidor y BD (nunca usuario ni contraseña; avisa si falta `Database=`), y `DatabaseHealthService` lo agrega a los mensajes de falla para diagnosticar a qué BD intenta conectarse la app.
+- **Detonante:** el `dotnet watch` del usuario (terminal de VS Code) respondía 500 por falta de cadena aunque `user-secrets` la tiene; tras la corrección carga, pero conecta a una BD sin los SPs (`Could not find stored procedure 'dbo.usp_System_Ping'`), mientras que `AppVentas` sí los tiene → la cadena efectiva de esa terminal viene de otra fuente (pendiente de diagnóstico con el usuario).
+- **Archivos:** `src/AppVentas.Web/Data/ISqlConnectionFactory.cs`, `src/AppVentas.Web/Services/DatabaseHealthService.cs`, `tests/AppVentas.Tests/Unit/B1_1_DataAccessUnitTests.cs`, `tests/AppVentas.Tests/Integration/TestDatabaseFixture.cs`, `tests/AppVentas.Tests/Integration/AppFactory.cs` (`Overrides` de configuración), `tests/AppVentas.Tests/Integration/B1_2_DevHubTests.cs` (modificados)
+- **BD:** —
+- **Por qué:** regla de oro 8 (falla de un bloque cerrado: avisar y corregir con aprobación). Bloque original: B1.1.
+- **Pruebas:** `dotnet build` 0 advertencias; `dotnet test` **43/43** (nuevas: abrir sin cadena lanza al abrir, salud sin cadena no lanza, `/dev` sin cadena carga con el check en Fail, `DescribeTarget` sin credenciales / sin `Database` / sin cadena).
+- **Cómo revertir:** volver a validar en el constructor y quitar `DescribeTarget`.
+- **Commit:** —
+
+### 2026-12-06 18:16 · F1 · B1.2 · — · Aviso
+- **Qué:** nuevo aviso A-017. Durante la revisión de B1.2, `/dev` reportó "Conectado a db85479 (SQL Server 17.0.5065.9)": el usuario confirmó que creó la BD de MonsterASP, le aplicó el script de B1.1 y lanzó la app local con `ConnectionStrings__AppVentas` apuntando a ella en una terminal. Verificado: la cadena del hosting no está en ningún archivo del repositorio ni en `user-secrets` (que siguen apuntando a `.\SQLEXPRESS` / `AppVentas`). Marcas `⚠️ A-017` en B1.3, B1.7 y B7.1.
+- **Archivos:** `memoria/04_avisos.md`, `memoria/03_pasos.md` (modificados)
+- **BD:** hosting `db85479`: incremental `2026-12-06_001_F1-B1.1_base_inicial` aplicado por el usuario.
+- **Por qué:** los checks que escriben datos (desde B1.3) no deben correr contra el hosting y su BD queda atrasada con cada incremental nuevo.
+- **Cómo revertir:** —
+- **Commit:** —
+
+### 2026-12-06 18:25 · F1 · B1.2 · T0.3.6 · Corrección
+- **Qué:** causa real de la cadena del hosting: Claude Code corre **virtualizado** (app empaquetada de Windows) y su `dotnet user-secrets set` de B0.3 se escribió en `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Microsoft\UserSecrets\…`, no en el almacén real del usuario (`%APPDATA%\Microsoft\UserSecrets\…`). El almacén real estaba vacío (de ahí el primer "Falta la cadena") y luego el usuario guardó ahí la cadena del hosting. A-017 corregido (no era una variable de entorno) y nota agregada en A-007: **solo el usuario** ejecuta `dotnet user-secrets set`. El usuario pegó en el chat la cadena del hosting con contraseña: se le recomendó cambiarla en el panel de MonsterASP; no se copia en la memoria.
+- **Archivos:** `memoria/04_avisos.md` (modificado)
+- **BD:** —
+- **Por qué:** T0.3.6 (B0.3, bloque cerrado) y diagnóstico de B1.2.
+- **Cómo revertir:** —
+- **Commit:** —
+
+### 2026-12-06 18:44 · F1 · B1.2 · T1.2.1–T1.2.6 · Memoria
+- **Qué:** cierre de B1.2 confirmado por el usuario (su `/dev` muestra "Conectado a AppVentas" con la BD local): tareas marcadas ✅ y "Estado actual" actualizado (siguiente: B1.3). Commit `[F1/B1.2] Hub de desarrollador /dev` (incluye la corrección de B1.1 y los avisos A-017 y la nota de A-007) y push.
+- **Archivos:** `memoria/03_pasos.md` (modificado)
+- **BD:** —
+- **Por qué:** confirmación del usuario (prompt §6.9).
+- **Cómo revertir:** desmarcar T1.2.1–T1.2.6 y restaurar "Estado actual".
 - **Commit:** —

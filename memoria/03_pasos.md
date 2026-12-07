@@ -11,8 +11,8 @@
 
 ## Estado actual
 
-- **Último bloque cerrado:** B1.1 — Base de datos y acceso a datos (2026-12-06)
-- **Bloque en curso / siguiente:** B1.2 — Hub de desarrollador `/dev`
+- **Último bloque cerrado:** B1.2 — Hub de desarrollador `/dev` (2026-12-06)
+- **Bloque en curso / siguiente:** B1.3 — Logs y manejo de errores
 - **Fecha de inicio del proyecto:** 2026-12-05
 
 ---
@@ -56,14 +56,14 @@
 - [x] T1.1.7 *Checks* del bloque (visibles desde B1.2). ✅ 2026-12-06
 
 ### B1.2 — Hub de desarrollador `/dev` ⚠️ A-004
-- [ ] T1.2.1 Área `Dev`, accesible solo en `Development` (temporal).
-- [ ] T1.2.2 Contrato `IDevCheck` y descubrimiento automático por bloque.
-- [ ] T1.2.3 Página índice `/dev` con fases, bloques y estado.
-- [ ] T1.2.4 Página `/dev/bloque/{id}`: funciones, estado, pruebas rápidas y últimos errores.
-- [ ] T1.2.5 Endpoint JSON `/dev/api/checks?bloque={id}`.
-- [ ] T1.2.6 *Checks* de B1.1 y B1.2.
+- [x] T1.2.1 Área `Dev`, accesible solo en `Development` (temporal). ✅ 2026-12-06
+- [x] T1.2.2 Contrato `IDevCheck` y descubrimiento automático por bloque. ✅ 2026-12-06
+- [x] T1.2.3 Página índice `/dev` con fases, bloques y estado. ✅ 2026-12-06
+- [x] T1.2.4 Página `/dev/bloque/{id}`: funciones, estado, pruebas rápidas y últimos errores. ✅ 2026-12-06
+- [x] T1.2.5 Endpoint JSON `/dev/api/checks?bloque={id}`. ✅ 2026-12-06
+- [x] T1.2.6 *Checks* de B1.1 y B1.2. ✅ 2026-12-06
 
-### B1.3 — Logs y manejo de errores
+### B1.3 — Logs y manejo de errores ⚠️ A-017
 - [ ] T1.3.1 Tablas y SPs `logs.ErrorLogs`, `logs.EventLogs`, `logs.AnalyticsEvents`.
 - [ ] T1.3.2 Servicios `IErrorLogger`, `IEventLogger`, `IAnalyticsTracker` (si fallan, la app no se cae).
 - [ ] T1.3.3 Middleware global de excepciones con `RequestId`.
@@ -97,7 +97,7 @@
 - [ ] T1.6.2 Panel provisional y navegación según permisos.
 - [ ] T1.6.3 *Checks*.
 
-### B1.7 — Publicación de prueba en MonsterASP (opcional, decide el usuario) ⚠️ A-001 ⚠️ A-002 ⚠️ A-003 ⚠️ A-010
+### B1.7 — Publicación de prueba en MonsterASP (opcional, decide el usuario) ⚠️ A-001 ⚠️ A-002 ⚠️ A-003 ⚠️ A-010 ⚠️ A-017
 - [ ] T1.7.1 Guiar al usuario para crear el sitio y la BD en MonsterASP.
 - [ ] T1.7.2 Ejecutar los scripts 01–03 en la BD del hosting.
 - [ ] T1.7.3 Configurar producción: cadena, secretos y `/dev` temporal.
@@ -309,7 +309,7 @@
 
 ## F7 — Publicación ⚠️ A-001 ⚠️ A-007 ⚠️ A-011
 
-### B7.1 — Preparación de producción ⚠️ A-010 ☑️ A-012
+### B7.1 — Preparación de producción ⚠️ A-010 ☑️ A-012 ⚠️ A-017
 - [ ] T7.1.1 `appsettings.Production.json` sin secretos; secretos configurados en el hosting.
 - [ ] T7.1.2 Ruta de almacenamiento de archivos en el hosting.
 - [ ] T7.1.3 Scripts al día en la BD del hosting; `SchemaVersions` verificada.

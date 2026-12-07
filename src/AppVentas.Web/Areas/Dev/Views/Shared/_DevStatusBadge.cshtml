@@ -1,0 +1,13 @@
+@model string?
+@* Insignia de estado de un check o bloque: Ok, Warning, Fail, NotRun, NoChecks. *@
+@{
+    var (css, icon, text) = Model switch
+    {
+        "Ok" => ("text-bg-success", "bi-check-circle", "Correcto"),
+        "Warning" => ("text-bg-warning", "bi-exclamation-triangle", "Advertencia"),
+        "Fail" => ("text-bg-danger", "bi-x-circle", "Falló"),
+        "NoChecks" => ("text-bg-light border", "bi-dash-circle", "Sin checks"),
+        _ => ("text-bg-secondary", "bi-circle", "Sin ejecutar"),
+    };
+}
+<span class="badge @css dev-badge" data-dev-status="@(Model ?? "NotRun")"><i class="bi @icon" aria-hidden="true"></i> @text</span>

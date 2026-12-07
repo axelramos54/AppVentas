@@ -1,5 +1,10 @@
 using System.Globalization;
+using System.Text.Encodings.Web;
+using System.Text.Unicode;
+using Microsoft.Extensions.WebEncoders;
 using AppVentas.Web.Data;
+using AppVentas.Web.Infrastructure;
+using AppVentas.Web.Infrastructure.DevChecks;
 using Microsoft.AspNetCore.Localization;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -16,7 +21,13 @@ builder.Services.Configure<RequestLocalizationOptions>(options =>
 });
 
 builder.Services.AddControllersWithViews();
+
+// Razor escribe acentos y "ñ" tal cual (sin entidades &#xF3;); <, >, & y comillas se siguen codificando.
+builder.Services.Configure<WebEncoderOptions>(options =>
+    options.TextEncoderSettings = new TextEncoderSettings(UnicodeRanges.All));
+builder.Services.Configure<RegionalSettings>(builder.Configuration.GetSection(RegionalSettings.SectionName));
 builder.Services.AddDataAccess();
+builder.Services.AddDevHub(builder.Configuration);
 
 var app = builder.Build();
 

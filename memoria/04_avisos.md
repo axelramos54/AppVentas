@@ -80,6 +80,7 @@
 - **Detalle:** cadenas de conexión de producción, tokens de bots y contraseñas iniciales van en `user-secrets` (local) y en la configuración del hosting (producción). Los `user-secrets` **no se suben** al publicar, así que hay que configurarlos en el host.
 - **Revisar en:** cada publicación.
 - **Acción requerida:** Claude Code da los comandos; el **usuario** escribe los valores.
+- **Nota (2026-12-06):** Claude Code corre virtualizado (app empaquetada): lo que escribe en `%APPDATA%` va a `...PackagesClaude_*ocalcacheroaming`, **no** al almac�n real de `user-secrets` del usuario. por eso **solo el usuario** ejecuta `dotnet user-secrets set` en su terminal; claude code no puede ver ni verificar esos valores (sus pruebas usan su copia virtualizada).
 
 ### A-008 · Vincular pedidos de invitado a una cuenta
 - **Estado:** Abierto
@@ -136,6 +137,14 @@
 - **Detalle:** `01_contexto_general.md` (inmutable) y `PROMPT_AppVentas.md` mencionan `scripts bd/`. El usuario aprobó usar `scripts_db/` para evitar el espacio en las rutas. Donde esos archivos digan `scripts bd`, léase `scripts_db`. `CLAUDE.md`, `03_pasos.md` y `05_instrucciones.md` ya usan el nombre nuevo.
 - **Revisar en:** cada vez que se consulten el contexto general o el prompt.
 - **Acción requerida:** Claude Code usa siempre `scripts_db/`.
+
+### A-017 · La BD del hosting ya existe y tiene B1.1 aplicado
+- **Estado:** Abierto
+- **Origen:** F1 / B1.2 (2026-12-06)
+- **Afecta a:** B1.3 en adelante (todo bloque con BD), B1.7, B7.1
+- **Detalle:** el usuario creó la BD de MonsterASP (`db85479`, SQL Server 17.0.5065.9), aplicó el script de B1.1 (registrado en `SchemaVersions` el 2026-12-07 00:08 UTC) y guardó su cadena en sus `user-secrets` reales (no está en el repositorio). La app local se conectaba al hosting por eso; el usuario la reemplaza por la cadena local. Consecuencias: (1) desde B1.3 los checks escriben datos `__dev__` y no deben correr contra la BD del hosting; (2) cada incremental nuevo deja la BD del hosting atrasada hasta que se aplique (comparar `SchemaVersions`); (3) la versión del hosting (17.0.5065.9) es más reciente que la local (17.0.1000.7, RTM): mismo nivel de compatibilidad 170.
+- **Revisar en:** inicio de B1.3, B1.7 y B7.1.
+- **Acción requerida:** el **usuario** desarrolla con la BD local (terminal sin la variable) y decide cuándo sincronizar el hosting; Claude Code indica qué incrementales faltan en cada bloque con BD.
 
 ---
 

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using AppVentas.Web.Data;
 using AppVentas.Web.Data.Repositories;
 using AppVentas.Web.Models.Dtos;
 
@@ -16,7 +17,10 @@ public interface IDatabaseHealthService
     Task<DatabaseHealthReport> CheckAsync(CancellationToken ct);
 }
 
-public sealed class DatabaseHealthService(ISystemRepository repository, ILogger<DatabaseHealthService> logger)
+public sealed class DatabaseHealthService(
+    ISystemRepository repository,
+    ISqlConnectionFactory connectionFactory,
+    ILogger<DatabaseHealthService> logger)
     : IDatabaseHealthService
 {
     public async Task<DatabaseHealthReport> CheckAsync(CancellationToken ct)
@@ -30,7 +34,7 @@ public sealed class DatabaseHealthService(ISystemRepository repository, ILogger<
             if (result.IsFailure || result.Value is null)
             {
                 return new DatabaseHealthReport(false, watch.Elapsed, null,
-                    result.Message ?? "La BD no devolvió datos.");
+                    $"{result.Message ?? "La BD no devolvió datos."} ({connectionFactory.DescribeTarget()})");
             }
 
             var ping = result.Value;
@@ -43,7 +47,7 @@ public sealed class DatabaseHealthService(ISystemRepository repository, ILogger<
             watch.Stop();
             logger.LogError(ex, "Falló el chequeo de salud de la BD.");
             return new DatabaseHealthReport(false, watch.Elapsed, null,
-                $"No se pudo conectar a la BD: {ex.Message}");
+                $"No se pudo conectar a la BD ({connectionFactory.DescribeTarget()}): {ex.Message}");
         }
     }
 }

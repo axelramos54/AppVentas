@@ -1,0 +1,79 @@
+@model DevBlockViewModel
+@{
+    ViewData["Title"] = Model.Block.Id;
+}
+
+<nav aria-label="Ruta" class="mb-2">
+    <a href="/dev"><i class="bi bi-arrow-left" aria-hidden="true"></i> Índice /dev</a>
+</nav>
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div>
+        <p class="text-body-secondary mb-1">@Model.PhaseName</p>
+        <h1 class="h3 mb-0">@Model.Block.Id — @Model.Block.Name</h1>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <partial name="_DevStatusBadge" model="@Model.Status.ToString()" />
+        @if (Model.Checks.Count > 0)
+        {
+            <button type="button" class="btn btn-primary" data-dev-run data-block="@Model.Block.Id">
+                <i class="bi bi-play-fill" aria-hidden="true"></i> Probar todo
+            </button>
+        }
+    </div>
+</div>
+
+<section class="mb-4" aria-labelledby="titulo-checks">
+    <h2 id="titulo-checks" class="h5">Checks</h2>
+    @if (Model.Checks.Count == 0)
+    {
+        <p class="text-body-secondary">Este bloque todavía no tiene checks.</p>
+    }
+    else
+    {
+        <div class="list-group" aria-live="polite">
+            @foreach (var row in Model.Checks)
+            {
+                <div class="list-group-item" id="check-@row.Info.CheckId" data-check-row="@row.Info.CheckId">
+                    <div class="d-flex flex-wrap align-items-start gap-2">
+                        <div class="flex-grow-1">
+                            <div class="fw-semibold">@row.Info.Name</div>
+                            <div class="small text-body-secondary">@row.Info.Description</div>
+                        </div>
+                        <span data-field="status"><partial name="_DevStatusBadge" model="@row.Status" /></span>
+                        <button type="button" class="btn btn-sm btn-outline-primary" data-dev-run data-block="@Model.Block.Id" data-check="@row.Info.CheckId">
+                            <i class="bi bi-play" aria-hidden="true"></i> Probar
+                        </button>
+                    </div>
+                    <div class="mt-2 small">
+                        <span data-field="message">@(row.Message ?? "Sin ejecutar.")</span>
+                        <span class="text-body-secondary" data-field="meta">@(row.DurationMs is null ? "" : $"· {row.DurationMs} ms · {row.RanAtLocal}")</span>
+                    </div>
+                    <pre class="dev-details small mt-2 mb-0 @(string.IsNullOrEmpty(row.Details) ? "d-none" : "")" data-field="details">@row.Details</pre>
+                </div>
+            }
+        </div>
+    }
+</section>
+
+<section class="mb-4" aria-labelledby="titulo-errores">
+    <h2 id="titulo-errores" class="h5">Últimos errores</h2>
+    <p class="text-body-secondary">Disponible en B1.3: aquí aparecerán los últimos 20 errores del log relacionados con este bloque.</p>
+</section>
+
+<section aria-labelledby="titulo-enlaces">
+    <h2 id="titulo-enlaces" class="h5">Páginas del bloque</h2>
+    @if (Model.Block.Links.Count == 0)
+    {
+        <p class="text-body-secondary">Sin páginas propias.</p>
+    }
+    else
+    {
+        <ul>
+            @foreach (var link in Model.Block.Links)
+            {
+                <li><a href="@link.Url">@link.Text</a> <code>@link.Url</code></li>
+            }
+        </ul>
+    }
+</section>

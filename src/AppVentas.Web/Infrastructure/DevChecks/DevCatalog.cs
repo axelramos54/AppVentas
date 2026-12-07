@@ -1,0 +1,96 @@
+namespace AppVentas.Web.Infrastructure.DevChecks;
+
+public sealed record DevLink(string Text, string Url);
+
+public sealed record DevBlock(string Id, string Name, IReadOnlyList<DevLink> Links);
+
+public sealed record DevPhase(string Id, string Name, IReadOnlyList<DevBlock> Blocks);
+
+/// <summary>
+/// Fases y bloques del plan (memoria/03_pasos.md) para el hub /dev. F1/B1.2 (decisión 1A).
+/// Al agregar o renombrar un bloque en Pasos, actualiza también esta lista.
+/// </summary>
+public static class DevCatalog
+{
+    private static DevBlock B(string id, string name, params DevLink[] links) => new(id, name, links);
+
+    private static DevLink L(string text, string url) => new(text, url);
+
+    public static IReadOnlyList<DevPhase> Phases { get; } =
+    [
+        new("F0", "Preparación del proyecto",
+        [
+            B("B0.1", "Memoria del proyecto"),
+            B("B0.2", "Verificación de herramientas"),
+            B("B0.3", "Plantilla base MVC", L("Inicio", "/")),
+        ]),
+        new("F1", "Fundamentos",
+        [
+            B("B1.1", "Base de datos y acceso a datos", L("JSON de checks", "/dev/api/checks?bloque=B1.1")),
+            B("B1.2", "Hub de desarrollador /dev", L("Índice /dev", "/dev"), L("JSON de todos los checks", "/dev/api/checks")),
+            B("B1.3", "Logs y manejo de errores"),
+            B("B1.4", "Sistema de diseño y layout"),
+            B("B1.5", "Autenticación, roles y permisos"),
+            B("B1.6", "Área de administración (base)"),
+            B("B1.7", "Publicación de prueba en MonsterASP (opcional)"),
+        ]),
+        new("F2", "Catálogo",
+        [
+            B("B2.1", "Modelo del catálogo"),
+            B("B2.2", "Inicio"),
+            B("B2.3", "Servicios (categorías)"),
+            B("B2.4", "Página de categoría"),
+            B("B2.5", "Panel de detalle (80 %)"),
+            B("B2.6", "Promociones y \"Arma tu paquete\""),
+            B("B2.7", "Administración del catálogo"),
+        ]),
+        new("F3", "Carrito y pedidos",
+        [
+            B("B3.1", "Modelo de ventas"),
+            B("B3.2", "Carrito"),
+            B("B3.3", "Agendar pedido y ticket"),
+            B("B3.4", "Gestión de pedidos (admin)"),
+            B("B3.5", "Notificaciones en tiempo real"),
+            B("B3.6", "Entrega al cliente"),
+        ]),
+        new("F4", "Cuenta de usuario",
+        [
+            B("B4.1", "Registro e inicio de sesión de clientes"),
+            B("B4.2", "Perfil"),
+            B("B4.3", "Historial de compras"),
+            B("B4.4", "Vincular pedidos de invitado"),
+            B("B4.5", "Recuperación de contraseña"),
+            B("B4.6", "Secciones preparadas"),
+        ]),
+        new("F5", "Administración y estadísticas",
+        [
+            B("B5.1", "Panel principal"),
+            B("B5.2", "Usuarios, roles y permisos"),
+            B("B5.3", "Herramientas del sitio"),
+            B("B5.4", "Estadísticas"),
+        ]),
+        new("F6", "Bots",
+        [
+            B("B6.1", "Núcleo de bots"),
+            B("B6.2", "Telegram"),
+            B("B6.3", "WhatsApp"),
+            B("B6.4", "Integración en el sitio"),
+        ]),
+        new("F7", "Publicación",
+        [
+            B("B7.1", "Preparación de producción"),
+            B("B7.2", "Publicación y verificación"),
+        ]),
+        new("F8", "Pasarela de pago (futuro)",
+        [
+            B("B8.1", "Por planificar"),
+        ]),
+    ];
+
+    public static DevBlock? FindBlock(string? id) =>
+        string.IsNullOrWhiteSpace(id)
+            ? null
+            : Phases.SelectMany(p => p.Blocks).FirstOrDefault(b => string.Equals(b.Id, id.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    public static bool ContainsBlock(string? id) => FindBlock(id) is not null;
+}

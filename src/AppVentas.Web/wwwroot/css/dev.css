@@ -1,0 +1,21 @@
+/* dev.css · F1/B1.2 · Estilos provisionales del hub /dev (se reestiliza en B1.4). */
+
+.dev-block-id {
+    min-width: 3.5rem;
+}
+
+.dev-badge {
+    font-weight: 500;
+}
+
+.dev-details {
+    white-space: pre-wrap;
+    background-color: var(--bs-tertiary-bg);
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.75rem;
+}
+
+[data-dev-run][aria-busy="true"] {
+    opacity: 0.65;
+    pointer-events: none;
+}

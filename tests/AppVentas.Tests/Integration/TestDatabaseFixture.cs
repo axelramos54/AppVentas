@@ -33,7 +33,7 @@ public sealed class TestDatabaseFixture : IAsyncLifetime
     public ISystemRepository CreateSystemRepository() => new SystemRepository(ConnectionFactory);
 
     public IDatabaseHealthService CreateHealthService() =>
-        new DatabaseHealthService(CreateSystemRepository(), NullLogger<DatabaseHealthService>.Instance);
+        new DatabaseHealthService(CreateSystemRepository(), ConnectionFactory, NullLogger<DatabaseHealthService>.Instance);
 
     public async Task InitializeAsync()
     {
