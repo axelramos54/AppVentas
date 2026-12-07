@@ -57,8 +57,16 @@
 </section>
 
 <section class="mb-4" aria-labelledby="titulo-errores">
-    <h2 id="titulo-errores" class="h5">Últimos errores</h2>
-    <p class="text-body-secondary">Disponible en B1.3: aquí aparecerán los últimos 20 errores del log relacionados con este bloque.</p>
+    <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2">
+        <h2 id="titulo-errores" class="h5">Últimos errores</h2>
+        <a class="small" href="/dev/errores?bloque=@Model.Block.Id">Ver en el visor</a>
+    </div>
+    <p class="text-body-secondary small">Hasta @DevController.BlockErrorsTop errores de <code>logs.ErrorLogs</code> registrados con el bloque @Model.Block.Id.</p>
+    @if (Model.Errors.DatabaseError is not null)
+    {
+        <div class="alert alert-warning" role="alert">@Model.Errors.DatabaseError</div>
+    }
+    <partial name="_DevErrorTable" model="Model.Errors.Rows" />
 </section>
 
 <section aria-labelledby="titulo-enlaces">

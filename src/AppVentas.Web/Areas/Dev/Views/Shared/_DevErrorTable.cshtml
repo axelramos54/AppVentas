@@ -1,0 +1,39 @@
+@model IReadOnlyList<DevErrorRowViewModel>
+@* Tabla de errores de logs.ErrorLogs (visor y página de bloque). F1/B1.3. *@
+@if (Model.Count == 0)
+{
+    <p class="text-body-secondary">Sin errores registrados.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm align-middle dev-errors">
+            <thead>
+                <tr>
+                    <th scope="col">Fecha (CDMX)</th>
+                    <th scope="col">Nivel</th>
+                    <th scope="col">Mensaje</th>
+                    <th scope="col">Ruta</th>
+                    <th scope="col">Bloque</th>
+                    <th scope="col">RequestId</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Model)
+                {
+                    <tr data-error-id="@row.Id">
+                        <td class="text-nowrap"><a href="/dev/errores/@row.Id">@row.OccurredAtLocal</a></td>
+                        <td><partial name="_DevLevelBadge" model="@row.Level" /></td>
+                        <td>
+                            <div class="dev-error-message">@row.Message</div>
+                            <div class="small text-body-secondary text-break">@row.Source</div>
+                        </td>
+                        <td class="small text-break">@row.Path</td>
+                        <td class="small">@row.Block</td>
+                        <td class="small"><code class="text-break" data-request-id>@row.RequestId</code></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

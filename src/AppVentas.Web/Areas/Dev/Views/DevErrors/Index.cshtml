@@ -1,0 +1,94 @@
+@model DevErrorsViewModel
+@{
+    ViewData["Title"] = "Errores";
+}
+
+<nav aria-label="Ruta" class="mb-2">
+    <a href="/dev"><i class="bi bi-arrow-left" aria-hidden="true"></i> Índice /dev</a>
+</nav>
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div>
+        <h1 class="h3 mb-1">Visor de errores</h1>
+        <p class="text-body-secondary mb-0">Últimos @DevErrorsController.DefaultTop errores de <code>logs.ErrorLogs</code>, del más reciente al más antiguo.</p>
+    </div>
+    @* Con un atributo action escrito a mano, el tag helper no agrega el token antiforgery: se pide explícitamente. *@
+    <form method="post" action="/dev/errores/provocar" asp-antiforgery="true" data-provoke-form>
+        <button type="submit" class="btn btn-outline-danger">
+            <i class="bi bi-bug" aria-hidden="true"></i> Provocar un error de prueba
+        </button>
+    </form>
+</div>
+
+<form method="get" action="/dev/errores" class="row g-2 align-items-end mb-4" role="search">
+    <div class="col-6 col-md-2">
+        <label for="f-nivel" class="form-label small mb-1">Nivel</label>
+        <select id="f-nivel" name="nivel" class="form-select form-select-sm">
+            <option value="">Todos</option>
+            @foreach (var level in DevErrorsController.Levels)
+            {
+                <option value="@level" selected="@(Model.Filter.Level == level)">@level</option>
+            }
+        </select>
+    </div>
+    <div class="col-6 col-md-2">
+        <label for="f-bloque" class="form-label small mb-1">Bloque</label>
+        <input id="f-bloque" name="bloque" class="form-control form-control-sm" value="@Model.Filter.Block" placeholder="B1.3" maxlength="10" />
+    </div>
+    <div class="col-12 col-md-3">
+        <label for="f-texto" class="form-label small mb-1">Texto (mensaje u origen)</label>
+        <input id="f-texto" name="texto" class="form-control form-control-sm" value="@Model.Filter.Search" maxlength="200" />
+    </div>
+    <div class="col-12 col-md-3">
+        <label for="f-request" class="form-label small mb-1">RequestId</label>
+        <input id="f-request" name="requestId" class="form-control form-control-sm" value="@Model.Filter.RequestId" maxlength="128" />
+    </div>
+    <div class="col-12 col-md-2 d-flex gap-2">
+        <button type="submit" class="btn btn-sm btn-primary flex-grow-1">Filtrar</button>
+        <a href="/dev/errores" class="btn btn-sm btn-outline-secondary">Limpiar</a>
+    </div>
+</form>
+
+@if (Model.DatabaseError is not null)
+{
+    <div class="alert alert-warning" role="alert">@Model.DatabaseError</div>
+}
+
+<partial name="_DevErrorTable" model="Model.Rows" />
+
+<section class="mt-5" aria-labelledby="titulo-archivo">
+    <h2 id="titulo-archivo" class="h5">Archivo alternativo</h2>
+    <p class="text-body-secondary small">
+        Errores que no se pudieron guardar en la BD. Carpeta: <code class="text-break">@Model.FallbackFolder</code>
+    </p>
+    @if (Model.FallbackRows.Count == 0)
+    {
+        <p class="text-body-secondary">Sin errores en archivo.</p>
+    }
+    else
+    {
+        <div class="list-group">
+            @foreach (var row in Model.FallbackRows)
+            {
+                <details class="list-group-item">
+                    <summary>
+                        <span class="text-nowrap">@row.OccurredAtLocal</span> ·
+                        <partial name="_DevLevelBadge" model="@row.Level" /> ·
+                        @row.Message
+                    </summary>
+                    <dl class="row small mt-2 mb-0">
+                        <dt class="col-sm-3">Origen</dt><dd class="col-sm-9 text-break">@row.Source</dd>
+                        <dt class="col-sm-3">Ruta</dt><dd class="col-sm-9 text-break">@row.Path</dd>
+                        <dt class="col-sm-3">RequestId</dt><dd class="col-sm-9"><code>@row.RequestId</code></dd>
+                        <dt class="col-sm-3">Bloque</dt><dd class="col-sm-9">@row.Block</dd>
+                        <dt class="col-sm-3">Falla de la BD</dt><dd class="col-sm-9 text-break">@row.DatabaseError</dd>
+                    </dl>
+                    @if (!string.IsNullOrEmpty(row.StackTrace))
+                    {
+                        <pre class="dev-details small mt-2 mb-0">@row.StackTrace</pre>
+                    }
+                </details>
+            }
+        </div>
+    }
+</section>

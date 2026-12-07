@@ -29,3 +29,15 @@ body {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
   text-align: start;
 }
+/* Páginas de error (F1/B1.3) · provisional hasta B1.4. Número en tono frío; solo el botón es interactivo. */
+.app-error {
+  max-width: 32rem;
+}
+
+.app-error-code {
+  font-size: clamp(3.5rem, 12vw, 6rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--bs-secondary-color);
+}

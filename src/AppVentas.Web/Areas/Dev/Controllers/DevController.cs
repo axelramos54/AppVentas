@@ -1,4 +1,6 @@
+using AppVentas.Web.Data.Repositories;
 using AppVentas.Web.Infrastructure;
+using AppVentas.Web.Models.Dtos;
 using AppVentas.Web.Infrastructure.DevChecks;
 using AppVentas.Web.Models.ViewModels;
 using Microsoft.AspNetCore.Mvc;
@@ -13,7 +15,8 @@ namespace AppVentas.Web.Areas.Dev.Controllers;
 public sealed class DevController(
     IDevCheckRunner runner,
     DevCheckResultStore store,
-    IOptions<RegionalSettings> regional) : Controller
+    IOptions<RegionalSettings> regional,
+    ILogRepository logRepository) : Controller
 {
     [HttpGet("")]
     public IActionResult Index()
@@ -29,7 +32,7 @@ public sealed class DevController(
     }
 
     [HttpGet("bloque/{id}")]
-    public IActionResult Block(string id)
+    public async Task<IActionResult> Block(string id, CancellationToken ct)
     {
         var block = DevCatalog.FindBlock(id);
         if (block is null)
@@ -39,8 +42,16 @@ public sealed class DevController(
 
         var phase = DevCatalog.Phases.First(p => p.Blocks.Contains(block));
         var rows = runner.GetChecks(block.Id).Select(BuildRow).ToList();
-        return View(new DevBlockViewModel(block, $"{phase.Id} — {phase.Name}", Aggregate(block.Id), rows));
+
+        // Últimos 20 errores relacionados con el bloque (§1.10, B1.3).
+        var (errors, errorsProblem) = await DevErrorsController.LoadAsync(
+            logRepository, new ErrorLogFilter(BlockErrorsTop, Block: block.Id), regional.Value, ct);
+
+        return View(new DevBlockViewModel(block, $"{phase.Id} — {phase.Name}", Aggregate(block.Id), rows,
+            new DevBlockErrorsViewModel(block.Id, errors, errorsProblem)));
     }
+
+    public const int BlockErrorsTop = 20;
 
     /// <summary>Ejecuta checks desde la interfaz (botones "Probar" y "Probar todo").</summary>
     [HttpPost("probar")]

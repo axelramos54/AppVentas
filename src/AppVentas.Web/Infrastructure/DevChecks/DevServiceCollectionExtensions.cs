@@ -13,6 +13,7 @@ public static class DevServiceCollectionExtensions
         services.AddSingleton<DevCheckResultStore>();
         services.AddScoped<IDevCheckRunner, DevCheckRunner>();
         services.AddScoped<DevAccessFilter>();
+        services.AddSingleton<DevWriteGuard>(); // B1.3 · A-017
         services.AddHttpContextAccessor();
         services.AddHttpClient(SelfHttpClientName);
 

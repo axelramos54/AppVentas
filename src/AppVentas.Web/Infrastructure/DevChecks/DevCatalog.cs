@@ -28,7 +28,7 @@ public static class DevCatalog
         [
             B("B1.1", "Base de datos y acceso a datos", L("JSON de checks", "/dev/api/checks?bloque=B1.1")),
             B("B1.2", "Hub de desarrollador /dev", L("Índice /dev", "/dev"), L("JSON de todos los checks", "/dev/api/checks")),
-            B("B1.3", "Logs y manejo de errores"),
+            B("B1.3", "Logs y manejo de errores", L("Visor de errores", "/dev/errores"), L("Página 404", "/no-existe"), L("Página 500 (vista directa)", "/error/500"), L("JSON de checks", "/dev/api/checks?bloque=B1.3")),
             B("B1.4", "Sistema de diseño y layout"),
             B("B1.5", "Autenticación, roles y permisos"),
             B("B1.6", "Área de administración (base)"),

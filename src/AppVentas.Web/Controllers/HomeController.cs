@@ -1,6 +1,4 @@
-using System.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
-using AppVentas.Web.Models;
 
 namespace AppVentas.Web.Controllers;
 
@@ -16,9 +14,5 @@ public class HomeController : Controller
         return View();
     }
 
-    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-    public IActionResult Error()
-    {
-        return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
-    }
+    // La acción Error de la plantilla se reemplazó por ErrorController (/error/{código}) en F1/B1.3.
 }

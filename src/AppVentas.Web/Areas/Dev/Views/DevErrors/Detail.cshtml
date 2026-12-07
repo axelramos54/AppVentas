@@ -1,0 +1,49 @@
+@model DevErrorDetailViewModel
+@{
+    ViewData["Title"] = $"Error {Model.Error.Id}";
+    var e = Model.Error;
+}
+
+<nav aria-label="Ruta" class="mb-2">
+    <a href="/dev/errores"><i class="bi bi-arrow-left" aria-hidden="true"></i> Visor de errores</a>
+</nav>
+
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0">Error @e.Id</h1>
+    <partial name="_DevLevelBadge" model="@e.Level" />
+</div>
+
+<p class="fs-5 text-break">@e.Message</p>
+
+<dl class="row">
+    <dt class="col-sm-3">Fecha (CDMX)</dt><dd class="col-sm-9">@Model.OccurredAtLocal <span class="text-body-secondary small">(@e.OccurredAt.ToString("yyyy-MM-dd HH:mm:ss.fff") UTC)</span></dd>
+    <dt class="col-sm-3">Origen</dt><dd class="col-sm-9 text-break">@e.Source</dd>
+    <dt class="col-sm-3">Ruta</dt><dd class="col-sm-9 text-break">@(e.Path ?? "—")</dd>
+    <dt class="col-sm-3">RequestId</dt>
+    <dd class="col-sm-9">
+        @if (e.RequestId is null)
+        {
+            <span>—</span>
+        }
+        else
+        {
+            <code data-request-id>@e.RequestId</code>
+            <a class="small ms-2" href="/dev/errores?requestId=@Uri.EscapeDataString(e.RequestId)">Ver errores de esta petición</a>
+        }
+    </dd>
+    <dt class="col-sm-3">Usuario</dt><dd class="col-sm-9">@(e.UserId?.ToString() ?? "—")</dd>
+    <dt class="col-sm-3">Bloque</dt>
+    <dd class="col-sm-9">
+        @if (e.Block is null)
+        {
+            <span>—</span>
+        }
+        else
+        {
+            <a href="/dev/bloque/@e.Block">@e.Block</a>
+        }
+    </dd>
+</dl>
+
+<h2 class="h5">Stack trace</h2>
+<pre class="dev-details small">@(e.StackTrace ?? "(sin stack trace)")</pre>

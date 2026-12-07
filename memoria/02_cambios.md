@@ -275,7 +275,7 @@
 - **BD:** —
 - **Por qué:** presentación de B1.2.
 - **Cómo revertir:** —
-- **Commit:** —
+- **Commit:** `c69912c` ([F1/B1.2] Hub de desarrollador /dev)
 
 ### 2026-12-06 01:22 · F1 · B1.2 · — · Configuración
 - **Qué:** paquete `Microsoft.AspNetCore.Mvc.Testing` **10.0.15** en `tests/AppVentas.Tests` (se fija la versión 10.0.x: la más reciente es 11.0.0, que requiere .NET 11; coincide con el runtime ASP.NET Core 10.0.15 instalado).
@@ -283,7 +283,7 @@
 - **BD:** —
 - **Por qué:** decisión 3A.
 - **Cómo revertir:** `dotnet remove tests/AppVentas.Tests package Microsoft.AspNetCore.Mvc.Testing`.
-- **Commit:** —
+- **Commit:** `c69912c` ([F1/B1.2] Hub de desarrollador /dev)
 
 ### 2026-12-06 01:22 · F1 · B1.2 · T1.2.1–T1.2.5 · Creación
 - **Qué:** hub `/dev`.
@@ -296,7 +296,7 @@
 - **BD:** —
 - **Por qué:** T1.2.1–T1.2.5; decisiones 1A y 2A; A-004.
 - **Cómo revertir:** borrar el área `Dev` y los archivos creados; quitar `AddDevHub()` y `Configure<RegionalSettings>` de `Program.cs`.
-- **Commit:** —
+- **Commit:** `c69912c` ([F1/B1.2] Hub de desarrollador /dev)
 
 ### 2026-12-06 01:22 · F1 · B1.2 · T1.2.6 · Creación
 - **Qué:** checks de B1.2: `DevCheckDiscoveryCheck` (hay checks, todos de bloques del catálogo, mismas clases que registros en DI) y `DevApiEndpointCheck` (petición HTTP real a `/dev/api/checks?bloque=B1.1` y validación del JSON). Pruebas: `AppFactory` (`WebApplicationFactory` con `AppVentas_Test` y entorno configurable; el cliente `DevSelf` usa el servidor en memoria), 17 de punta a punta (páginas 200, índice con todos los bloques, 404 de bloque inexistente, JSON de B1.1/B1.2/todos en Ok, 404 en Production y Staging, POST sin token → 400, POST con token ejecuta y guarda) y 5 unitarias (catálogo, consistencia de bloques, excepción → Fail, tiempo agotado → Fail, filtros).
@@ -304,7 +304,7 @@
 - **BD:** —
 - **Por qué:** T1.2.6.
 - **Cómo revertir:** borrar los archivos creados.
-- **Commit:** —
+- **Commit:** `c69912c` ([F1/B1.2] Hub de desarrollador /dev)
 
 ### 2026-12-06 01:22 · F1 · B1.2 · — · Corrección
 - **Qué:** Razor codificaba los caracteres no ASCII como entidades (`Conexi&#xF3;n`); detectado por una prueba. Se configura `WebEncoderOptions` con `UnicodeRanges.All`: acentos y "ñ" se escriben tal cual; `<`, `>`, `&` y comillas se siguen codificando.
@@ -312,7 +312,7 @@
 - **BD:** —
 - **Por qué:** HTML legible y más ligero en un sitio en español.
 - **Cómo revertir:** quitar el `Configure<WebEncoderOptions>`.
-- **Commit:** —
+- **Commit:** `c69912c` ([F1/B1.2] Hub de desarrollador /dev)
 
 ### 2026-12-06 01:22 · F1 · B1.2 · — · Configuración
 - **Qué:** ronda de pruebas de B1.2. El `dotnet watch` del usuario bloqueaba `bin/`, así que se compiló y probó con `--artifacts-path` en una carpeta temporal (sin detenerlo). Resultados: `dotnet build` 0 advertencias / 0 errores; `dotnet test` **38/38**; arranque limpio en Development (puerto 5299): `/dev`, `/dev/bloque/B1.1`, `/dev/api/checks?bloque=B1.1` y `?bloque=B1.2` → 200, 5 checks en Ok. La instancia de `dotnet watch` en curso devolvía 500 ("Falta la cadena de conexión") tras 5 recargas en caliente con cambios de `Program.cs` y configuración; los `user-secrets` están correctos y un arranque limpio funciona → se le pide al usuario reiniciar `watch`.
@@ -320,7 +320,7 @@
 - **BD:** —
 - **Por qué:** ronda de pruebas (prompt §10.3).
 - **Cómo revertir:** —
-- **Commit:** —
+- **Commit:** `c69912c` ([F1/B1.2] Hub de desarrollador /dev)
 
 ### 2026-12-06 01:38 · F1 · B1.2 · T1.1.4–T1.1.5 · Corrección
 - **Qué:** corrección de **B1.1** aprobada por el usuario. `SqlConnectionFactory` validaba la cadena en el constructor: si faltaba, cualquier página que usara la BD (incluido `/dev`) respondía 500. Ahora la valida **al abrir la conexión** (y la relee en cada apertura), así `/dev` carga y el check "Conexión a la BD" muestra Fail con el mensaje. Además, `ISqlConnectionFactory.DescribeTarget()` devuelve solo servidor y BD (nunca usuario ni contraseña; avisa si falta `Database=`), y `DatabaseHealthService` lo agrega a los mensajes de falla para diagnosticar a qué BD intenta conectarse la app.
@@ -330,7 +330,7 @@
 - **Por qué:** regla de oro 8 (falla de un bloque cerrado: avisar y corregir con aprobación). Bloque original: B1.1.
 - **Pruebas:** `dotnet build` 0 advertencias; `dotnet test` **43/43** (nuevas: abrir sin cadena lanza al abrir, salud sin cadena no lanza, `/dev` sin cadena carga con el check en Fail, `DescribeTarget` sin credenciales / sin `Database` / sin cadena).
 - **Cómo revertir:** volver a validar en el constructor y quitar `DescribeTarget`.
-- **Commit:** —
+- **Commit:** `c69912c` ([F1/B1.2] Hub de desarrollador /dev)
 
 ### 2026-12-06 18:16 · F1 · B1.2 · — · Aviso
 - **Qué:** nuevo aviso A-017. Durante la revisión de B1.2, `/dev` reportó "Conectado a db85479 (SQL Server 17.0.5065.9)": el usuario confirmó que creó la BD de MonsterASP, le aplicó el script de B1.1 y lanzó la app local con `ConnectionStrings__AppVentas` apuntando a ella en una terminal. Verificado: la cadena del hosting no está en ningún archivo del repositorio ni en `user-secrets` (que siguen apuntando a `.\SQLEXPRESS` / `AppVentas`). Marcas `⚠️ A-017` en B1.3, B1.7 y B7.1.
@@ -338,7 +338,7 @@
 - **BD:** hosting `db85479`: incremental `2026-12-06_001_F1-B1.1_base_inicial` aplicado por el usuario.
 - **Por qué:** los checks que escriben datos (desde B1.3) no deben correr contra el hosting y su BD queda atrasada con cada incremental nuevo.
 - **Cómo revertir:** —
-- **Commit:** —
+- **Commit:** `c69912c` ([F1/B1.2] Hub de desarrollador /dev)
 
 ### 2026-12-06 18:25 · F1 · B1.2 · T0.3.6 · Corrección
 - **Qué:** causa real de la cadena del hosting: Claude Code corre **virtualizado** (app empaquetada de Windows) y su `dotnet user-secrets set` de B0.3 se escribió en `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Microsoft\UserSecrets\…`, no en el almacén real del usuario (`%APPDATA%\Microsoft\UserSecrets\…`). El almacén real estaba vacío (de ahí el primer "Falta la cadena") y luego el usuario guardó ahí la cadena del hosting. A-017 corregido (no era una variable de entorno) y nota agregada en A-007: **solo el usuario** ejecuta `dotnet user-secrets set`. El usuario pegó en el chat la cadena del hosting con contraseña: se le recomendó cambiarla en el panel de MonsterASP; no se copia en la memoria.
@@ -346,7 +346,7 @@
 - **BD:** —
 - **Por qué:** T0.3.6 (B0.3, bloque cerrado) y diagnóstico de B1.2.
 - **Cómo revertir:** —
-- **Commit:** —
+- **Commit:** `c69912c` ([F1/B1.2] Hub de desarrollador /dev)
 
 ### 2026-12-06 18:44 · F1 · B1.2 · T1.2.1–T1.2.6 · Memoria
 - **Qué:** cierre de B1.2 confirmado por el usuario (su `/dev` muestra "Conectado a AppVentas" con la BD local): tareas marcadas ✅ y "Estado actual" actualizado (siguiente: B1.3). Commit `[F1/B1.2] Hub de desarrollador /dev` (incluye la corrección de B1.1 y los avisos A-017 y la nota de A-007) y push.
@@ -354,4 +354,126 @@
 - **BD:** —
 - **Por qué:** confirmación del usuario (prompt §6.9).
 - **Cómo revertir:** desmarcar T1.2.1–T1.2.6 y restaurar "Estado actual".
+- **Commit:** `c69912c` ([F1/B1.2] Hub de desarrollador /dev)
+
+### 2026-12-06 19:00 · F1 · B1.3 · — · Decisión
+- **Qué:** decisiones de B1.3 tomadas por el usuario (todas las recomendadas):
+  1. **Ruta alternativa si falla la BD → 1A:** escritor propio, sin paquetes: JSON por línea en `{Storage:RootPath}/logs/errores-AAAA-MM-DD.log`, con tope por archivo y retención (otras opciones: Serilog con paquete; solo consola).
+  2. **Página de error en Development → 2A:** página 500 amigable en todos los entornos; el detalle se ve en `/dev/errores` (otra opción: página técnica de .NET en Development).
+  3. **`SessionId` de analítica → 3A:** cookie propia `av_sid`, aleatoria, `HttpOnly`, de sesión (otra opción: hash diario de IP + navegador).
+  4. **Columnas `Data` → 4A:** `NVARCHAR(MAX)` + `CHECK (ISJSON(Data) = 1)` (otra opción: tipo `JSON` nativo de SQL Server 2025).
+  5. **Protección A-017 → 5A:** los checks que escriben datos `__dev__` se omiten con advertencia si el servidor no es local (otra opción: sin protección).
+- **Archivos:** —
+- **BD:** —
+- **Por qué:** presentación de B1.3 (regla de oro 3).
+- **Cómo revertir:** —
+- **Commit:** —
+
+### 2026-12-06 19:05 · F1 · B1.3 · T1.3.1 · BD
+- **Qué:** tablas `logs.ErrorLogs`, `logs.EventLogs` y `logs.AnalyticsEvents` (Id `BIGINT IDENTITY`, `OccurredAt` UTC por defecto, `UserId` sin FK, `Data` con `ISJSON`, `Level` y `Channel` con `CHECK`; índices por fecha, `RequestId` y bloque/tipo, algunos filtrados) y SPs `logs.usp_ErrorLogs_Insert`, `_GetLatest` (filtros bloque/nivel/texto/RequestId, sin pila), `_GetById` (50001), `logs.usp_EventLogs_Insert`, `_GetLatest`, `logs.usp_AnalyticsEvents_Insert`, `_GetLatest` y `logs.usp_Logs_DeleteDevRows` (borra solo filas `__dev__`). Validaciones con `THROW 50002`. Decisiones internas: textos con tope por columna (se recortan en el servicio), sin IP en analítica.
+  - **Corrección durante la aplicación:** `sqlcmd` deja `QUOTED_IDENTIFIER OFF` y los índices filtrados lo requieren (Msg 1934). Se agregó `SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON;` al inicio del incremental y de `01`/`02` (también hace que los SPs se creen con `ON`). La primera ejecución fallida dejó `logs.ErrorLogs` vacía y sin índices en `AppVentas`: se eliminó (vacía) y se reaplicó.
+- **Archivos:** `scripts_db/historial/2026-12-06_002_F1-B1.3_logs.sql` (creado); `scripts_db/01_base_de_datos.sql`, `scripts_db/02_procedimientos.sql`, `scripts_db/03_datos_iniciales.sql` (modificados: tablas, SPs y registro del incremental en el `MERGE` de `SchemaVersions`)
+- **BD:** `AppVentas` (local): incremental aplicado dos veces (re-ejecutable). `AppVentas_Test`: recreada con `recrear-bd.ps1`. Ambas: 3 tablas, 8 SPs, 11 índices, 0 SPs con `QUOTED_IDENTIFIER OFF`. **Hosting (`db85479`): pendiente** (A-017).
+- **Por qué:** T1.3.1; decisión 4A.
+- **Cómo revertir:** `DROP PROCEDURE` de los 8 SPs y `DROP TABLE` de las 3 tablas; borrar la fila `2026-12-06_002_F1-B1.3_logs` de `dbo.SchemaVersions`; revertir los consolidados.
+- **Commit:** —
+
+### 2026-12-06 19:13 · F1 · B1.3 · T1.3.2 · Creación
+- **Qué:** servicios de log que **nunca lanzan**:
+  - `IErrorLogger` / `ErrorLogger`: BD → si falla, `FallbackLogWriter` → si falla, solo el log del framework. Siempre escribe también en `ILogger`. Completa `Path` (sin query string), `RequestId` (`TraceIdentifier`) y `UserId` (claim numérico, desde B1.5) con la petición en curso; recorta textos; bloque opcional vía `Exception.Data["AppVentas.Block"]`.
+  - `FallbackLogWriter` (singleton): JSON por línea, archivo por día UTC, tope `Logs:MaxFallbackFileSizeMb` (5), borra archivos con más de `Logs:FallbackRetentionDays` (14) al cambiar de día (sin tareas programadas, A-001), lectura tolerante a líneas dañadas.
+  - `IEventLogger` y `IAnalyticsTracker` (canal Web/Telegram/WhatsApp; en la web, sesión por cookie `av_sid` creada por `AnalyticsSession`). Tipos de evento en `AnalyticsEventTypes`.
+  - `LogSanitizer`: recorte, ruta sin query y JSON con propiedades sensibles (`password`, `token`, `clave`, `tarjeta`, `cookie`…) como `"[oculto]"` (§1.8).
+  - `LogRepository` (`ILogRepository`) con los SPs del esquema `logs`; DTOs en `LogDtos.cs`. Sección `Logs` en `appsettings.json`.
+- **Archivos:** `src/AppVentas.Web/Infrastructure/Logging/LogModels.cs`, `LogsOptions.cs`, `LogSanitizer.cs`, `FallbackLogWriter.cs`, `ErrorLogger.cs`, `EventLogger.cs`, `AnalyticsTracker.cs`, `AppLoggingExtensions.cs`, `src/AppVentas.Web/Data/Repositories/LogRepository.cs`, `src/AppVentas.Web/Models/Dtos/LogDtos.cs` (creados); `src/AppVentas.Web/appsettings.json` (modificado)
+- **BD:** —
+- **Por qué:** T1.3.2; decisiones 1A y 3A.
+- **Cómo revertir:** borrar los archivos creados y la sección `Logs`; quitar `AddAppLogging` de `Program.cs`.
+- **Commit:** —
+
+### 2026-12-06 19:13 · F1 · B1.3 · T1.3.3–T1.3.4 · Creación
+- **Qué:** manejo global de errores en **todos los entornos** (decisión 2A):
+  - `AppExceptionHandler` (`IExceptionHandler`, singleton; toma `IErrorLogger` de la petición): registra la excepción con la ruta y el endpoint **originales** (de `IExceptionHandlerPathFeature`) y deja que `UseExceptionHandler("/error/500")` muestre la página; en `/api` y `/dev/api` (o `Accept` solo JSON) responde `ProblemDetails` con `requestId`. No registra cancelaciones del cliente.
+  - `UseAppErrorHandling()`: encabezado `X-Request-Id` en toda respuesta, `UseExceptionHandler` y `UseStatusCodePagesWithReExecute("/error/{0}")`.
+  - `ErrorController` (`/error/{código}`, cualquier método; acceso directo responde con ese código) y `Error.cshtml` reescrita: código grande en tono frío, título y mensaje claros en español, botón "Ir al inicio"; la 500 muestra el código de referencia (`RequestId`), la 404 no. Estilo provisional en `site.css` (hasta B1.4).
+  - Se quitó la acción `Error` de `HomeController` (plantilla) y `ErrorViewModel` pasó a `record` con `For(código, requestId)`.
+- **Archivos:** `src/AppVentas.Web/Infrastructure/Logging/AppExceptionHandler.cs`, `src/AppVentas.Web/Controllers/ErrorController.cs` (creados); `src/AppVentas.Web/Views/Shared/Error.cshtml`, `src/AppVentas.Web/Models/ErrorViewModel.cs`, `src/AppVentas.Web/Controllers/HomeController.cs`, `src/AppVentas.Web/Program.cs`, `src/AppVentas.Web/wwwroot/css/site.css` (modificados)
+- **BD:** —
+- **Por qué:** T1.3.3, T1.3.4; decisión 2A.
+- **Cómo revertir:** revertir esos archivos; en `Program.cs` volver a `UseExceptionHandler("/Home/Error")` solo fuera de Development.
+- **Commit:** —
+
+### 2026-12-06 19:13 · F1 · B1.3 · T1.3.5 · Creación
+- **Qué:** visor de errores en `/dev`:
+  - `GET /dev/errores` (últimos 100, filtros nivel/bloque/texto/RequestId, sección del archivo alternativo con sus últimos 20), `GET /dev/errores/{id}` (detalle con stack trace y enlace a su bloque), `POST /dev/errores/provocar` (antiforgery; lanza una excepción marcada con B1.3 para probar la 500).
+  - `/dev/bloque/{id}` muestra los últimos 20 errores del bloque (si la BD falla, la página carga con un aviso). Enlace "Errores" en el layout de `/dev` y enlaces de B1.3 en `DevCatalog`.
+  - `DevCheckRunner` registra en `logs.ErrorLogs` (con el bloque del check) la excepción de un check (parámetro opcional `IErrorLogger`).
+- **Archivos:** `src/AppVentas.Web/Areas/Dev/Controllers/DevErrorsController.cs`, `src/AppVentas.Web/Areas/Dev/Views/DevErrors/Index.cshtml`, `src/AppVentas.Web/Areas/Dev/Views/DevErrors/Detail.cshtml`, `src/AppVentas.Web/Areas/Dev/Views/Shared/_DevErrorTable.cshtml`, `src/AppVentas.Web/Areas/Dev/Views/Shared/_DevLevelBadge.cshtml` (creados); `src/AppVentas.Web/Areas/Dev/Controllers/DevController.cs`, `src/AppVentas.Web/Areas/Dev/Views/Dev/Block.cshtml`, `src/AppVentas.Web/Areas/Dev/Views/Shared/_DevLayout.cshtml`, `src/AppVentas.Web/Areas/Dev/Views/_ViewImports.cshtml`, `src/AppVentas.Web/Infrastructure/DevChecks/DevCatalog.cs`, `src/AppVentas.Web/Infrastructure/DevChecks/DevCheckRunner.cs`, `src/AppVentas.Web/Models/ViewModels/DevViewModels.cs`, `src/AppVentas.Web/wwwroot/css/dev.css` (modificados)
+- **BD:** —
+- **Por qué:** T1.3.5; §1.10 (últimos 20 errores por bloque, pendiente desde B1.2).
+- **Cómo revertir:** borrar los archivos creados y revertir los modificados.
+- **Commit:** —
+
+### 2026-12-06 19:13 · F1 · B1.3 · T1.3.6 · Creación
+- **Qué:** checks y pruebas de B1.3.
+  - **Checks (4):** `ErrorLogWriteReadCheck`, `EventLogCheck` (verifica que oculta `password`), `AnalyticsEventCheck` (sesión explícita: no crea la cookie a quien prueba), `FallbackLogFolderCheck` (carpeta escribible; advertencia si hay errores en archivo). Los tres primeros escriben `__dev__` y lo borran al terminar; `DevWriteGuard` (decisión 5A) los omite con advertencia si el servidor no es local (`.`, `(local)`, `localhost`, `127.0.0.1`, `::1`, `(localdb)`, el nombre del equipo; con instancia, puerto o prefijo `tcp:`).
+  - **Pruebas (62 casos nuevos):** 47 unitarios (archivo alternativo: escritura, tope, retención, líneas dañadas, carpeta inválida; `ErrorLogger` con BD caída, error de negocio y ambos caídos; recorte y ruta sin query; eventos y analítica que no lanzan; cookie `av_sid`; JSON sensible; `IsLocalServer`; `ProblemDetails`; cancelación; títulos de error; runner registra excepción) y 15 de integración (SPs, filtros, validaciones 50001/50002, borrado `__dev__`; error provocado → 500 + `X-Request-Id` = `RequestId` en página, BD, visor, detalle y página de bloque; BD inexistente → 500 + archivo alternativo + visor; 404 amigable en Development y Production; `/dev` en Production → 404 amigable; checks de B1.3 en Ok; servidor remoto → checks omitidos).
+  - `AppFactory` usa un `Storage:RootPath` temporal por instancia (el archivo alternativo de las pruebas no llega a `almacen/`) y lo borra al terminar; `TestDatabaseFixture.CreateLogRepository()`.
+- **Archivos:** `src/AppVentas.Web/Infrastructure/DevChecks/B1_3_LoggingChecks.cs`, `src/AppVentas.Web/Infrastructure/DevChecks/DevWriteGuard.cs`, `tests/AppVentas.Tests/Unit/B1_3_LoggingUnitTests.cs`, `tests/AppVentas.Tests/Integration/B1_3_LoggingTests.cs` (creados); `src/AppVentas.Web/Infrastructure/DevChecks/DevServiceCollectionExtensions.cs`, `tests/AppVentas.Tests/Integration/AppFactory.cs`, `tests/AppVentas.Tests/Integration/TestDatabaseFixture.cs` (modificados)
+- **BD:** —
+- **Por qué:** T1.3.6; decisión 5A; A-017.
+- **Cómo revertir:** borrar los archivos creados y revertir los modificados.
+- **Commit:** —
+
+### 2026-12-06 19:13 · F1 · B1.3 · — · Configuración
+- **Qué:** ronda de pruebas de B1.3. El `dotnet watch` del usuario (PID 3468) bloquea `bin/`: se compiló y probó con `--artifacts-path` en una carpeta temporal. Resultados: `dotnet build` 0 advertencias / 0 errores; `dotnet test` **105/105**; arranque en Development (puerto 5299) contra `AppVentas` local: checks de B1.3 4/4 Ok y de todos los bloques 9/9 Ok; `/no-existe` → 404 amigable con `X-Request-Id`; `POST /dev/errores/provocar` → 500 amigable con su código de referencia; el visor filtrado por ese `RequestId` muestra el error y `/dev/bloque/B1.3` lo lista. Las pruebas encontraron un error real: la ruta registrada era `/error/500` en vez de la original (corregido con `IExceptionHandlerPathFeature`).
+  - **Incidente:** al renombrar la clase `LoggingServiceCollectionExtensions` → `AppLoggingExtensions` (chocaba con la de Microsoft), un `sed` sobre `grep -rl` alteró 4 binarios generados (`obj/…/AppVentas.Web.dll`, `.pdb`, `refint/AppVentas.Web.dll` y `tests/…/refs/Microsoft.Extensions.Logging.dll`, todos ignorados por Git). Se borraron para que la siguiente compilación los regenere; ningún archivo fuente se afectó.
+- **Archivos:** —
+- **BD:** `AppVentas` (local) conserva el error provocado de la prueba manual (Id 3, bloque B1.3) a propósito, para verlo en el visor.
+- **Por qué:** ronda de pruebas (prompt §10.3).
+- **Cómo revertir:** —
+- **Commit:** —
+
+### 2026-12-06 19:13 · F1 · B1.3 · — · Aviso
+- **Qué:** A-017 actualizado: la BD del hosting queda atrasada en `2026-12-06_002_F1-B1.3_logs` (tiene solo `001`). Los checks que escriben ya se protegen solos (decisión 5A).
+- **Archivos:** `memoria/04_avisos.md` (modificado)
+- **BD:** —
+- **Por qué:** A-017 (Claude Code indica qué incrementales faltan en cada bloque con BD).
+- **Cómo revertir:** quitar la nota de A-017.
+- **Commit:** —
+
+### 2026-12-06 19:20 · F1 · B1.3 · — · Corrección
+- **Qué:** la nota de A-007 en `04_avisos.md` (escrita al cerrar B1.2) estaba dañada: la "é" de "almacén" quedó como bytes inválidos (`E3 A9`), la ruta perdió sus `\` y algunas mayúsculas ("por eso", "claude code"). El archivo dejó de ser UTF-8 válido. Se reescribió la línea con el texto registrado en la entrada del 2026-12-06 18:25.
+- **Archivos:** `memoria/04_avisos.md` (modificado)
+- **BD:** —
+- **Por qué:** corrección de la memoria de B1.2 (bloque cerrado), detectada al actualizar A-017.
+- **Cómo revertir:** —
+- **Commit:** —
+
+### 2026-12-06 19:51 · F1 · B1.3 · T1.3.5 · Corrección
+- **Qué:** el botón "Provocar un error de prueba" respondía **400** en el navegador (reportado por el usuario). Causa: con un atributo `action` escrito a mano, el *tag helper* de formularios **no** agrega el token antiforgery, así que el POST llegaba sin token. Se agregó `asp-antiforgery="true"` al formulario. La prueba de integración no lo detectó porque tomaba el token del formulario oculto del layout; ahora toma el token **del propio formulario** (marcado con `data-provoke-form`), como el navegador. Verificado: sin la corrección, la prueba falla; con ella, pasa. `dotnet test` 105/105.
+- **Archivos:** `src/AppVentas.Web/Areas/Dev/Views/DevErrors/Index.cshtml`, `tests/AppVentas.Tests/Integration/B1_3_LoggingTests.cs` (modificados)
+- **BD:** —
+- **Por qué:** revisión del usuario de B1.3.
+- **Cómo revertir:** quitar `asp-antiforgery="true"`.
+- **Commit:** —
+
+### 2026-12-06 20:40 · F1 · B1.3 · T1.2.6 · Corrección
+- **Qué:** corrección de **B1.2** aprobada por el usuario (opción A). El check "Endpoint JSON de checks" fallaba con el perfil `https` (`HttpRequestException` → `UntrustedRoot`): la app se llamaba a sí misma en `https://localhost:7135` y el certificado de desarrollo no es de confianza en este equipo (`dotnet dev-certs https --check --trust`: "none of them is trusted"). Salió a la luz porque desde B1.3 las excepciones de los checks quedan en el visor.
+  - `DevApiEndpointCheck` usa la primera dirección **HTTP** en que escucha la app (`IServerAddressesFeature`; comodines → `localhost`); si solo hay HTTPS, usa la de la petición y, si falla el certificado, devuelve Fail con un mensaje claro (perfil con http o `dotnet dev-certs https --trust`).
+  - `Program.cs`: en **Development**, `/dev/api` queda fuera de `UseHttpsRedirection` (si no, la llamada HTTP se redirigía a HTTPS). Fuera de Development todo se sigue redirigiendo.
+  - Opciones descartadas: B (confiar el certificado, decisión del usuario sobre su sistema; sigue disponible) y C (aceptar el certificado de desarrollo en el código).
+- **Pruebas:** 9 casos de `FindHttpAddress`; `dotnet test` **114/114**; app con `https://localhost:7299;http://localhost:5299` llamada por HTTPS: B1.2 2/2 Ok (el check usó `http://localhost:5299`), todos 9/9 Ok; `http://localhost:5299/` sigue → 307 a HTTPS; `/dev/api` por HTTP → 200; "Provocar un error de prueba" con el token del propio formulario → 500 con código de referencia.
+- **Archivos:** `src/AppVentas.Web/Infrastructure/DevChecks/B1_2_DevHubChecks.cs`, `src/AppVentas.Web/Program.cs`, `tests/AppVentas.Tests/Unit/B1_2_DevHubUnitTests.cs` (modificados)
+- **BD:** —
+- **Por qué:** regla de oro 8 (falla de un bloque cerrado). Bloque original: B1.2.
+- **Cómo revertir:** volver a usar `request.Scheme/Host` en el check y `app.UseHttpsRedirection()` sin `UseWhen`.
+- **Commit:** —
+
+### 2026-12-06 20:46 · F1 · B1.3 · T1.3.1–T1.3.6 · Memoria
+- **Qué:** cierre de B1.3 confirmado por el usuario (tras sus pruebas con el perfil `https`): tareas marcadas ✅ y "Estado actual" actualizado (siguiente: B1.4). Commit `[F1/B1.3] Logs y manejo de errores` (incluye la corrección de B1.2 del check del endpoint, la reparación de la nota de A-007 y los hashes de B1.2 pendientes en esta memoria) y push. A-017 sigue abierto: al hosting le falta el incremental `002`.
+- **Archivos:** `memoria/03_pasos.md` (modificado)
+- **BD:** —
+- **Por qué:** confirmación del usuario (prompt §6.9).
+- **Cómo revertir:** desmarcar T1.3.1–T1.3.6 y restaurar "Estado actual".
 - **Commit:** —

@@ -18,6 +18,12 @@ public sealed class AppFactory : WebApplicationFactory<Program>
     /// <summary>Valores de configuración que se aplican al final (p. ej., una cadena vacía).</summary>
     public Dictionary<string, string?> Overrides { get; init; } = [];
 
+    /// <summary>
+    /// Storage:RootPath de esta instancia (B1.3): una carpeta temporal propia, para que el archivo
+    /// alternativo de errores de las pruebas no llegue a src/AppVentas.Web/almacen.
+    /// </summary>
+    public string StorageRoot { get; } = Path.Combine(Path.GetTempPath(), "AppVentas.Tests", Guid.NewGuid().ToString("N"));
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(Environment);
@@ -26,6 +32,7 @@ public sealed class AppFactory : WebApplicationFactory<Program>
         {
             config.AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.Test.json"), optional: false);
             config.AddEnvironmentVariables(prefix: "APPVENTAS_");
+            config.AddInMemoryCollection(new Dictionary<string, string?> { ["Storage:RootPath"] = StorageRoot });
             config.AddInMemoryCollection(Overrides);
         });
 
@@ -35,5 +42,18 @@ public sealed class AppFactory : WebApplicationFactory<Program>
             services.AddHttpClient(DevServiceCollectionExtensions.SelfHttpClientName)
                 .ConfigurePrimaryHttpMessageHandler(() => Server.CreateHandler());
         });
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();
+        try
+        {
+            if (Directory.Exists(StorageRoot)) Directory.Delete(StorageRoot, recursive: true);
+        }
+        catch (IOException)
+        {
+            // Carpeta temporal: si algo la tiene abierta, se queda en %TEMP%.
+        }
     }
 }

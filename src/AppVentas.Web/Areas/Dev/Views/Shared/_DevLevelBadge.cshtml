@@ -1,0 +1,11 @@
+@model string?
+@* Insignia del nivel de un error: Warning, Error, Critical. F1/B1.3. *@
+@{
+    var (css, text) = Model switch
+    {
+        "Warning" => ("text-bg-warning", "Advertencia"),
+        "Critical" => ("text-bg-dark", "Crítico"),
+        _ => ("text-bg-danger", "Error"),
+    };
+}
+<span class="badge @css dev-badge">@text</span>

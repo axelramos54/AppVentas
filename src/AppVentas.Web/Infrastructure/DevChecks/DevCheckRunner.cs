@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using AppVentas.Web.Infrastructure.Logging;
 
 namespace AppVentas.Web.Infrastructure.DevChecks;
 
@@ -39,12 +40,14 @@ public interface IDevCheckRunner
 /// <summary>
 /// Ejecuta checks de uno en uno, con límite de tiempo, midiendo la duración y
 /// convirtiendo cualquier excepción en Fail. Guarda cada resultado en <see cref="DevCheckResultStore"/>.
+/// Desde B1.3, la excepción de un check se registra en logs.ErrorLogs con el bloque del check.
 /// </summary>
 public sealed class DevCheckRunner(
     IEnumerable<IDevCheck> checks,
     DevCheckResultStore store,
     ILogger<DevCheckRunner> logger,
-    TimeSpan? timeout = null) : IDevCheckRunner
+    TimeSpan? timeout = null,
+    IErrorLogger? errorLogger = null) : IDevCheckRunner
 {
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(10);
 
@@ -99,6 +102,11 @@ public sealed class DevCheckRunner(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogError(ex, "El check {CheckId} del bloque {Block} lanzó una excepción.", IdOf(check), check.Block);
+            if (errorLogger is not null)
+            {
+                await errorLogger.LogExceptionAsync(ex, $"DevCheck {IdOf(check)}", check.Block, ct: CancellationToken.None);
+            }
+
             return DevCheckResult.Fail($"Excepción: {ex.Message}", watch.Elapsed, ex.GetType().FullName);
         }
     }

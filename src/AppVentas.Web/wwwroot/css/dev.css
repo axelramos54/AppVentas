@@ -19,3 +19,13 @@
     opacity: 0.65;
     pointer-events: none;
 }
+
+/* Visor de errores (F1/B1.3) */
+.dev-errors td {
+    vertical-align: top;
+}
+
+.dev-error-message {
+    max-width: 40rem;
+    word-break: break-word;
+}

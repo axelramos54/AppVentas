@@ -81,3 +81,22 @@ public class B1_2_DevHubUnitTests
         Assert.Equal("A", Assert.Single(byCheck).Name);
     }
 }
+
+// Corrección B1.2 (opción A, en B1.3) · El check del endpoint JSON se llama por la dirección HTTP de la app.
+public class B1_2_DevApiEndpointAddressTests
+{
+    [Theory]
+    [InlineData(new[] { "https://localhost:7135", "http://localhost:5193" }, "http://localhost:5193")]
+    [InlineData(new[] { "http://localhost:5193/" }, "http://localhost:5193")]
+    [InlineData(new[] { "http://+:80" }, "http://localhost:80")]
+    [InlineData(new[] { "http://*:5000" }, "http://localhost:5000")]
+    [InlineData(new[] { "http://0.0.0.0:5000" }, "http://localhost:5000")]
+    [InlineData(new[] { "http://[::]:5000" }, "http://localhost:5000")]
+    [InlineData(new[] { "http://127.0.0.1:5193" }, "http://127.0.0.1:5193")]
+    [InlineData(new[] { "https://localhost:7135" }, null)]
+    [InlineData(new string[0], null)]
+    public void FindHttpAddress_DevuelveLaPrimeraDireccionHttp(string[] addresses, string? expected)
+    {
+        Assert.Equal(expected, DevApiEndpointCheck.FindHttpAddress(addresses));
+    }
+}

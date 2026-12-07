@@ -80,7 +80,7 @@
 - **Detalle:** cadenas de conexión de producción, tokens de bots y contraseñas iniciales van en `user-secrets` (local) y en la configuración del hosting (producción). Los `user-secrets` **no se suben** al publicar, así que hay que configurarlos en el host.
 - **Revisar en:** cada publicación.
 - **Acción requerida:** Claude Code da los comandos; el **usuario** escribe los valores.
-- **Nota (2026-12-06):** Claude Code corre virtualizado (app empaquetada): lo que escribe en `%APPDATA%` va a `...PackagesClaude_*ocalcacheroaming`, **no** al almac�n real de `user-secrets` del usuario. por eso **solo el usuario** ejecuta `dotnet user-secrets set` en su terminal; claude code no puede ver ni verificar esos valores (sus pruebas usan su copia virtualizada).
+- **Nota (2026-12-06):** Claude Code corre virtualizado (app empaquetada): lo que escribe en `%APPDATA%` va a `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\…`, **no** al almacén real de `user-secrets` del usuario. Por eso **solo el usuario** ejecuta `dotnet user-secrets set` en su terminal; Claude Code no puede ver ni verificar esos valores (sus pruebas usan su copia virtualizada).
 
 ### A-008 · Vincular pedidos de invitado a una cuenta
 - **Estado:** Abierto
@@ -145,6 +145,7 @@
 - **Detalle:** el usuario creó la BD de MonsterASP (`db85479`, SQL Server 17.0.5065.9), aplicó el script de B1.1 (registrado en `SchemaVersions` el 2026-12-07 00:08 UTC) y guardó su cadena en sus `user-secrets` reales (no está en el repositorio). La app local se conectaba al hosting por eso; el usuario la reemplaza por la cadena local. Consecuencias: (1) desde B1.3 los checks escriben datos `__dev__` y no deben correr contra la BD del hosting; (2) cada incremental nuevo deja la BD del hosting atrasada hasta que se aplique (comparar `SchemaVersions`); (3) la versión del hosting (17.0.5065.9) es más reciente que la local (17.0.1000.7, RTM): mismo nivel de compatibilidad 170.
 - **Revisar en:** inicio de B1.3, B1.7 y B7.1.
 - **Acción requerida:** el **usuario** desarrolla con la BD local (terminal sin la variable) y decide cuándo sincronizar el hosting; Claude Code indica qué incrementales faltan en cada bloque con BD.
+- **Nota (2026-12-06, B1.3):** al hosting le falta `2026-12-06_002_F1-B1.3_logs.sql` (tiene solo `001`). Desde B1.3, `DevWriteGuard` omite con advertencia los checks que escriben datos `__dev__` cuando el servidor no es local.
 
 ---
 

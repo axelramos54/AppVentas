@@ -27,7 +27,8 @@ public sealed record DevBlockViewModel(
     DevBlock Block,
     string PhaseName,
     DevBlockStatus Status,
-    IReadOnlyList<DevCheckRowViewModel> Checks);
+    IReadOnlyList<DevCheckRowViewModel> Checks,
+    DevBlockErrorsViewModel Errors);
 
 public sealed record DevCheckRowViewModel(
     DevCheckInfo Info,
@@ -77,3 +78,40 @@ public sealed record DevCheckRunDto(
         run.Result.Details,
         run.RanAtUtc);
 }
+
+/// <summary>Fila de un error en el visor de /dev y en la página de bloque. F1/B1.3.</summary>
+public sealed record DevErrorRowViewModel(
+    long Id,
+    string OccurredAtLocal,
+    string Level,
+    string Source,
+    string Message,
+    string? Path,
+    string? RequestId,
+    string? Block);
+
+/// <summary>Visor de errores /dev/errores.</summary>
+public sealed record DevErrorsViewModel(
+    AppVentas.Web.Models.Dtos.ErrorLogFilter Filter,
+    IReadOnlyList<DevErrorRowViewModel> Rows,
+    string? DatabaseError,
+    IReadOnlyList<DevFallbackRowViewModel> FallbackRows,
+    string FallbackFolder);
+
+/// <summary>Error guardado en el archivo alternativo (la BD había fallado).</summary>
+public sealed record DevFallbackRowViewModel(
+    string OccurredAtLocal,
+    string Level,
+    string Source,
+    string Message,
+    string? Path,
+    string? RequestId,
+    string? Block,
+    string? StackTrace,
+    string? DatabaseError);
+
+/// <summary>Detalle de un error /dev/errores/{id}.</summary>
+public sealed record DevErrorDetailViewModel(AppVentas.Web.Models.Dtos.ErrorLogDto Error, string OccurredAtLocal);
+
+/// <summary>Últimos errores de un bloque (página /dev/bloque/{id}).</summary>
+public sealed record DevBlockErrorsViewModel(string BlockId, IReadOnlyList<DevErrorRowViewModel> Rows, string? DatabaseError);

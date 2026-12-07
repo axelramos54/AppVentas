@@ -11,8 +11,8 @@
 
 ## Estado actual
 
-- **Último bloque cerrado:** B1.2 — Hub de desarrollador `/dev` (2026-12-06)
-- **Bloque en curso / siguiente:** B1.3 — Logs y manejo de errores
+- **Último bloque cerrado:** B1.3 — Logs y manejo de errores (2026-12-06)
+- **Bloque en curso / siguiente:** B1.4 — Sistema de diseño y layout
 - **Fecha de inicio del proyecto:** 2026-12-05
 
 ---
@@ -64,12 +64,12 @@
 - [x] T1.2.6 *Checks* de B1.1 y B1.2. ✅ 2026-12-06
 
 ### B1.3 — Logs y manejo de errores ⚠️ A-017
-- [ ] T1.3.1 Tablas y SPs `logs.ErrorLogs`, `logs.EventLogs`, `logs.AnalyticsEvents`.
-- [ ] T1.3.2 Servicios `IErrorLogger`, `IEventLogger`, `IAnalyticsTracker` (si fallan, la app no se cae).
-- [ ] T1.3.3 Middleware global de excepciones con `RequestId`.
-- [ ] T1.3.4 Páginas de error 404 y 500 amigables.
-- [ ] T1.3.5 Visor básico de errores en `/dev`.
-- [ ] T1.3.6 Pruebas y *checks*.
+- [x] T1.3.1 Tablas y SPs `logs.ErrorLogs`, `logs.EventLogs`, `logs.AnalyticsEvents`. ✅ 2026-12-06
+- [x] T1.3.2 Servicios `IErrorLogger`, `IEventLogger`, `IAnalyticsTracker` (si fallan, la app no se cae). ✅ 2026-12-06
+- [x] T1.3.3 Middleware global de excepciones con `RequestId`. ✅ 2026-12-06
+- [x] T1.3.4 Páginas de error 404 y 500 amigables. ✅ 2026-12-06
+- [x] T1.3.5 Visor básico de errores en `/dev`. ✅ 2026-12-06
+- [x] T1.3.6 Pruebas y *checks*. ✅ 2026-12-06
 
 ### B1.4 — Sistema de diseño y layout ⚠️ A-013
 - [ ] T1.4.1 `tokens.css`: color, tipografía, espaciado, radios, sombras y movimiento, en claro y oscuro.

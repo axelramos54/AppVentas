@@ -5,6 +5,7 @@ using Microsoft.Extensions.WebEncoders;
 using AppVentas.Web.Data;
 using AppVentas.Web.Infrastructure;
 using AppVentas.Web.Infrastructure.DevChecks;
+using AppVentas.Web.Infrastructure.Logging;
 using Microsoft.AspNetCore.Localization;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -27,17 +28,24 @@ builder.Services.Configure<WebEncoderOptions>(options =>
     options.TextEncoderSettings = new TextEncoderSettings(UnicodeRanges.All));
 builder.Services.Configure<RegionalSettings>(builder.Configuration.GetSection(RegionalSettings.SectionName));
 builder.Services.AddDataAccess();
+builder.Services.AddAppLogging(builder.Configuration);
 builder.Services.AddDevHub(builder.Configuration);
 
 var app = builder.Build();
 
+// Errores (B1.3): página amigable en todos los entornos (decisión 2A); el detalle se consulta en /dev/errores.
+app.UseAppErrorHandling();
+
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
 }
 
-app.UseHttpsRedirection();
+// En Development, /dev/api no se redirige a HTTPS: el check "Endpoint JSON de checks" se llama a sí mismo
+// por HTTP para no depender del certificado de desarrollo (corrección B1.2, opción A). Fuera de Development, todo se redirige.
+app.UseWhen(
+    context => !(app.Environment.IsDevelopment() && context.Request.Path.StartsWithSegments("/dev/api")),
+    branch => branch.UseHttpsRedirection());
 app.UseRequestLocalization();
 app.UseRouting();
 
