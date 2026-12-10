@@ -1,20 +1,21 @@
-﻿@model ErrorViewModel
-@* Página de error amigable (F1/B1.3). Estilo provisional: se reestiliza en B1.4. *@
+@model ErrorViewModel
+@* Página de error amigable (F1/B1.3, reestilizada en B1.4). Sin aside: solo el mensaje y la salida. *@
 @{
     ViewData["Title"] = Model.Title;
+    ViewData["HideAside"] = true;
 }
 
-<section class="app-error text-center mx-auto py-5" aria-labelledby="titulo-error">
-    <p class="app-error-code mb-2" aria-hidden="true">@Model.StatusCode</p>
-    <h1 id="titulo-error" class="h3 mb-3">@Model.Title</h1>
-    <p class="text-body-secondary mb-4">@Model.Message</p>
+<section class="av-error" aria-labelledby="titulo-error">
+    <p class="av-error-code" aria-hidden="true">@Model.StatusCode</p>
+    <h1 id="titulo-error" class="h2 mb-3">@Model.Title</h1>
+    <p class="av-error-message">@Model.Message</p>
 
     @if (Model.ShowRequestId)
     {
-        <p class="small text-body-secondary mb-4">
+        <p class="av-error-ref">
             Código de referencia: <code class="user-select-all" data-request-id>@Model.RequestId</code>
         </p>
     }
 
-    <a class="btn btn-primary rounded-pill px-4" href="/">Ir al inicio</a>
+    <a class="btn btn-primary px-4" href="/">Ir al inicio</a>
 </section>

@@ -2,9 +2,9 @@
 // Llama a POST /dev/probar con el token antiforgery y actualiza la página con el resultado.
 
 const STATUS = {
-    Ok: { css: 'text-bg-success', icon: 'bi-check-circle', text: 'Correcto' },
-    Warning: { css: 'text-bg-warning', icon: 'bi-exclamation-triangle', text: 'Advertencia' },
-    Fail: { css: 'text-bg-danger', icon: 'bi-x-circle', text: 'Falló' },
+    Ok: { css: 'av-status av-status--done', icon: 'bi-check-circle', text: 'Correcto' },
+    Warning: { css: 'av-status av-status--todo', icon: 'bi-exclamation-triangle', text: 'Advertencia' },
+    Fail: { css: 'av-status av-status--rejected', icon: 'bi-x-circle', text: 'Falló' },
 };
 
 const timeFormat = new Intl.DateTimeFormat('es-MX', {
@@ -26,9 +26,9 @@ function showAlert(message) {
 }
 
 function badge(status) {
-    const info = STATUS[status] ?? { css: 'text-bg-secondary', icon: 'bi-circle', text: 'Sin ejecutar' };
+    const info = STATUS[status] ?? { css: 'av-status av-status--pending', icon: 'bi-circle', text: 'Sin ejecutar' };
     const span = document.createElement('span');
-    span.className = `badge ${info.css} dev-badge`;
+    span.className = `${info.css} dev-badge`;
     span.dataset.devStatus = status;
     const icon = document.createElement('i');
     icon.className = `bi ${info.icon}`;

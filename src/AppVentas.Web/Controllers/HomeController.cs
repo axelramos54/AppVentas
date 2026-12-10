@@ -9,10 +9,5 @@ public class HomeController : Controller
         return View();
     }
 
-    public IActionResult Privacy()
-    {
-        return View();
-    }
-
     // La acción Error de la plantilla se reemplazó por ErrorController (/error/{código}) en F1/B1.3.
 }

@@ -1,4 +1,16 @@
-/* dev.css · F1/B1.2 · Estilos provisionales del hub /dev (se reestiliza en B1.4). */
+/* dev.css · F1/B1.2 (reestilizado en B1.4) · Estilos del hub /dev sobre tokens.css + components.css. */
+
+.dev-brand-tag {
+    margin-left: 8px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    color: var(--av-cold);
+}
+
+.av-nav .nav-link {
+    color: var(--av-text);
+}
 
 .dev-block-id {
     min-width: 3.5rem;
@@ -10,14 +22,20 @@
 
 .dev-details {
     white-space: pre-wrap;
-    background-color: var(--bs-tertiary-bg);
-    border-radius: 0.5rem;
+    background-color: var(--av-surface);
+    border-radius: var(--av-r-sm);
     padding: 0.5rem 0.75rem;
 }
 
 [data-dev-run][aria-busy="true"] {
     opacity: 0.65;
     pointer-events: none;
+}
+
+.list-group {
+    --bs-list-group-bg: var(--av-bg);
+    --bs-list-group-border-color: var(--av-border);
+    --bs-list-group-border-radius: var(--av-r-md);
 }
 
 /* Visor de errores (F1/B1.3) */
@@ -28,4 +46,83 @@
 .dev-error-message {
     max-width: 40rem;
     word-break: break-word;
+}
+
+/* ---------- /dev/diseno (B1.4) ---------- */
+.dev-theme-panel {
+    background: var(--av-bg);
+    color: var(--av-text);
+    border: 1px solid var(--av-border);
+    border-radius: var(--av-r-lg);
+    padding: var(--av-sp-6);
+    display: flex;
+    flex-direction: column;
+    gap: var(--av-sp-6);
+}
+
+.dev-theme-panel > section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--av-sp-3);
+}
+
+.dev-theme-panel h3 {
+    font-size: var(--av-fs-lg);
+    margin: 0;
+}
+
+.dev-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--av-sp-3);
+}
+
+.dev-swatches {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: var(--av-sp-3);
+}
+
+.dev-swatch {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: var(--av-fs-sm);
+}
+
+.dev-swatch-color {
+    height: 56px;
+    border-radius: var(--av-r-md);
+    border: 1px solid var(--av-border);
+}
+
+.dev-swatch code { color: var(--av-text-2); }
+
+/* Las muestras se pintan con clases (sin estilos en línea, §1.3). */
+.dev-c-bg { background: var(--av-bg); }
+.dev-c-surface { background: var(--av-surface); }
+.dev-c-surface-2 { background: var(--av-surface-2); }
+.dev-c-text { background: var(--av-text); }
+.dev-c-text-2 { background: var(--av-text-2); }
+.dev-c-cold { background: var(--av-cold); }
+.dev-c-border { background: var(--av-border); }
+.dev-c-coral { background: var(--av-coral); }
+.dev-c-coral-hover { background: var(--av-coral-hover); }
+
+.dev-field-demo {
+    max-width: 420px;
+}
+
+.dev-card-demo {
+    grid-template-columns: repeat(auto-fill, minmax(var(--av-card-s), 1fr));
+}
+
+.dev-aside-demo {
+    max-width: 340px;
+}
+
+.dev-contrast td,
+.dev-contrast th {
+    vertical-align: middle;
 }

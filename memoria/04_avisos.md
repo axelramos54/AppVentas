@@ -115,12 +115,13 @@
 - **Acción requerida:** Claude Code mantiene la separación entre datos iniciales y demo.
 
 ### A-013 · Licencia de la fuente Inter
-- **Estado:** Abierto
+- **Estado:** Resuelto (2026-12-09)
 - **Origen:** Investigación previa (2026-12-05)
 - **Afecta a:** T0.3.5, B1.4
 - **Detalle:** Inter usa la licencia SIL Open Font License 1.1, que permite autoalojarla; hay que incluir el archivo de licencia junto a la fuente. SF Pro (la fuente de Apple) **no** se puede usar en web.
 - **Revisar en:** B1.4.
 - **Acción requerida:** Claude Code incluye la licencia en `wwwroot/fonts/`.
+- **Resolución:** `wwwroot/fonts/inter/LICENSE` (SIL OFL 1.1) está junto a la fuente desde T0.3.5; el check de B1.4 «Archivos CSS y fuente» verifica que exista. Se autoaloja con `@font-face` en `tokens.css`.
 
 ### A-014 · Plataforma de la pasarela de pago sin definir
 - **Estado:** Abierto
@@ -172,3 +173,11 @@
 - **Revisar en:** B0.2 y B1.1.
 - **Acción requerida:** Claude Code verifica la versión local y lo informa.
 
+
+### A-018 · Editor de temas (paletas por temporada o promoción)
+- **Estado:** Abierto
+- **Origen:** F1/B1.4 (petición del usuario al revisar `/dev/diseno`, 2026-12-09)
+- **Afecta a:** B2.6 (promociones), B5.3 (herramientas del sitio); posible bloque nuevo
+- **Detalle:** el usuario quiere crear y editar **paletas y estilos** (temporadas, promociones) desde el sitio, sin tocar el CSS. B1.4 ya lo deja preparado: todos los colores, radios y tipografía son variables `--av-*` en `tokens.css`, así que un tema es un conjunto de valores que sobrescribe esas variables. Idea de implementación (por decidir): tabla de temas con sus tokens en JSON (claro y oscuro) + SPs; un CSS generado (`/tema.css`) que se carga después de `tokens.css`; tema activo por fechas (inicio/fin) o ligado a una promoción; vista previa en vivo reutilizando los componentes de `/dev/diseno`; validación de contraste AA con `DesignCatalog`/`Contrast` antes de guardar y regla del coral (cálidos solo en interactivos). A decidir con el usuario: dónde vive el editor (`/dev/diseno` o el admin con un permiso como `Settings.Manage`), qué se puede modificar (solo colores, o también radios, tipografía y textos) y si hay programación por fechas.
+- **Revisar en:** al planear B2.6 / B5.3 (o antes, si el usuario lo prioriza como bloque propio).
+- **Acción requerida:** Claude Code presenta opciones y una propuesta de bloque/tareas; el usuario decide y aprueba el cambio en Pasos.

@@ -5,6 +5,7 @@ using Microsoft.Extensions.WebEncoders;
 using AppVentas.Web.Data;
 using AppVentas.Web.Infrastructure;
 using AppVentas.Web.Infrastructure.DevChecks;
+using AppVentas.Web.Infrastructure.Design;
 using AppVentas.Web.Infrastructure.Logging;
 using Microsoft.AspNetCore.Localization;
 
@@ -27,6 +28,7 @@ builder.Services.AddControllersWithViews();
 builder.Services.Configure<WebEncoderOptions>(options =>
     options.TextEncoderSettings = new TextEncoderSettings(UnicodeRanges.All));
 builder.Services.Configure<RegionalSettings>(builder.Configuration.GetSection(RegionalSettings.SectionName));
+builder.Services.Configure<SiteOptions>(builder.Configuration.GetSection(SiteOptions.SectionName)); // B1.4 · aside
 builder.Services.AddDataAccess();
 builder.Services.AddAppLogging(builder.Configuration);
 builder.Services.AddDevHub(builder.Configuration);

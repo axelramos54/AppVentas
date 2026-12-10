@@ -1,43 +1,44 @@
-html {
-  font-size: 14px;
+/* site.css · CSS por página del sitio público (se carga después de components.css).
+   F1/B1.4: la plantilla de Bootstrap se reemplazó por tokens.css + bootstrap-overrides.css + components.css. */
+
+/* Páginas de error (B1.3, reestilizadas en B1.4). El número es informativo (tono frío); solo el botón es coral. */
+.av-error {
+    max-width: 34rem;
+    margin-inline: auto;
+    padding-block: var(--av-sp-8);
+    text-align: center;
 }
 
-@media (min-width: 768px) {
-  html {
-    font-size: 16px;
-  }
+.av-error-code {
+    margin: 0 0 var(--av-sp-2);
+    font-size: clamp(4rem, 14vw, 7rem);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.05em;
+    color: var(--av-cold);
 }
 
-.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+.av-error-message {
+    color: var(--av-text-2);
+    margin-bottom: var(--av-sp-5);
 }
 
-html {
-  position: relative;
-  min-height: 100%;
+.av-error-ref {
+    font-size: var(--av-fs-sm);
+    color: var(--av-text-2);
+    margin-bottom: var(--av-sp-5);
 }
 
-body {
-  margin-bottom: 60px;
+/* Inicio provisional (se construye en B2.2). */
+.av-hero {
+    padding-block: var(--av-sp-6) var(--av-sp-7);
+    max-width: 40rem;
 }
 
-.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
-  color: var(--bs-secondary-color);
-  text-align: end;
-}
+.av-hero h1 { margin-bottom: var(--av-sp-4); }
 
-.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
-  text-align: start;
-}
-/* Páginas de error (F1/B1.3) · provisional hasta B1.4. Número en tono frío; solo el botón es interactivo. */
-.app-error {
-  max-width: 32rem;
-}
-
-.app-error-code {
-  font-size: clamp(3.5rem, 12vw, 6rem);
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.03em;
-  color: var(--bs-secondary-color);
+.av-hero p {
+    font-size: var(--av-fs-lg);
+    color: var(--av-text-2);
+    margin-bottom: var(--av-sp-5);
 }

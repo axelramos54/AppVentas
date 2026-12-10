@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <style>
+    .bg { fill: #1D1D1F; } .a { fill: #FFFFFF; } .dot { fill: #8FA9C4; }
+    @media (prefers-color-scheme: dark) { .bg { fill: #F5F5F7; } .a { fill: #0F0F10; } .dot { fill: #5B6B7F; } }
+  </style>
+  <rect class="bg" width="64" height="64" rx="16"/>
+  <text class="a" x="11" y="45" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="40" font-weight="800" letter-spacing="-2">a</text>
+  <circle class="dot" cx="46" cy="42" r="4.5"/>
+</svg>

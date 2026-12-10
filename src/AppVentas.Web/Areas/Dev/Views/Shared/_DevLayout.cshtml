@@ -1,31 +1,38 @@
-@* Layout provisional del hub /dev (F1/B1.2). Se reestiliza en B1.4. *@
+@* Layout del hub /dev (F1/B1.2, reestilizado en B1.4 con el sistema de diseño). *@
 <!DOCTYPE html>
 <html lang="es-MX">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex, nofollow" />
-    <title>@ViewData["Title"] · /dev · AppVentas</title>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
+    <title>@ViewData["Title"] · /dev · appventas</title>
+    <partial name="_AvHead" />
     <link rel="stylesheet" href="~/css/dev.css" asp-append-version="true" />
 </head>
-<body>
-    <nav class="navbar border-bottom bg-body-tertiary mb-4">
-        <div class="container">
-            <a class="navbar-brand fw-semibold" href="/dev"><i class="bi bi-tools" aria-hidden="true"></i> AppVentas · /dev</a>
-            <div class="d-flex gap-3">
-                <a class="nav-link" href="/dev/errores"><i class="bi bi-bug" aria-hidden="true"></i> Errores</a>
-                <a class="nav-link" href="/">Ir al sitio</a>
+<body class="av-body">
+    <header class="av-nav">
+        <nav class="navbar" aria-label="Desarrollador">
+            <div class="container gap-2">
+                <a class="av-brand" href="/dev" aria-label="appventas /dev, índice">appventas<span class="av-brand-dot" aria-hidden="true">.</span><span class="dev-brand-tag">/dev</span></a>
+                <div class="av-nav-actions">
+                    <a class="nav-link" href="/dev/diseno"><i class="bi bi-palette" aria-hidden="true"></i><span class="d-none d-sm-inline ms-1">Diseño</span></a>
+                    <a class="nav-link" href="/dev/errores"><i class="bi bi-bug" aria-hidden="true"></i><span class="d-none d-sm-inline ms-1">Errores</span></a>
+                    <a class="nav-link" href="/">Ir al sitio</a>
+                    <partial name="_ThemeMenu" />
+                </div>
             </div>
-        </div>
-    </nav>
-    <main class="container pb-5">
+        </nav>
+    </header>
+    <main class="container av-shell">
         @* Token antiforgery para las peticiones fetch de dev.js (encabezado RequestVerificationToken). *@
         <form id="dev-antiforgery" class="d-none">@Html.AntiForgeryToken()</form>
-        <div id="dev-alert" class="alert alert-danger d-none" role="alert"></div>
+        <div id="dev-alert" class="alert av-alert d-none" role="alert"></div>
         @RenderBody()
     </main>
+    <div class="av-toast-region" aria-live="polite" aria-atomic="false" data-av-toasts></div>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script type="module" src="~/js/site.js" asp-append-version="true"></script>
     <script type="module" src="~/js/dev.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

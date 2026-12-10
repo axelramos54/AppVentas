@@ -1,0 +1,141 @@
+@model DevThemePanelModel
+@* Vitrina de componentes forzada a un tema (data-bs-theme anidado). F1/B1.4. *@
+<section class="dev-theme-panel" data-bs-theme="@Model.Theme" data-dev-theme-panel="@Model.Theme" aria-labelledby="@Model.Id("titulo")">
+    <h2 id="@Model.Id("titulo")" class="h3 mb-0">@Model.Title</h2>
+
+    <section aria-label="Colores">
+        <h3>Colores</h3>
+        <div class="dev-swatches">
+            <div class="dev-swatch"><span class="dev-swatch-color dev-c-bg"></span><span>Fondo</span><code>--av-bg</code></div>
+            <div class="dev-swatch"><span class="dev-swatch-color dev-c-surface"></span><span>Superficie</span><code>--av-surface</code></div>
+            <div class="dev-swatch"><span class="dev-swatch-color dev-c-surface-2"></span><span>Superficie 2</span><code>--av-surface-2</code></div>
+            <div class="dev-swatch"><span class="dev-swatch-color dev-c-text"></span><span>Texto</span><code>--av-text</code></div>
+            <div class="dev-swatch"><span class="dev-swatch-color dev-c-text-2"></span><span>Texto secundario</span><code>--av-text-2</code></div>
+            <div class="dev-swatch"><span class="dev-swatch-color dev-c-cold"></span><span>Frío (información)</span><code>--av-cold</code></div>
+            <div class="dev-swatch"><span class="dev-swatch-color dev-c-border"></span><span>Borde</span><code>--av-border</code></div>
+            <div class="dev-swatch"><span class="dev-swatch-color dev-c-coral"></span><span>Coral (solo interactivos)</span><code>--av-coral</code></div>
+            <div class="dev-swatch"><span class="dev-swatch-color dev-c-coral-hover"></span><span>Coral hover</span><code>--av-coral-hover</code></div>
+        </div>
+    </section>
+
+    <section aria-label="Tipografía">
+        <h3>Tipografía · Inter</h3>
+        <p class="h1 mb-0">Título 1</p>
+        <p class="h2 mb-0">Título 2</p>
+        <p class="h3 mb-0">Título 3</p>
+        <p class="mb-0">Texto base: frases cortas, tuteo y verbo primero en los botones.</p>
+        <p class="small av-muted mb-0">Texto pequeño secundario.</p>
+        <p class="mb-0">Un <a href="#">enlace</a> dentro del texto.</p>
+        <div class="dev-row"><partial name="_Brand" /></div>
+    </section>
+
+    <section aria-label="Botones">
+        <h3>Botones</h3>
+        <div class="dev-row">
+            <button type="button" class="btn btn-primary">Agregar al carrito</button>
+            <button type="button" class="btn av-btn-secondary">Ver detalle</button>
+            <button type="button" class="btn btn-primary" disabled>Deshabilitado</button>
+            <button type="button" class="btn btn-primary btn-sm">Pequeño</button>
+            <button type="button" class="av-btn-icon" aria-label="Agregar a favoritos"><i class="bi bi-heart" aria-hidden="true"></i></button>
+            <a class="av-btn-icon" href="#" aria-label="Carrito, 3 servicios"><i class="bi bi-bag" aria-hidden="true"></i><span class="av-cart-count">3</span></a>
+        </div>
+    </section>
+
+    <section aria-label="Chips y control segmentado">
+        <h3>Chips y control segmentado</h3>
+        <div class="dev-row">
+            <button type="button" class="av-chip" data-av-chip aria-pressed="true">Todos</button>
+            <button type="button" class="av-chip" data-av-chip aria-pressed="false">Estrenos</button>
+            <button type="button" class="av-chip" data-av-chip aria-pressed="false"><i class="bi bi-star" aria-hidden="true"></i> Populares</button>
+        </div>
+        <div class="av-segmented" role="radiogroup" aria-label="Tamaño del grid">
+            <input type="radio" name="@Model.Id("vista")" id="@Model.Id("vista-normal")" checked />
+            <label for="@Model.Id("vista-normal")"><i class="bi bi-grid" aria-hidden="true"></i> Normal</label>
+            <input type="radio" name="@Model.Id("vista")" id="@Model.Id("vista-compacta")" />
+            <label for="@Model.Id("vista-compacta")"><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i> Compacta</label>
+        </div>
+    </section>
+
+    <section aria-label="Tarjetas">
+        <h3>Tarjetas</h3>
+        <div class="av-card-grid dev-card-demo">
+            <a class="av-card" href="#">
+                <span class="av-card-media"><i class="bi bi-film" aria-hidden="true"></i></span>
+                <h4 class="av-card-title">Elemento de ejemplo</h4>
+                <p class="av-card-meta">Películas · 2024</p>
+                <p class="av-card-price">$120.00</p>
+            </a>
+            <a class="av-card" href="#">
+                <span class="av-card-media"><i class="bi bi-music-note-beamed" aria-hidden="true"></i></span>
+                <h4 class="av-card-title">Otro elemento con un nombre más largo</h4>
+                <p class="av-card-meta">Música</p>
+                <p class="av-card-price">$45.00</p>
+            </a>
+            <div class="av-card" aria-hidden="true" data-av-skeleton>
+                <span class="av-skeleton av-skeleton--media"></span>
+                <span class="av-skeleton av-skeleton--text w-75"></span>
+                <span class="av-skeleton av-skeleton--text w-50"></span>
+            </div>
+        </div>
+        <div class="av-card-featured">
+            <p class="av-eyebrow">Arma tu paquete</p>
+            <h4 class="av-card-featured-title">Tarjeta destacada</h4>
+            <p class="av-muted">Para promociones y «Arma tu paquete» (B2.6).</p>
+            <a class="btn btn-primary align-self-start" href="#">Ver promoción</a>
+        </div>
+    </section>
+
+    <section aria-label="Campos">
+        <h3>Campos</h3>
+        <div class="dev-field-demo d-flex flex-column gap-3">
+            <div>
+                <label class="form-label" for="@Model.Id("nombre")">Nombre</label>
+                <input class="form-control" id="@Model.Id("nombre")" value="Ana López" autocomplete="off" />
+            </div>
+            <div>
+                <label class="form-label" for="@Model.Id("telefono")">Teléfono</label>
+                <input class="form-control is-invalid" id="@Model.Id("telefono")" value="55 12" aria-invalid="true" aria-describedby="@Model.Id("telefono-error")" autocomplete="off" data-av-invalid-demo />
+                <div class="invalid-feedback" id="@Model.Id("telefono-error")">Escribe un teléfono de 10 dígitos.</div>
+            </div>
+            <div>
+                <label class="form-label" for="@Model.Id("categoria")">Categoría</label>
+                <select class="form-select" id="@Model.Id("categoria")">
+                    <option>Películas</option>
+                    <option>Música</option>
+                </select>
+            </div>
+        </div>
+    </section>
+
+    <section aria-label="Estados de pedido">
+        <h3>Estados de pedido</h3>
+        <div class="dev-row">
+            @foreach (var status in Model.Design.Statuses)
+            {
+                <partial name="_AvStatus" model="status" />
+            }
+        </div>
+    </section>
+
+    <section aria-label="Avisos, carga y capas">
+        <h3>Toast, skeleton, hoja y modal</h3>
+        <div class="dev-row">
+            <button type="button" class="btn av-btn-secondary" data-av-toast="Agregado al carrito">Mostrar toast</button>
+            <button type="button" class="btn av-btn-secondary" data-bs-toggle="modal" data-bs-target="#dev-sheet">Abrir hoja</button>
+            <button type="button" class="btn av-btn-secondary" data-bs-toggle="modal" data-bs-target="#dev-modal">Abrir modal</button>
+        </div>
+        <div class="av-empty">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <h4 class="h5 mb-0">Sin resultados</h4>
+            <p>No encontramos servicios con ese nombre.</p>
+            <button type="button" class="btn av-btn-secondary">Prueba otra búsqueda</button>
+        </div>
+    </section>
+
+    <section aria-label="Aside">
+        <h3>Aside (con promoción y horario de ejemplo)</h3>
+        <div class="dev-aside-demo">
+            @await Html.PartialAsync("_Aside", Model.Design.Aside, new ViewDataDictionary(ViewData) { ["AsideIdPrefix"] = Model.Id("aside") })
+        </div>
+    </section>
+</section>

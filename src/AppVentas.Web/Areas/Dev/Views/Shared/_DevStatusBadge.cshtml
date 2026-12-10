@@ -1,13 +1,13 @@
 @model string?
-@* Insignia de estado de un check o bloque: Ok, Warning, Fail, NotRun, NoChecks. *@
+@* Insignia de estado de un check o bloque: Ok, Warning, Fail, NotRun, NoChecks. Tonos fríos de .av-status (B1.4). *@
 @{
     var (css, icon, text) = Model switch
     {
-        "Ok" => ("text-bg-success", "bi-check-circle", "Correcto"),
-        "Warning" => ("text-bg-warning", "bi-exclamation-triangle", "Advertencia"),
-        "Fail" => ("text-bg-danger", "bi-x-circle", "Falló"),
-        "NoChecks" => ("text-bg-light border", "bi-dash-circle", "Sin checks"),
-        _ => ("text-bg-secondary", "bi-circle", "Sin ejecutar"),
+        "Ok" => ("av-status av-status--done", "bi-check-circle", "Correcto"),
+        "Warning" => ("av-status av-status--todo", "bi-exclamation-triangle", "Advertencia"),
+        "Fail" => ("av-status av-status--rejected", "bi-x-circle", "Falló"),
+        "NoChecks" => ("av-status av-status--cancelled", "bi-dash-circle", "Sin checks"),
+        _ => ("av-status av-status--pending", "bi-circle", "Sin ejecutar"),
     };
 }
-<span class="badge @css dev-badge" data-dev-status="@(Model ?? "NotRun")"><i class="bi @icon" aria-hidden="true"></i> @text</span>
+<span class="@css dev-badge" data-dev-status="@(Model ?? "NotRun")"><i class="bi @icon" aria-hidden="true"></i> @text</span>

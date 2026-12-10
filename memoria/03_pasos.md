@@ -11,8 +11,8 @@
 
 ## Estado actual
 
-- **Último bloque cerrado:** B1.3 — Logs y manejo de errores (2026-12-06)
-- **Bloque en curso / siguiente:** B1.4 — Sistema de diseño y layout
+- **Último bloque cerrado:** B1.4 — Sistema de diseño y layout (2026-12-09)
+- **Bloque en curso / siguiente:** B1.5 — Autenticación, roles y permisos
 - **Fecha de inicio del proyecto:** 2026-12-05
 
 ---
@@ -36,7 +36,7 @@
 - [x] T0.3.2 Crear la solución `AppVentas`, `src/AppVentas.Web` (MVC, net10.0) y `tests/AppVentas.Tests` (xUnit). ✅ 2026-12-06
 - [x] T0.3.3 Crear la estructura de carpetas (prompt §8.3). ✅ 2026-12-06
 - [x] T0.3.4 Agregar los paquetes preaprobados (Dapper, Microsoft.Data.SqlClient). ✅ 2026-12-06
-- [x] T0.3.5 Instalar con LibMan: Bootstrap Icons, cliente SignalR, Chart.js, Inter (con licencia). ⚠️ A-013 ✅ 2026-12-06
+- [x] T0.3.5 Instalar con LibMan: Bootstrap Icons, cliente SignalR, Chart.js, Inter (con licencia). ☑️ A-013 ✅ 2026-12-06
 - [x] T0.3.6 Configurar `user-secrets`, cadena de conexión local, cultura `es-MX` y zona horaria. ⚠️ A-007 ✅ 2026-12-06
 - [x] T0.3.7 Crear `scripts_db/` (00–04 con encabezado), `historial/` y el esqueleto de `herramientas/recrear-bd.ps1`. ⚠️ A-015 ✅ 2026-12-06
 - [x] T0.3.8 Compilar, ejecutar la plantilla y pasar `dotnet test`. ☑️ A-016 ✅ 2026-12-06
@@ -71,16 +71,16 @@
 - [x] T1.3.5 Visor básico de errores en `/dev`. ✅ 2026-12-06
 - [x] T1.3.6 Pruebas y *checks*. ✅ 2026-12-06
 
-### B1.4 — Sistema de diseño y layout ⚠️ A-013
-- [ ] T1.4.1 `tokens.css`: color, tipografía, espaciado, radios, sombras y movimiento, en claro y oscuro.
-- [ ] T1.4.2 Inter autoalojada y escala tipográfica fluida.
-- [ ] T1.4.3 Selector de tema Automático / Claro / Oscuro sin parpadeo.
-- [ ] T1.4.4 Personalización de Bootstrap mediante variables `--bs-*`.
-- [ ] T1.4.5 Componentes base: botones, chips, control segmentado, tarjetas, campos, toasts, *skeletons*, insignias de estado, hoja (*sheet*) y modal.
-- [ ] T1.4.6 `_Layout` público responsivo: `nav`, `aside` y pie.
-- [ ] T1.4.7 Microinteracciones y soporte de `prefers-reduced-motion`.
-- [ ] T1.4.8 Página `/dev/diseno` con todos los componentes en ambos modos.
-- [ ] T1.4.9 Lista de verificación responsiva aprobada por el usuario.
+### B1.4 — Sistema de diseño y layout ☑️ A-013
+- [x] T1.4.1 `tokens.css`: color, tipografía, espaciado, radios, sombras y movimiento, en claro y oscuro. ✅ 2026-12-09
+- [x] T1.4.2 Inter autoalojada y escala tipográfica fluida. ✅ 2026-12-09
+- [x] T1.4.3 Selector de tema Automático / Claro / Oscuro sin parpadeo. ✅ 2026-12-09
+- [x] T1.4.4 Personalización de Bootstrap mediante variables `--bs-*`. ✅ 2026-12-09
+- [x] T1.4.5 Componentes base: botones, chips, control segmentado, tarjetas, campos, toasts, *skeletons*, insignias de estado, hoja (*sheet*) y modal. ✅ 2026-12-09
+- [x] T1.4.6 `_Layout` público responsivo: `nav`, `aside` y pie. ✅ 2026-12-09
+- [x] T1.4.7 Microinteracciones y soporte de `prefers-reduced-motion`. ✅ 2026-12-09
+- [x] T1.4.8 Página `/dev/diseno` con todos los componentes en ambos modos. ✅ 2026-12-09
+- [x] T1.4.9 Lista de verificación responsiva aprobada por el usuario. ✅ 2026-12-09
 
 ### B1.5 — Autenticación, roles y permisos ⚠️ A-007
 - [ ] T1.5.1 Tablas y SPs del esquema `auth`.
@@ -149,7 +149,7 @@
 - [ ] T2.5.6 Analítica de vistas de elementos.
 - [ ] T2.5.7 *Checks* y lista responsiva.
 
-### B2.6 — Promociones y "Arma tu paquete"
+### B2.6 — Promociones y "Arma tu paquete" ⚠️ A-018
 - [ ] T2.6.1 Definir las reglas con el usuario.
 - [ ] T2.6.2 Modelo y SPs.
 - [ ] T2.6.3 Vistas en la página de categoría y en el detalle.
@@ -259,7 +259,7 @@
 - [ ] T5.2.3 Matriz de permisos editable con efecto inmediato.
 - [ ] T5.2.4 Registro en `logs.EventLogs`, pruebas y *checks*.
 
-### B5.3 — Herramientas del sitio ⚠️ A-009
+### B5.3 — Herramientas del sitio ⚠️ A-009 ⚠️ A-018
 - [ ] T5.3.1 Configuración general: nombre, textos de Inicio, `aside`, datos de transferencia, aviso de privacidad y modo mantenimiento.
 - [ ] T5.3.2 Visor de logs con filtros.
 - [ ] T5.3.3 Depuración manual de logs por antigüedad. ⚠️ A-001

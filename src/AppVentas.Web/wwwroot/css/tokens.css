@@ -1,0 +1,144 @@
+/* tokens.css · F1/B1.4 · Tokens del sistema de diseño (§1.4 de 05_instrucciones).
+   Orden de carga: tokens.css → bootstrap-overrides.css → components.css → CSS por página.
+   Regla de oro: coral SOLO en elementos interactivos; fríos para la información. */
+
+/* Inter autoalojada (fuente variable 100–900). */
+@font-face {
+    font-family: "Inter";
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url("../fonts/inter/files/inter-latin-wght-normal.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+    font-family: "Inter";
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url("../fonts/inter/files/inter-latin-ext-wght-normal.woff2") format("woff2");
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+    font-family: "Inter";
+    font-style: italic;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url("../fonts/inter/files/inter-latin-wght-italic.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* ---------- Modo claro (predeterminado) ---------- */
+:root,
+[data-bs-theme="light"] {
+    color-scheme: light;
+
+    /* Color */
+    --av-bg: #FFFFFF;
+    --av-surface: #F5F5F7;
+    --av-surface-2: #FAFAFA;
+    --av-text: #1D1D1F;
+    --av-text-2: #6E6E73;
+    --av-cold: #5B6B7F;
+    --av-border: #D2D2D7;
+    --av-coral: #C8432F;
+    --av-coral-hover: #B23A28;
+    --av-coral-soft: #E8553F;
+    --av-on-coral: #FFFFFF;
+    --av-field-bg: #FFFFFF;
+    --av-nav-bg: rgb(255 255 255 / 0.78);
+    --av-backdrop: rgb(0 0 0 / 0.32);
+
+    /* Estados de pedido (B1.4, propuesta A «Serena»): texto/ícono sobre fondo tenue. Contraste ≥ 5.15:1. */
+    --av-status-pending-fg: #475569;    --av-status-pending-bg: #F1F5F9;
+    --av-status-proof-fg: #1D4ED8;      --av-status-proof-bg: #EFF6FF;
+    --av-status-todo-fg: #4338CA;       --av-status-todo-bg: #EEF2FF;
+    --av-status-sent-fg: #0E7490;       --av-status-sent-bg: #ECFEFF;
+    --av-status-done-fg: #0F766E;       --av-status-done-bg: #F0FDFA;
+    --av-status-rejected-fg: #7E22CE;   --av-status-rejected-bg: #FAF5FF;
+    --av-status-cancelled-fg: #52525B;  --av-status-cancelled-bg: #F4F4F5;
+
+    /* Sombras (en oscuro se reemplazan por bordes) */
+    --av-shadow-1: 0 1px 2px rgb(0 0 0 / .06), 0 1px 3px rgb(0 0 0 / .08);
+    --av-shadow-2: 0 8px 24px rgb(0 0 0 / .08);
+    --av-elevation-border: transparent;
+}
+
+/* ---------- Modo oscuro ---------- */
+[data-bs-theme="dark"] {
+    color-scheme: dark;
+
+    --av-bg: #0F0F10;
+    --av-surface: #1C1C1E;
+    --av-surface-2: #2C2C2E;
+    --av-text: #F5F5F7;
+    --av-text-2: #A1A1A6;
+    --av-cold: #8FA9C4;
+    --av-border: #38383A;
+    --av-coral: #FF6F61;
+    --av-coral-hover: #FF8A7A;
+    --av-coral-soft: #FF6F61;
+    --av-on-coral: #1D1D1F;
+    --av-field-bg: #1C1C1E;
+    --av-nav-bg: rgb(15 15 16 / 0.72);
+    --av-backdrop: rgb(0 0 0 / 0.55);
+
+    --av-status-pending-fg: #CBD5E1;    --av-status-pending-bg: #273142;
+    --av-status-proof-fg: #93C5FD;      --av-status-proof-bg: #172554;
+    --av-status-todo-fg: #A5B4FC;       --av-status-todo-bg: #1E1B4B;
+    --av-status-sent-fg: #67E8F9;       --av-status-sent-bg: #083344;
+    --av-status-done-fg: #5EEAD4;       --av-status-done-bg: #042F2E;
+    --av-status-rejected-fg: #D8B4FE;   --av-status-rejected-bg: #3B0764;
+    --av-status-cancelled-fg: #D4D4D8;  --av-status-cancelled-bg: #27272A;
+
+    --av-shadow-1: none;
+    --av-shadow-2: none;
+    --av-elevation-border: #38383A;
+}
+
+/* ---------- Tokens que no cambian con el tema ---------- */
+:root {
+    --av-font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+    --av-fs-sm: clamp(0.875rem, 0.85rem + 0.1vw, 0.9375rem);
+    --av-fs-base: clamp(1rem, 0.96rem + 0.2vw, 1.125rem);
+    --av-fs-lg: clamp(1.125rem, 1.05rem + 0.35vw, 1.3125rem);
+    --av-fs-h3: clamp(1.25rem, 1.1rem + 0.75vw, 1.75rem);
+    --av-fs-h2: clamp(1.5rem, 1.2rem + 1.5vw, 2.5rem);
+    --av-fs-h1: clamp(2rem, 1.4rem + 3vw, 3.5rem);
+    --av-lh-text: 1.5;
+    --av-lh-title: 1.15;
+
+    /* Espaciado (base 4 px) */
+    --av-sp-1: 4px;
+    --av-sp-2: 8px;
+    --av-sp-3: 12px;
+    --av-sp-4: 16px;
+    --av-sp-5: 24px;
+    --av-sp-6: 32px;
+    --av-sp-7: 48px;
+    --av-sp-8: 64px;
+    --av-sp-9: 96px;
+
+    /* Radios */
+    --av-r-sm: 8px;
+    --av-r-md: 12px;
+    --av-r-lg: 20px;
+    --av-r-pill: 999px;
+
+    /* Movimiento */
+    --av-dur-fast: 150ms;
+    --av-dur-base: 250ms;
+    --av-dur-slow: 350ms;
+    --av-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --av-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+    /* Tamaños */
+    --av-touch: 44px;
+    --av-nav-h: 64px;
+    --av-card-s: 150px;
+    --av-card-m: 200px;
+    --av-card-l: 260px;
+}

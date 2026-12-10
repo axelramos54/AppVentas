@@ -3,9 +3,9 @@
 @{
     var (css, text) = Model switch
     {
-        "Warning" => ("text-bg-warning", "Advertencia"),
-        "Critical" => ("text-bg-dark", "Crítico"),
-        _ => ("text-bg-danger", "Error"),
+        "Warning" => ("av-status av-status--todo", "Advertencia"),
+        "Critical" => ("av-status av-status--rejected fw-bold", "Crítico"),
+        _ => ("av-status av-status--rejected", "Error"),
     };
 }
-<span class="badge @css dev-badge">@text</span>
+<span class="@css dev-badge">@text</span>

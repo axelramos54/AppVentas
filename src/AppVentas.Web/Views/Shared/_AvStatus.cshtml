@@ -1,0 +1,3 @@
+@model AppVentas.Web.Infrastructure.Design.OrderStatusStyle
+@* Insignia de estado de pedido (B1.4, propuesta A): tono frío + ícono + texto. *@
+<span class="@Model.CssClass" data-av-status="@Model.Code"><i class="bi @Model.Icon" aria-hidden="true"></i>@Model.Label</span>

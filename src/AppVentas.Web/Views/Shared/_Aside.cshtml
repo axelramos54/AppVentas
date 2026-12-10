@@ -1,0 +1,37 @@
+@model AppVentas.Web.Infrastructure.Design.AsideViewModel
+@* Aside (F1/B1.4): «Cómo comprar en 3 pasos» + ayuda con horario (A «Serena») + promoción vigente (B «Contorno»).
+   Textos provisionales: pasan a la configuración en B2.2 y se editan en B5.3. *@
+@{
+    // Prefijo de ids: /dev/diseno muestra el aside dos veces (claro y oscuro).
+    var p = ViewData["AsideIdPrefix"] as string ?? "aside";
+}
+<aside class="av-aside" aria-label="Información de compra" data-av-aside>
+    <section class="av-aside-panel" aria-labelledby="@(p)-pasos">
+        <h2 id="@(p)-pasos" class="av-aside-title">Cómo comprar en 3 pasos</h2>
+        <ol class="av-steps">
+            <li><span class="av-step-num" aria-hidden="true">1</span><span><strong>Elige</strong> tus servicios y agrégalos al carrito.</span></li>
+            <li><span class="av-step-num" aria-hidden="true">2</span><span><strong>Agenda tu pedido</strong> y recibe tu ticket.</span></li>
+            <li><span class="av-step-num" aria-hidden="true">3</span><span><strong>Transfiere</strong> y recibe tus archivos, claves o enlaces.</span></li>
+        </ol>
+        <div class="av-aside-help">
+            <p class="av-aside-help-title">¿Necesitas ayuda?</p>
+            @* Los bots llegan en F6: mientras tanto no son enlaces (no son interactivos, así que no van en coral). *@
+            <span class="av-aside-channel"><i class="bi bi-telegram" aria-hidden="true"></i> Telegram <span class="av-soon">Próximamente</span></span>
+            <span class="av-aside-channel"><i class="bi bi-whatsapp" aria-hidden="true"></i> WhatsApp <span class="av-soon">Próximamente</span></span>
+            @if (Model.SupportHours is not null)
+            {
+                <p class="av-muted mb-0" data-av-support-hours>Atención: @Model.SupportHours</p>
+            }
+        </div>
+    </section>
+
+    @if (Model.Promotion is { } promo)
+    {
+        <section class="av-card-featured" aria-labelledby="@(p)-promo" data-av-promotion>
+            <p class="av-eyebrow">Promoción vigente</p>
+            <h2 id="@(p)-promo" class="av-card-featured-title">@promo.Title</h2>
+            <p class="av-muted">@promo.Description</p>
+            <a class="btn av-btn-secondary align-self-start mt-1" href="@promo.Url">@promo.ActionText</a>
+        </section>
+    }
+</aside>

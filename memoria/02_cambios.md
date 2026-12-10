@@ -367,7 +367,7 @@
 - **BD:** —
 - **Por qué:** presentación de B1.3 (regla de oro 3).
 - **Cómo revertir:** —
-- **Commit:** —
+- **Commit:** `f68bee2` ([F1/B1.3] Logs y manejo de errores)
 
 ### 2026-12-06 19:05 · F1 · B1.3 · T1.3.1 · BD
 - **Qué:** tablas `logs.ErrorLogs`, `logs.EventLogs` y `logs.AnalyticsEvents` (Id `BIGINT IDENTITY`, `OccurredAt` UTC por defecto, `UserId` sin FK, `Data` con `ISJSON`, `Level` y `Channel` con `CHECK`; índices por fecha, `RequestId` y bloque/tipo, algunos filtrados) y SPs `logs.usp_ErrorLogs_Insert`, `_GetLatest` (filtros bloque/nivel/texto/RequestId, sin pila), `_GetById` (50001), `logs.usp_EventLogs_Insert`, `_GetLatest`, `logs.usp_AnalyticsEvents_Insert`, `_GetLatest` y `logs.usp_Logs_DeleteDevRows` (borra solo filas `__dev__`). Validaciones con `THROW 50002`. Decisiones internas: textos con tope por columna (se recortan en el servicio), sin IP en analítica.
@@ -376,7 +376,7 @@
 - **BD:** `AppVentas` (local): incremental aplicado dos veces (re-ejecutable). `AppVentas_Test`: recreada con `recrear-bd.ps1`. Ambas: 3 tablas, 8 SPs, 11 índices, 0 SPs con `QUOTED_IDENTIFIER OFF`. **Hosting (`db85479`): pendiente** (A-017).
 - **Por qué:** T1.3.1; decisión 4A.
 - **Cómo revertir:** `DROP PROCEDURE` de los 8 SPs y `DROP TABLE` de las 3 tablas; borrar la fila `2026-12-06_002_F1-B1.3_logs` de `dbo.SchemaVersions`; revertir los consolidados.
-- **Commit:** —
+- **Commit:** `f68bee2` ([F1/B1.3] Logs y manejo de errores)
 
 ### 2026-12-06 19:13 · F1 · B1.3 · T1.3.2 · Creación
 - **Qué:** servicios de log que **nunca lanzan**:
@@ -389,7 +389,7 @@
 - **BD:** —
 - **Por qué:** T1.3.2; decisiones 1A y 3A.
 - **Cómo revertir:** borrar los archivos creados y la sección `Logs`; quitar `AddAppLogging` de `Program.cs`.
-- **Commit:** —
+- **Commit:** `f68bee2` ([F1/B1.3] Logs y manejo de errores)
 
 ### 2026-12-06 19:13 · F1 · B1.3 · T1.3.3–T1.3.4 · Creación
 - **Qué:** manejo global de errores en **todos los entornos** (decisión 2A):
@@ -401,7 +401,7 @@
 - **BD:** —
 - **Por qué:** T1.3.3, T1.3.4; decisión 2A.
 - **Cómo revertir:** revertir esos archivos; en `Program.cs` volver a `UseExceptionHandler("/Home/Error")` solo fuera de Development.
-- **Commit:** —
+- **Commit:** `f68bee2` ([F1/B1.3] Logs y manejo de errores)
 
 ### 2026-12-06 19:13 · F1 · B1.3 · T1.3.5 · Creación
 - **Qué:** visor de errores en `/dev`:
@@ -412,7 +412,7 @@
 - **BD:** —
 - **Por qué:** T1.3.5; §1.10 (últimos 20 errores por bloque, pendiente desde B1.2).
 - **Cómo revertir:** borrar los archivos creados y revertir los modificados.
-- **Commit:** —
+- **Commit:** `f68bee2` ([F1/B1.3] Logs y manejo de errores)
 
 ### 2026-12-06 19:13 · F1 · B1.3 · T1.3.6 · Creación
 - **Qué:** checks y pruebas de B1.3.
@@ -423,7 +423,7 @@
 - **BD:** —
 - **Por qué:** T1.3.6; decisión 5A; A-017.
 - **Cómo revertir:** borrar los archivos creados y revertir los modificados.
-- **Commit:** —
+- **Commit:** `f68bee2` ([F1/B1.3] Logs y manejo de errores)
 
 ### 2026-12-06 19:13 · F1 · B1.3 · — · Configuración
 - **Qué:** ronda de pruebas de B1.3. El `dotnet watch` del usuario (PID 3468) bloquea `bin/`: se compiló y probó con `--artifacts-path` en una carpeta temporal. Resultados: `dotnet build` 0 advertencias / 0 errores; `dotnet test` **105/105**; arranque en Development (puerto 5299) contra `AppVentas` local: checks de B1.3 4/4 Ok y de todos los bloques 9/9 Ok; `/no-existe` → 404 amigable con `X-Request-Id`; `POST /dev/errores/provocar` → 500 amigable con su código de referencia; el visor filtrado por ese `RequestId` muestra el error y `/dev/bloque/B1.3` lo lista. Las pruebas encontraron un error real: la ruta registrada era `/error/500` en vez de la original (corregido con `IExceptionHandlerPathFeature`).
@@ -432,7 +432,7 @@
 - **BD:** `AppVentas` (local) conserva el error provocado de la prueba manual (Id 3, bloque B1.3) a propósito, para verlo en el visor.
 - **Por qué:** ronda de pruebas (prompt §10.3).
 - **Cómo revertir:** —
-- **Commit:** —
+- **Commit:** `f68bee2` ([F1/B1.3] Logs y manejo de errores)
 
 ### 2026-12-06 19:13 · F1 · B1.3 · — · Aviso
 - **Qué:** A-017 actualizado: la BD del hosting queda atrasada en `2026-12-06_002_F1-B1.3_logs` (tiene solo `001`). Los checks que escriben ya se protegen solos (decisión 5A).
@@ -440,7 +440,7 @@
 - **BD:** —
 - **Por qué:** A-017 (Claude Code indica qué incrementales faltan en cada bloque con BD).
 - **Cómo revertir:** quitar la nota de A-017.
-- **Commit:** —
+- **Commit:** `f68bee2` ([F1/B1.3] Logs y manejo de errores)
 
 ### 2026-12-06 19:20 · F1 · B1.3 · — · Corrección
 - **Qué:** la nota de A-007 en `04_avisos.md` (escrita al cerrar B1.2) estaba dañada: la "é" de "almacén" quedó como bytes inválidos (`E3 A9`), la ruta perdió sus `\` y algunas mayúsculas ("por eso", "claude code"). El archivo dejó de ser UTF-8 válido. Se reescribió la línea con el texto registrado en la entrada del 2026-12-06 18:25.
@@ -448,7 +448,7 @@
 - **BD:** —
 - **Por qué:** corrección de la memoria de B1.2 (bloque cerrado), detectada al actualizar A-017.
 - **Cómo revertir:** —
-- **Commit:** —
+- **Commit:** `f68bee2` ([F1/B1.3] Logs y manejo de errores)
 
 ### 2026-12-06 19:51 · F1 · B1.3 · T1.3.5 · Corrección
 - **Qué:** el botón "Provocar un error de prueba" respondía **400** en el navegador (reportado por el usuario). Causa: con un atributo `action` escrito a mano, el *tag helper* de formularios **no** agrega el token antiforgery, así que el POST llegaba sin token. Se agregó `asp-antiforgery="true"` al formulario. La prueba de integración no lo detectó porque tomaba el token del formulario oculto del layout; ahora toma el token **del propio formulario** (marcado con `data-provoke-form`), como el navegador. Verificado: sin la corrección, la prueba falla; con ella, pasa. `dotnet test` 105/105.
@@ -456,7 +456,7 @@
 - **BD:** —
 - **Por qué:** revisión del usuario de B1.3.
 - **Cómo revertir:** quitar `asp-antiforgery="true"`.
-- **Commit:** —
+- **Commit:** `f68bee2` ([F1/B1.3] Logs y manejo de errores)
 
 ### 2026-12-06 20:40 · F1 · B1.3 · T1.2.6 · Corrección
 - **Qué:** corrección de **B1.2** aprobada por el usuario (opción A). El check "Endpoint JSON de checks" fallaba con el perfil `https` (`HttpRequestException` → `UntrustedRoot`): la app se llamaba a sí misma en `https://localhost:7135` y el certificado de desarrollo no es de confianza en este equipo (`dotnet dev-certs https --check --trust`: "none of them is trusted"). Salió a la luz porque desde B1.3 las excepciones de los checks quedan en el visor.
@@ -468,7 +468,7 @@
 - **BD:** —
 - **Por qué:** regla de oro 8 (falla de un bloque cerrado). Bloque original: B1.2.
 - **Cómo revertir:** volver a usar `request.Scheme/Host` en el check y `app.UseHttpsRedirection()` sin `UseWhen`.
-- **Commit:** —
+- **Commit:** `f68bee2` ([F1/B1.3] Logs y manejo de errores)
 
 ### 2026-12-06 20:46 · F1 · B1.3 · T1.3.1–T1.3.6 · Memoria
 - **Qué:** cierre de B1.3 confirmado por el usuario (tras sus pruebas con el perfil `https`): tareas marcadas ✅ y "Estado actual" actualizado (siguiente: B1.4). Commit `[F1/B1.3] Logs y manejo de errores` (incluye la corrección de B1.2 del check del endpoint, la reparación de la nota de A-007 y los hashes de B1.2 pendientes en esta memoria) y push. A-017 sigue abierto: al hosting le falta el incremental `002`.
@@ -476,4 +476,74 @@
 - **BD:** —
 - **Por qué:** confirmación del usuario (prompt §6.9).
 - **Cómo revertir:** desmarcar T1.3.1–T1.3.6 y restaurar "Estado actual".
+- **Commit:** `f68bee2` ([F1/B1.3] Logs y manejo de errores)
+
+### 2026-12-09 19:29 · F1 · B1.4 · — · Decisión
+- **Qué:** presentación de B1.4 (parte que se consulta al usuario, 05_instrucciones B1.4). A petición del usuario se prepararon **tres propuestas completas** en un lienzo de diseño (privado, en Claude: https://claude.ai/artifact/XbqxMzWAXeuWx2JVrhJwq2), cada una con nombre/logotipo, estados de pedido, errores en campos y contenido inicial del `aside`, en claro y oscuro:
+  - **A · Serena:** símbolo de cuadrícula frío + «AppVentas»; píldoras de fondo tenue; borde coral + ícono dentro del campo; aside «Cómo comprar en 3 pasos» + ayuda (Telegram/WhatsApp).
+  - **B · Contorno:** monograma «AV» + «AppVentas / Servicios digitales»; insignias de contorno con ícono de color y línea de progreso en el ticket; resumen de errores arriba con enlaces + subrayado coral; aside con promoción vigente, «Cómo comprar» en 3 íconos y horario.
+  - **C · Editorial:** «appventas.» solo tipográfico (favicon «a.»); bloques sólidos; borde coral con halo + palomita fría en campos correctos; aside de novedades + invitación a vincular bots + enlace a «Cómo comprar».
+  - **Colores de estado (los tres usan la misma familia):** Pendiente de pago pizarra `#475569`/`#CBD5E1`, Comprobante recibido azul `#1D4ED8`/`#93C5FD`, Por realizar índigo `#4338CA`/`#A5B4FC`, Enviada cian `#0E7490`/`#67E8F9`, Terminada teal `#0F766E`/`#5EEAD4`, Rechazada violeta `#7E22CE`/`#D8B4FE`, Cancelada gris `#52525B`/`#D4D4D8` (claro/oscuro). Contrastes WCAG calculados: mínimo 5.15:1 (A claro), todos ≥ 4.5:1 en las tres variantes y ambos temas.
+- **Archivos:** —
+- **BD:** —
+- **Por qué:** regla de oro 3 (diseño); 05_instrucciones §1.5 y B1.4. **Pendiente:** elección del usuario (puede combinar piezas de distintas propuestas).
+- **Cómo revertir:** —
 - **Commit:** —
+
+### 2026-12-09 19:46 · F1 · B1.4 · — · Decisión
+- **Qué:** el usuario eligió el diseño de B1.4 combinando propuestas (tablero «Selección final» en el lienzo https://claude.ai/artifact/XbqxMzWAXeuWx2JVrhJwq2):
+  1. **Nombre y logotipo → C (Editorial):** «appventas.» en Inter 800, minúsculas, con el punto en tono frío (`--av-cold`); favicon/ícono «a.» sobre cuadro oscuro (claro) o claro (oscuro).
+  2. **Estados de pedido → A (Serena):** píldora con fondo tenue, texto e ícono del mismo tono (colores y contrastes de la entrada anterior; mínimo 5.15:1).
+  3. **Errores en campos → A (Serena):** borde coral (`--av-coral`) + ícono de alerta dentro del campo; mensaje debajo en texto normal con ícono coral pequeño; `aria-invalid` + `aria-describedby`.
+  4. **Aside → A con piezas de B (preferencia A):** «Cómo comprar en 3 pasos» + «¿Necesitas ayuda?» (Telegram/WhatsApp, «Próximamente» hasta F6) con **horario de atención** (de B) + tarjeta **«Promoción vigente»** (de B) al final, visible solo si hay promoción (F2).
+- **Archivos:** —
+- **BD:** —
+- **Por qué:** regla de oro 3; consulta de B1.4 (05_instrucciones).
+- **Cómo revertir:** —
+- **Commit:** — (se incluye en el commit de B1.4)
+
+### 2026-12-09 19:59 · F1 · B1.4 · T1.4.1–T1.4.8 · Implementación
+- **Qué:** sistema de diseño y layout con la selección del usuario (logo C, estados A, errores A, aside A + piezas de B).
+  - **CSS** (orden §1.3): `tokens.css` (tokens §1.4 en claro/oscuro, colores de estado `--av-status-*`, `@font-face` de Inter variable) → `bootstrap-overrides.css` (variables `--bs-*` sin Sass, botones píldora, foco coral, campos con error en coral + ícono, sin rojo de Bootstrap; también `input-validation-error`/`field-validation-error` de jQuery) → `components.css` (prefijo `av-`: nav, aside, pie, botón secundario y de ícono, indicador de carrito, chip, control segmentado, tarjeta de elemento y destacada, insignia de estado, toast, skeleton, hoja 80 %/desde abajo, modal, estado vacío, aviso neutro; `prefers-reduced-motion`) → `site.css` (CSS por página: error e Inicio provisional).
+  - **Tema:** script en línea en `_AvHead` antes de los CSS (`data-av-theme-script`, `localStorage` `av-theme`); selector Automático/Claro/Oscuro en `_ThemeMenu`; `site.js` (módulo) aplica el tema, sigue al sistema en «auto» y entre pestañas, alterna chips y expone `window.av.toast`.
+  - **Layout público:** nav fija translúcida con «appventas.», menú plegable en móvil, selector de tema e indicador del carrito (`/carrito`, oculto en 0); aside por View Component (`AsideViewComponent` → `_Aside`): «Cómo comprar en 3 pasos» + ayuda (Telegram/WhatsApp «Próximamente», sin coral porque aún no son interactivos) + horario (`Site:SupportHours`, vacío = oculto) + promoción vigente (null hasta B2.6); pie sencillo; enlace «Saltar al contenido». `ViewData["HideAside"]` lo oculta (páginas de error).
+  - **Favicon** `favicon.svg` «a.» con variante oscura. **Inicio provisional** en español (B2.2 hace el definitivo).
+  - **/dev reestilizado:** `_DevLayout` usa el sistema de diseño y el selector de tema; insignias de checks y de nivel de error pasan a tonos fríos `.av-status` (también en `dev.js`); avisos `alert-warning/danger` → `.av-alert` neutro.
+  - **/dev/diseno** (`DevDesignController`): todos los componentes en paneles forzados a claro y oscuro (`data-bs-theme` anidado), aside de ejemplo con promoción y horario, hoja y modal, tabla de 27 contrastes calculados en C#. `GET /dev/api/diseno/layout` sirve el Inicio con su layout para el check (bajo /dev/api para no depender del certificado; ver corrección B1.2 opción A).
+  - **C#:** `Infrastructure/Design/DesignCatalog.cs` (7 estados con código, etiqueta, ícono y colores; pares de contraste; `Contrast.Ratio` WCAG), `SiteOptions`/`AsideViewModel`.
+  - **Checks B1.4:** «Archivos CSS y fuente» (11 archivos incl. `fonts/inter/LICENSE`, y que `tokens.css` tenga los 28 colores de estado del catálogo), «Contraste de colores» (27 pares ≥ 4.5:1; el menor 4.66:1, texto secundario sobre superficie en claro), «Layout y script de tema» (script antes de los CSS, orden tokens → overrides → components, nav/aside/pie/selector/carrito presentes y CSS enlazados existentes).
+  - **Pruebas:** `Unit/B1_4_DesignUnitTests.cs` (contraste, catálogo, validación del layout) e `Integration/B1_4_DesignTests.cs` (orden de CSS, layout, horario configurable, errores sin aside, archivos servidos, /dev/diseno, 404 fuera de Development, checks en Ok). Total **153/153**.
+  - **Verificación en navegador** (puerto 5299): Inicio en oscuro y claro, selector persistente al recargar, /dev/diseno en ambos temas, hoja 80 % con fondo desenfocado y cierre con Esc, toast, menú móvil y aside debajo del contenido a 375 px, 404 con el estilo nuevo; los 3 checks en Ok.
+  - **Decisiones internas:** sin promoción no hay tarjeta; enlaces «Servicios» y carrito apuntan a rutas futuras (dan la 404 amigable hasta B2.3/B3.2); `_Layout.cshtml.css` queda vacío (se propone borrarlo); el control segmentado se ajusta a su contenido (`fit-content`).
+- **Archivos:** `wwwroot/css/{tokens,bootstrap-overrides,components,site,dev}.css`, `wwwroot/js/{site,dev}.js`, `wwwroot/favicon.svg`, `Views/Shared/{_Layout,_AvHead,_ThemeMenu,_Brand,_Aside,_AvStatus,Error}.cshtml`, `Views/Shared/_Layout.cshtml.css`, `Views/Shared/Components/Aside/Default.cshtml`, `Views/Home/Index.cshtml`, `ViewComponents/AsideViewComponent.cs`, `Infrastructure/Design/*`, `Infrastructure/DevChecks/{B1_4_DesignChecks,DevCatalog}.cs`, `Areas/Dev/Controllers/DevDesignController.cs`, `Areas/Dev/Views/{DevDesign/*,Shared/_DevLayout,Shared/_DevStatusBadge,Shared/_DevLevelBadge,Dev/Block,DevErrors/Index,_ViewImports}`, `Program.cs`, `appsettings.json` (sección `Site`), pruebas B1.4.
+- **BD:** — (el contenido del aside pasa a configuración en BD en B2.2).
+- **Por qué:** 05_instrucciones B1.4, §1.3–1.7; decisión del usuario del mismo día.
+- **Cómo revertir:** revertir el commit de B1.4.
+- **Commit:** — (al cerrar B1.4)
+
+### 2026-12-09 20:39 · F1 · B1.4 · — · Aviso
+- **Qué:** nuevo aviso **A-018 · Editor de temas** (paletas y estilos por temporada/promoción editables desde el sitio, sin tocar el CSS). Marcados B2.6 y B5.3 con ⚠️ A-018. El usuario además confirmó la revisión de B1.4; queda pendiente comprobar el cierre de la hoja con Esc (punto 4 de la lista responsiva).
+- **Archivos:** `memoria/04_avisos.md`, `memoria/03_pasos.md`
+- **BD:** —
+- **Por qué:** petición del usuario; es un cambio de alcance (requiere su aprobación para crear tareas).
+- **Cómo revertir:** —
+- **Commit:** — (con B1.4)
+
+### 2026-12-09 20:43 · F1 · B1.4 · — · Aviso
+- **Qué:** **A-013 resuelto** (licencia de Inter): `wwwroot/fonts/inter/LICENSE` acompaña a la fuente y el check «Archivos CSS y fuente» lo verifica. Marcas ☑️ A-013 en T0.3.5 y B1.4.
+- **Archivos:** `memoria/04_avisos.md`, `memoria/03_pasos.md`
+- **BD:** —
+- **Por qué:** se revisaba en B1.4.
+- **Cómo revertir:** —
+- **Commit:** — (con B1.4)
+
+### 2026-12-09 20:43 · F1 · B1.4 · T1.4.1–T1.4.9 · Cierre
+- **Qué:** el usuario confirmó la revisión y aprobó cerrar B1.4 y borrar los restos de la plantilla:
+  - borrados `Views/Home/Privacy.cshtml` (y la acción `HomeController.Privacy`) y `Views/Shared/_Layout.cshtml.css` (sin reglas desde B1.4); se quitó del layout el enlace a `AppVentas.Web.styles.css`, que ya no se genera.
+  - Pruebas: **153/153**; checks B1.4: 3/3 en Ok.
+  - Pendiente menor: el usuario no pudo comprobar el cierre de la hoja con Esc (Claude lo verificó en el navegador; Esc responde solo con el foco dentro de la hoja). Se revisará con la hoja real en B2.5.
+- **Archivos:** los anteriores + `memoria/03_pasos.md` (T1.4.1–T1.4.9 ✅, Estado actual → B1.5).
+- **BD:** —
+- **Por qué:** protocolo de cierre de bloque.
+- **Cómo revertir:** revertir el commit de B1.4.
+- **Commit:** `[F1/B1.4] Sistema de diseño y layout`

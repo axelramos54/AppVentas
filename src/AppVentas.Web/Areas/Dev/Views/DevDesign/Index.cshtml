@@ -1,0 +1,104 @@
+@model DevDesignViewModel
+@{
+    ViewData["Title"] = "Diseño";
+    var failing = Model.Contrasts.Count(c => !c.Passes);
+}
+
+<nav aria-label="Ruta" class="mb-2">
+    <a href="/dev/bloque/B1.4"><i class="bi bi-arrow-left" aria-hidden="true"></i> B1.4 — Sistema de diseño y layout</a>
+</nav>
+
+<div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+    <div>
+        <p class="av-eyebrow mb-2">F1 · B1.4</p>
+        <h1 class="h2 mb-1">Sistema de diseño</h1>
+        <p class="av-muted mb-0">Todos los componentes en modo claro y oscuro. El tema de la página se cambia con el selector de arriba.</p>
+    </div>
+    <span data-dev-contrast-summary="@(failing == 0 ? "ok" : "fail")">
+        @if (failing == 0)
+        {
+            <span class="av-status av-status--done"><i class="bi bi-check-circle" aria-hidden="true"></i>@Model.Contrasts.Count pares de contraste ≥ 4.5:1</span>
+        }
+        else
+        {
+            <span class="av-status av-status--rejected"><i class="bi bi-x-circle" aria-hidden="true"></i>@failing pares no cumplen 4.5:1</span>
+        }
+    </span>
+</div>
+
+<div class="d-flex flex-column gap-4">
+    @await Html.PartialAsync("_DesignPanel", new DevThemePanelModel("light", "Modo claro", Model))
+    @await Html.PartialAsync("_DesignPanel", new DevThemePanelModel("dark", "Modo oscuro", Model))
+
+    <section aria-labelledby="titulo-contraste">
+        <h2 id="titulo-contraste" class="h4">Contrastes (WCAG 2.x)</h2>
+        <p class="av-muted">Calculados en el servidor con <code>DesignCatalog</code>. Mínimo AA: 4.5:1.</p>
+        <div class="table-responsive">
+            <table class="table dev-contrast" data-dev-contrast>
+                <thead>
+                    <tr><th scope="col">Par</th><th scope="col">Tema</th><th scope="col">Texto</th><th scope="col">Fondo</th><th scope="col" class="text-end">Contraste</th><th scope="col">Resultado</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var pair in Model.Contrasts)
+                    {
+                        <tr>
+                            <td>@pair.Name</td>
+                            <td>@pair.Theme</td>
+                            <td><code>@pair.Foreground</code></td>
+                            <td><code>@pair.Background</code></td>
+                            <td class="text-end">@pair.Ratio.ToString("0.00"):1</td>
+                            <td>
+                                @if (pair.Passes)
+                                {
+                                    <span class="av-status av-status--done"><i class="bi bi-check-circle" aria-hidden="true"></i>AA</span>
+                                }
+                                else
+                                {
+                                    <span class="av-status av-status--rejected"><i class="bi bi-x-circle" aria-hidden="true"></i>No cumple</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+@* Hoja y modal de ejemplo: siguen el tema de la página. *@
+<div class="modal fade av-sheet" id="dev-sheet" tabindex="-1" aria-labelledby="dev-sheet-title" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="av-sheet-handle" aria-hidden="true"></div>
+            <div class="modal-header border-0">
+                <h2 class="modal-title h4" id="dev-sheet-title">Detalle del elemento</h2>
+                <button type="button" class="av-btn-icon ms-auto" data-bs-dismiss="modal" aria-label="Cerrar"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+            </div>
+            <div class="modal-body">
+                <p class="av-muted">Hoja al 80 % en escritorio y desde abajo en móvil. Atrapa el foco y se cierra con Esc. El detalle real llega en B2.5.</p>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-primary" data-av-toast="Agregado al carrito">Agregar al carrito</button>
+                    <button type="button" class="btn av-btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="dev-modal" tabindex="-1" aria-labelledby="dev-modal-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header border-0">
+                <h2 class="modal-title h5" id="dev-modal-title">Confirmar pago</h2>
+                <button type="button" class="av-btn-icon ms-auto" data-bs-dismiss="modal" aria-label="Cerrar"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-0">Se marcará el pedido como «Por realizar». Puedes deshacerlo desde el detalle del pedido.</p>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn av-btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" data-bs-dismiss="modal" data-av-toast="Pago confirmado">Confirmar pago</button>
+            </div>
+        </div>
+    </div>
+</div>

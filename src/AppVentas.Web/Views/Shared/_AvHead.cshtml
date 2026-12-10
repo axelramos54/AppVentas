@@ -1,0 +1,22 @@
+@* Cabecera común (F1/B1.4). El script de tema va ANTES de los estilos para no parpadear al recargar en oscuro.
+   Es el único <script> en línea permitido (§1.3). Tema: localStorage "av-theme" = auto | light | dark. *@
+<script data-av-theme-script>
+(function () {
+    var theme = 'light';
+    try {
+        var saved = localStorage.getItem('av-theme');
+        theme = saved === 'light' || saved === 'dark'
+            ? saved
+            : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    } catch (e) { }
+    document.documentElement.setAttribute('data-bs-theme', theme);
+})();
+</script>
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="~/favicon.svg" type="image/svg+xml" />
+<link rel="preload" href="~/fonts/inter/files/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+<link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
+<link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/bootstrap-overrides.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/components.css" asp-append-version="true" />
