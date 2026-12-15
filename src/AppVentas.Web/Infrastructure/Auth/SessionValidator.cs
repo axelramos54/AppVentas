@@ -84,7 +84,7 @@ public sealed class SessionValidator(
 
     public override Task RedirectToAccessDenied(RedirectContext<CookieAuthenticationOptions> context)
     {
-        // Sin redirección: 403 y la página amigable /error/403 (UseStatusCodePagesWithReExecute).
+        // Sin redirección: 403 y la página amigable /error/403 (UseStatusCodePagesWithReExecute); en API, 403 sin página.
         context.Response.StatusCode = StatusCodes.Status403Forbidden;
         return Task.CompletedTask;
     }

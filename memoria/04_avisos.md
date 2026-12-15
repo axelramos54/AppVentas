@@ -106,15 +106,6 @@
 - **Revisar en:** F7.
 - **Acción requerida:** Claude Code mantiene la separación entre datos iniciales y demo.
 
-### A-013 · Licencia de la fuente Inter
-- **Estado:** Resuelto (2026-12-09)
-- **Origen:** Investigación previa (2026-12-05)
-- **Afecta a:** T0.3.5, B1.4
-- **Detalle:** Inter usa la licencia SIL Open Font License 1.1, que permite autoalojarla; hay que incluir el archivo de licencia junto a la fuente. SF Pro (la fuente de Apple) **no** se puede usar en web.
-- **Revisar en:** B1.4.
-- **Acción requerida:** Claude Code incluye la licencia en `wwwroot/fonts/`.
-- **Resolución:** `wwwroot/fonts/inter/LICENSE` (SIL OFL 1.1) está junto a la fuente desde T0.3.5; el check de B1.4 «Archivos CSS y fuente» verifica que exista. Se autoaloja con `@font-face` en `tokens.css`.
-
 ### A-014 · Plataforma de la pasarela de pago sin definir
 - **Estado:** Abierto
 - **Origen:** Investigación previa (2026-12-05)
@@ -140,11 +131,28 @@
 - **Acción requerida:** el **usuario** desarrolla con la BD local (terminal sin la variable) y decide cuándo sincronizar el hosting; Claude Code indica qué incrementales faltan en cada bloque con BD.
 - **Nota (2026-12-06, B1.3):** al hosting le falta `2026-12-06_002_F1-B1.3_logs.sql` (tiene solo `001`). Desde B1.3, `DevWriteGuard` omite con advertencia los checks que escriben datos `__dev__` cuando el servidor no es local.
 
+### A-018 · Editor de temas (paletas por temporada o promoción)
+- **Estado:** Abierto
+- **Origen:** F1/B1.4 (petición del usuario al revisar `/dev/diseno`, 2026-12-09)
+- **Afecta a:** B2.6 (promociones), B5.3 (herramientas del sitio); posible bloque nuevo
+- **Detalle:** el usuario quiere crear y editar **paletas y estilos** (temporadas, promociones) desde el sitio, sin tocar el CSS. B1.4 ya lo deja preparado: todos los colores, radios y tipografía son variables `--av-*` en `tokens.css`, así que un tema es un conjunto de valores que sobrescribe esas variables. Idea de implementación (por decidir): tabla de temas con sus tokens en JSON (claro y oscuro) + SPs; un CSS generado (`/tema.css`) que se carga después de `tokens.css`; tema activo por fechas (inicio/fin) o ligado a una promoción; vista previa en vivo reutilizando los componentes de `/dev/diseno`; validación de contraste AA con `DesignCatalog`/`Contrast` antes de guardar y regla del coral (cálidos solo en interactivos). A decidir con el usuario: dónde vive el editor (`/dev/diseno` o el admin con un permiso como `Settings.Manage`), qué se puede modificar (solo colores, o también radios, tipografía y textos) y si hay programación por fechas.
+- **Revisar en:** al planear B2.6 / B5.3 (o antes, si el usuario lo prioriza como bloque propio).
+- **Acción requerida:** Claude Code presenta opciones y una propuesta de bloque/tareas; el usuario decide y aprueba el cambio en Pasos.
+
 ---
 
 ## Avisos resueltos
 
 *(Los avisos resueltos se mueven aquí con su fecha de resolución.)*
+
+### A-013 · Licencia de la fuente Inter
+- **Estado:** Resuelto (2026-12-09)
+- **Origen:** Investigación previa (2026-12-05)
+- **Afecta a:** T0.3.5, B1.4
+- **Detalle:** Inter usa la licencia SIL Open Font License 1.1, que permite autoalojarla; hay que incluir el archivo de licencia junto a la fuente. SF Pro (la fuente de Apple) **no** se puede usar en web.
+- **Revisar en:** B1.4.
+- **Acción requerida:** Claude Code incluye la licencia en `wwwroot/fonts/`.
+- **Resolución:** `wwwroot/fonts/inter/LICENSE` (SIL OFL 1.1) está junto a la fuente desde T0.3.5; el check de B1.4 «Archivos CSS y fuente» verifica que exista. Se autoaloja con `@font-face` en `tokens.css`.
 
 ### A-004 · `/dev` sin autenticación hasta B1.5
 - **Estado:** Resuelto (2026-12-15)
@@ -155,7 +163,6 @@
 - **Revisar en:** B1.5.
 - **Acción requerida:** Claude Code protege `/dev` con el permiso `Dev.Access` en B1.5 y resuelve este aviso.
 
-
 ### A-016 · Smart App Control bloquea la app y las pruebas
 - **Estado:** Resuelto (2026-12-06)
 - **Resolución:** el usuario desactivó Smart App Control. Verificado: compilación, `dotnet test` (2/2) y la app responde HTTP 200 con sus librerías.
@@ -164,7 +171,6 @@
 - **Detalle:** Windows 11 tiene Smart App Control activo. Bloquea los ejecutables y DLLs compilados localmente porque no están firmados ni tienen reputación (`0x800711C7`). La compilación funciona; la ejecución no.
 - **Revisar en:** antes de cerrar B0.3.
 - **Acción requerida:** el **usuario** decide cómo resolverlo (es una configuración de seguridad del sistema; Claude Code no la cambia).
-
 
 ### A-012 · Misma versión de SQL Server en local y en el hosting
 - **Estado:** Resuelto (2026-12-06)
@@ -175,11 +181,3 @@
 - **Revisar en:** B0.2 y B1.1.
 - **Acción requerida:** Claude Code verifica la versión local y lo informa.
 
-
-### A-018 · Editor de temas (paletas por temporada o promoción)
-- **Estado:** Abierto
-- **Origen:** F1/B1.4 (petición del usuario al revisar `/dev/diseno`, 2026-12-09)
-- **Afecta a:** B2.6 (promociones), B5.3 (herramientas del sitio); posible bloque nuevo
-- **Detalle:** el usuario quiere crear y editar **paletas y estilos** (temporadas, promociones) desde el sitio, sin tocar el CSS. B1.4 ya lo deja preparado: todos los colores, radios y tipografía son variables `--av-*` en `tokens.css`, así que un tema es un conjunto de valores que sobrescribe esas variables. Idea de implementación (por decidir): tabla de temas con sus tokens en JSON (claro y oscuro) + SPs; un CSS generado (`/tema.css`) que se carga después de `tokens.css`; tema activo por fechas (inicio/fin) o ligado a una promoción; vista previa en vivo reutilizando los componentes de `/dev/diseno`; validación de contraste AA con `DesignCatalog`/`Contrast` antes de guardar y regla del coral (cálidos solo en interactivos). A decidir con el usuario: dónde vive el editor (`/dev/diseno` o el admin con un permiso como `Settings.Manage`), qué se puede modificar (solo colores, o también radios, tipografía y textos) y si hay programación por fechas.
-- **Revisar en:** al planear B2.6 / B5.3 (o antes, si el usuario lo prioriza como bloque propio).
-- **Acción requerida:** Claude Code presenta opciones y una propuesta de bloque/tareas; el usuario decide y aprueba el cambio en Pasos.

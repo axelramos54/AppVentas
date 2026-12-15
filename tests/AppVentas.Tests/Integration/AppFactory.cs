@@ -74,8 +74,9 @@ public sealed partial class AppFactory : WebApplicationFactory<Program>
         await EnsureDevUserAsync(roles ?? [Roles.Developer]);
         var client = CreateClient();
         using var response = await LoginAsync(client, DevPhone, DevPassword);
-        // Con éxito, la redirección termina en /dev; con error, el formulario se vuelve a mostrar en /admin/entrar.
-        if (response.RequestMessage?.RequestUri?.AbsolutePath != "/dev")
+        // Con éxito, la redirección sale de /admin/entrar (B1.6: a /admin, /dev o el inicio según permisos);
+        // con error, el formulario se vuelve a mostrar ahí mismo.
+        if (response.RequestMessage?.RequestUri?.AbsolutePath is null or "/admin/entrar")
         {
             throw new InvalidOperationException($"No se pudo iniciar sesión con el usuario __dev__ ({(int)response.StatusCode}).");
         }

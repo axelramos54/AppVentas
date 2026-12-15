@@ -1,11 +1,14 @@
 using System.Diagnostics;
 using System.Net;
+using System.Security.Claims;
 using System.Security.Cryptography;
 using AppVentas.Web.Data.Repositories;
 using AppVentas.Web.Infrastructure.Auth;
 using AppVentas.Web.Infrastructure.Logging;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.Extensions.Options;
 
 namespace AppVentas.Web.Infrastructure.DevChecks;
@@ -125,17 +128,23 @@ public sealed class LoginLockoutCheck(
     }
 }
 
-/// <summary>B1.5 · Sin sesión, /dev/api responde 401 y /dev redirige al inicio de sesión (A-004).</summary>
+/// <summary>
+/// B1.5 · Sin sesión, /dev/api responde 401 (llamada HTTP real) y cada página de /dev exige Dev.Access
+/// (revisión de endpoints, sin HTTP: así no depende de la redirección a HTTPS). A-004; corregido en B1.6.
+/// </summary>
 public sealed class DevProtectionCheck(
     IHttpClientFactory httpClientFactory,
     IHttpContextAccessor httpContextAccessor,
-    IServer server) : IDevCheck
+    IServer server,
+    EndpointDataSource endpoints,
+    IAuthorizationPolicyProvider policies,
+    IAuthorizationService authorization) : IDevCheck
 {
     public const string AnonymousClientName = "DevSelfAnonymous";
 
     public string Block => "B1.5";
     public string Name => "/dev protegido";
-    public string Description => "Llama a /dev/api/checks y a /dev sin cookie ni clave: espera 401 y una redirección a /admin/entrar.";
+    public string Description => "Llama a /dev/api/checks sin cookie ni clave (espera 401) y revisa que cada acción del área Dev exija Dev.Access y la niegue sin sesión.";
 
     public async Task<DevCheckResult> RunAsync(CancellationToken ct)
     {
@@ -146,19 +155,39 @@ public sealed class DevProtectionCheck(
             return DevCheckResult.Warning("Sin petición HTTP en curso: no se puede calcular la dirección de la app.", watch.Elapsed);
         }
 
+        // 1) Páginas: metadatos de los endpoints del área Dev.
+        var actions = endpoints.Endpoints
+            .Where(e => e.Metadata.GetMetadata<ControllerActionDescriptor>() is { } d
+                        && d.RouteValues.TryGetValue("area", out var area) && area == "Dev")
+            .ToList();
+        var expected = PermissionPolicy.PolicyName(Permissions.Dev.Access);
+        var unprotected = actions
+            .Where(e => !e.Metadata.GetOrderedMetadata<IAuthorizeData>().Any(a => a.Policy == expected)
+                        || e.Metadata.GetMetadata<IAllowAnonymous>() is not null)
+            .Select(e => e.DisplayName ?? "?")
+            .ToList();
+        var policy = await policies.GetPolicyAsync(expected);
+        var anonymousAllowed = policy is null
+            || (await authorization.AuthorizeAsync(new ClaimsPrincipal(new ClaimsIdentity()), policy)).Succeeded;
+
+        // 2) API: llamada HTTP real sin sesión ni clave.
         var addresses = server.Features.Get<IServerAddressesFeature>()?.Addresses ?? [];
         var baseUrl = (DevApiEndpointCheck.FindHttpAddress(addresses) ?? $"{request.Scheme}://{request.Host}").TrimEnd('/') + request.PathBase;
         var client = httpClientFactory.CreateClient(AnonymousClientName); // sin reenvío de sesión
-
         using var api = await client.GetAsync($"{baseUrl}/dev/api/checks?bloque=B1.1", ct);
-        using var page = await client.GetAsync($"{baseUrl}/dev", ct);
         watch.Stop();
 
-        var location = page.Headers.Location?.ToString() ?? "";
-        var redirects = page.StatusCode is HttpStatusCode.Redirect or HttpStatusCode.Found
-            && location.Contains("/admin/entrar", StringComparison.OrdinalIgnoreCase);
-        return api.StatusCode == HttpStatusCode.Unauthorized && redirects
-            ? DevCheckResult.Ok("Sin sesión: /dev/api → 401 y /dev → /admin/entrar.", watch.Elapsed, baseUrl)
-            : DevCheckResult.Fail($"Sin sesión: /dev/api → {(int)api.StatusCode}, /dev → {(int)page.StatusCode} {location}.", watch.Elapsed, baseUrl);
+        var problems = new List<string>();
+        if (actions.Count == 0) problems.Add("No hay acciones registradas en el área Dev.");
+        if (unprotected.Count > 0) problems.Add($"{unprotected.Count} acciones de /dev sin Dev.Access: {string.Join(", ", unprotected)}");
+        if (anonymousAllowed) problems.Add("La política Dev.Access permite a un usuario sin sesión.");
+        if (api.StatusCode != HttpStatusCode.Unauthorized)
+        {
+            problems.Add($"Sin sesión: /dev/api → {(int)api.StatusCode} {api.Headers.Location}".TrimEnd());
+        }
+
+        return problems.Count == 0
+            ? DevCheckResult.Ok($"Sin sesión: /dev/api → 401; {actions.Count} acciones de /dev con Dev.Access.", watch.Elapsed, baseUrl)
+            : DevCheckResult.Fail($"{problems.Count} problemas de protección en /dev.", watch.Elapsed, baseUrl + "\n" + string.Join("\n", problems));
     }
 }

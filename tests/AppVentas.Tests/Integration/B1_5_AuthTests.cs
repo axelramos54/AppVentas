@@ -62,6 +62,18 @@ public class B1_5_AuthTests(TestDatabaseFixture db)
     }
 
     [Fact]
+    public async Task DevApi_SinSesion_ConHttps_Responde401SinRedirigir()
+    {
+        // Corrección B1.5 (en B1.6): con HTTPS activo, el 401 ya no se re-ejecuta como /error/401 → 307 a HTTPS.
+        await using var factory = new AppFactory { Overrides = { ["https_port"] = "5300" } };
+        var response = await NoRedirect(factory).GetAsync("/dev/api/checks?bloque=B1.1");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Null(response.Headers.Location);
+        Assert.NotEqual("text/html", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
     public async Task Dev_FueraDeDevelopment_404AunqueNoHayaSesion()
     {
         await using var factory = new AppFactory { Environment = "Production" };
@@ -198,14 +210,14 @@ public class B1_5_AuthTests(TestDatabaseFixture db)
 
             var page = await client.GetStringAsync("/admin/contrasena");
             var changed = await PostChangeAsync(client, page, user.Password, "nueva frase segura 2026");
-            Assert.Equal("/dev", changed.RequestMessage!.RequestUri!.AbsolutePath);
+            Assert.Equal("/admin", changed.RequestMessage!.RequestUri!.AbsolutePath); // B1.6 (4A): con Admin.Access, a /admin
             Assert.Contains("Contraseña actualizada", await changed.Content.ReadAsStringAsync());
 
             // La contraseña vieja ya no entra; la nueva sí.
             var old = await AppFactory.LoginAsync(factory.CreateClient(), user.Phone, user.Password);
             Assert.Contains(AccountService.GenericLoginError, await old.Content.ReadAsStringAsync());
             var fresh = await AppFactory.LoginAsync(factory.CreateClient(), user.Phone, "nueva frase segura 2026");
-            Assert.Equal("/dev", fresh.RequestMessage!.RequestUri!.AbsolutePath);
+            Assert.Equal("/admin", fresh.RequestMessage!.RequestUri!.AbsolutePath);
         }
         finally
         {
@@ -271,7 +283,7 @@ public class B1_5_AuthTests(TestDatabaseFixture db)
         await factory.CreateDevClientAsync();
         var response = await AppFactory.LoginAsync(NoRedirect(factory), factory.DevPhone, factory.DevPassword, "https://evil.example/");
 
-        Assert.Equal("/dev", response.Headers.Location!.ToString());
+        Assert.Equal("/admin", response.Headers.Location!.ToString());
     }
 
     [Theory]
@@ -313,11 +325,15 @@ public class B1_5_AuthTests(TestDatabaseFixture db)
         Assert.Equal(HttpStatusCode.TooManyRequests, statuses[^1]);
     }
 
-    [Fact]
-    public async Task ChecksB15_TodosEnOk()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // con HTTPS activo (corrección B1.5 en B1.6)
+    public async Task ChecksB15_TodosEnOk(bool https)
     {
-        await using var factory = new AppFactory();
-        var report = await (await factory.CreateDevClientAsync()).GetFromJsonAsync<DevCheckReportDto>("/dev/api/checks?bloque=B1.5");
+        await using var factory = https ? new AppFactory { Overrides = { ["https_port"] = "5300" } } : new AppFactory();
+        // Con HTTPS, la sesión se abrió en https (cookie Secure): la API se pide también por https, como en el navegador.
+        var url = (https ? "https://localhost:5300" : "") + "/dev/api/checks?bloque=B1.5";
+        var report = await (await factory.CreateDevClientAsync()).GetFromJsonAsync<DevCheckReportDto>(url);
 
         Assert.NotNull(report);
         Assert.Equal(4, report.Total);

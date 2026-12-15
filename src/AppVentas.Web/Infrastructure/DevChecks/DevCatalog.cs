@@ -31,7 +31,7 @@ public static class DevCatalog
             B("B1.3", "Logs y manejo de errores", L("Visor de errores", "/dev/errores"), L("Página 404", "/no-existe"), L("Página 500 (vista directa)", "/error/500"), L("JSON de checks", "/dev/api/checks?bloque=B1.3")),
             B("B1.4", "Sistema de diseño y layout", L("Sistema de diseño", "/dev/diseno"), L("Inicio con el layout", "/"), L("Página 404", "/no-existe"), L("JSON de checks", "/dev/api/checks?bloque=B1.4")),
             B("B1.5", "Autenticación, roles y permisos", L("Iniciar sesión", "/admin/entrar"), L("Cambiar contraseña", "/admin/contrasena"), L("JSON de checks", "/dev/api/checks?bloque=B1.5")),
-            B("B1.6", "Área de administración (base)"),
+            B("B1.6", "Área de administración (base)", L("Panel de administración", "/admin"), L("JSON de checks", "/dev/api/checks?bloque=B1.6")),
             B("B1.7", "Publicación de prueba en MonsterASP (opcional)"),
         ]),
         new("F2", "Catálogo",

@@ -1,0 +1,31 @@
+@model IReadOnlyList<AdminMenuItem>
+@* Panel provisional (F1/B1.6). Las tarjetas se llenan en F5 (panel principal y estadísticas). *@
+<section aria-labelledby="titulo-panel" data-av-admin-panel>
+    <p class="av-eyebrow mb-2">Administración</p>
+    <h1 id="titulo-panel" class="h2 mb-2">Panel</h1>
+    <p class="av-muted mb-5">Aquí aparecerá el resumen del sitio. Cada módulo se activa en su fase.</p>
+
+    @if (Model.Count == 0)
+    {
+        <div class="av-empty">
+            <i class="bi bi-grid-1x2" aria-hidden="true"></i>
+            <p class="mb-0">Tu rol todavía no tiene módulos asignados.</p>
+        </div>
+    }
+    else
+    {
+        <div class="av-admin-cards">
+            @foreach (var item in Model)
+            {
+                <article class="av-admin-card" data-av-module="@item.Key">
+                    <div class="d-flex align-items-center justify-content-between gap-2">
+                        <span class="av-admin-card-icon"><i class="bi @item.Icon" aria-hidden="true"></i></span>
+                        <span class="av-soon">Disponible en @item.AvailableIn</span>
+                    </div>
+                    <h2 class="h6 mb-1 mt-3">@item.Label</h2>
+                    <p class="av-muted small mb-0">@item.Description</p>
+                </article>
+            }
+        </div>
+    }
+</section>

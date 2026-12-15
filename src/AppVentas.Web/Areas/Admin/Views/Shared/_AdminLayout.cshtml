@@ -1,0 +1,64 @@
+@* Layout de /admin (F1/B1.6): barra lateral colapsable (escritorio) o deslizable (móvil), encabezado con usuario y tema. *@
+@{
+    var sidebar = new AdminSidebarModel(AdminMenu.For(User), ViewData["AdminMenuKey"] as string ?? "");
+}
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>@ViewData["Title"] · Administración · appventas</title>
+    <partial name="_AvHead" />
+    <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+</head>
+<body class="av-body av-admin" data-av-admin>
+    <a class="av-skip-link" href="#contenido">Saltar al contenido</a>
+
+    <aside class="av-sidebar" id="av-sidebar" aria-label="Administración" data-av-sidebar>
+        <div class="av-sidebar-head">
+            <a class="av-brand" href="/admin" aria-label="appventas, panel de administración">
+                <span class="av-side-label">appventas</span><span class="av-brand-short" aria-hidden="true">a</span><span class="av-brand-dot" aria-hidden="true">.</span>
+            </a>
+            <button class="av-btn-icon av-sidebar-collapse" type="button" data-av-sidebar-collapse aria-controls="av-sidebar" aria-expanded="true" aria-label="Contraer la barra lateral">
+                <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
+            </button>
+            <button class="av-btn-icon av-sidebar-close" type="button" data-av-sidebar-close aria-label="Cerrar el menú">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
+        </div>
+        <partial name="_AdminSidebar" model="sidebar" />
+    </aside>
+    <div class="av-sidebar-backdrop" data-av-sidebar-backdrop hidden></div>
+
+    <div class="av-admin-main">
+        <header class="av-admin-top" data-av-admin-top>
+            <button class="av-btn-icon av-sidebar-open" type="button" data-av-sidebar-open aria-controls="av-sidebar" aria-expanded="false" aria-label="Abrir el menú">
+                <i class="bi bi-list" aria-hidden="true"></i>
+            </button>
+            <p class="av-admin-title">@ViewData["Title"]</p>
+            <div class="av-nav-actions ms-auto">
+                <a class="nav-link av-admin-site-link" href="/"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span class="d-none d-sm-inline ms-1">Ir al sitio</span></a>
+                <partial name="_ThemeMenu" />
+                <span class="av-admin-user d-none d-md-inline" title="Sesión iniciada" data-av-admin-user>
+                    <i class="bi bi-person-circle" aria-hidden="true"></i> @PhoneNumber.Mask(User.Identity?.Name)
+                </span>
+                <partial name="_AccountNav" />
+            </div>
+        </header>
+        <main id="contenido" class="av-admin-content" tabindex="-1">
+            @RenderBody()
+        </main>
+    </div>
+
+    <div class="av-toast-region" aria-live="polite" aria-atomic="false" data-av-toasts></div>
+    @if (TempData["av-toast"] is string avToast)
+    {
+        <div hidden data-av-initial-toast="@avToast"></div>
+    }
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script type="module" src="~/js/site.js" asp-append-version="true"></script>
+    <script type="module" src="~/js/admin.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

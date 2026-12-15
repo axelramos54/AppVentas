@@ -119,7 +119,10 @@ public sealed class AccountController(IAccountService accounts, PasswordPolicy p
 
     private static LoginViewModel Cleared(LoginViewModel model) => new() { Phone = model.Phone, ReturnUrl = model.ReturnUrl };
 
-    /// <summary>Solo URLs locales (evita redirecciones abiertas). Por defecto: /dev si tiene Dev.Access; si no, el inicio.</summary>
+    /// <summary>
+    /// Solo URLs locales (evita redirecciones abiertas). Por defecto (B1.6, decisión 4A): /admin con Admin.Access;
+    /// si solo tiene Dev.Access, /dev; si no, el inicio.
+    /// </summary>
     private string SafeReturnUrl(string? returnUrl, System.Security.Claims.ClaimsPrincipal? user = null)
     {
         if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl) && !returnUrl.StartsWith("/admin/entrar", StringComparison.OrdinalIgnoreCase))
@@ -127,6 +130,8 @@ public sealed class AccountController(IAccountService accounts, PasswordPolicy p
             return returnUrl;
         }
 
-        return (user ?? User).HasClaim(AuthClaims.Permission, Permissions.Dev.Access) ? "/dev" : "/";
+        var who = user ?? User;
+        if (who.HasClaim(AuthClaims.Permission, Permissions.Admin.Access)) return "/admin";
+        return who.HasClaim(AuthClaims.Permission, Permissions.Dev.Access) ? "/dev" : "/";
     }
 }

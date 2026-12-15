@@ -48,6 +48,19 @@ public static class AppLoggingExtensions
 
         app.UseExceptionHandler("/error/500");
         app.UseStatusCodePagesWithReExecute("/error/{0}");
+
+        // Corrección B1.5 (en B1.6): /dev/api y /api responden 401/403/404/429 tal cual, sin re-ejecutar /error/{código}.
+        // Así un cliente de API recibe el código limpio y no una página HTML ni una redirección a HTTPS de /error.
+        app.Use((context, next) =>
+        {
+            if (Auth.SessionValidator.IsApi(context.Request)
+                && context.Features.Get<Microsoft.AspNetCore.Diagnostics.IStatusCodePagesFeature>() is { } statusPages)
+            {
+                statusPages.Enabled = false;
+            }
+
+            return next(context);
+        });
         return app;
     }
 }

@@ -583,7 +583,7 @@
 - **BD:** incremental `2026-12-09_003_F1-B1.5_auth` aplicado en AppVentas y AppVentas_Test; verificado con `recrear-bd.ps1`.
 - **Por qué:** B1.5 del plan; resuelve A-004 al cerrar.
 - **Cómo revertir:** revertir el commit de B1.5; en BD, borrar el esquema `auth` y la fila 003 de `dbo.SchemaVersions`.
-- **Commit:** — (pendiente de confirmación)
+- **Commit:** `[F1/B1.6] Área de administración (base)`
 
 ### 2026-12-15 14:29 · F1 · B1.5 · T1.5.1–T1.5.8 · Cierre
 - **Qué:** el usuario aprobó cerrar B1.5 (aprobación que incluye el borrado de `Infrastructure/Auth/.gitkeep`). Aviso **A-004** resuelto y movido a «Avisos resueltos».
@@ -592,3 +592,66 @@
 - **Por qué:** protocolo de cierre de bloque.
 - **Cómo revertir:** revertir el commit de B1.5.
 - **Commit:** `[F1/B1.5] Autenticación, roles y permisos`
+
+### 2026-12-15 14:39 · F1 · B1.6 · — · Corrección
+- **Qué:** en `04_avisos.md`, A-013 (resuelto) estaba en «Avisos abiertos» y A-018 (abierto) en «Avisos resueltos» desde B1.4. Se movieron a su sección. Sin cambios de contenido.
+- **Archivos:** `memoria/04_avisos.md`
+- **BD:** —
+- **Por qué:** coherencia de la memoria (detectado al leer los avisos de B1.6).
+- **Cómo revertir:** —
+- **Commit:** `[F1/B1.6] Área de administración (base)`
+
+### 2026-12-15 14:39 · F1 · B1.6 · — · Decisión
+- **Qué:** decisiones del usuario para B1.6 (todas A):
+  1. Área en `/admin` (junto a `/admin/entrar`).
+  2. Barra lateral colapsable a íconos en escritorio (se recuerda en el navegador); panel deslizable con fondo desenfocado en móvil.
+  3. Módulos futuros visibles solo con su permiso, atenuados con «Próximamente»; el panel muestra una tarjeta vacía por módulo («Disponible en F#»).
+  4. Tras iniciar sesión: `/admin` con `Admin.Access`; si solo tiene `Dev.Access`, `/dev`; si no, el inicio.
+  5. Enlaces cruzados: «Desarrollador» en la barra lateral (con `Dev.Access`) y «Administración» en `/dev` (con `Admin.Access`).
+  6. Diseño con el sistema de B1.4 (superficies neutras, íconos fríos, indicador coral en el elemento activo).
+  7. Menú definido en código (sin cambios en BD).
+- **Archivos:** —
+- **BD:** —
+- **Por qué:** regla de oro 3 (arquitectura, diseño y flujos).
+- **Cómo revertir:** —
+- **Commit:** `[F1/B1.6] Área de administración (base)`
+
+### 2026-12-15 14:46 · F1 · B1.6 · T1.6.1–T1.6.3 · Implementación
+- **Qué:** área `/admin` según las decisiones 1A–7A.
+  - **Menú en código** (`Infrastructure/Admin/AdminMenu.cs`): Panel, Catálogo (F2), Pedidos (F3), Usuarios, Roles, Configuración, Logs, Estadísticas (F5) y Desarrollador (grupo Herramientas, enlaza a `/dev`). `AdminMenu.For(usuario)` filtra por permisos; sin `Admin.Access`, vacío. Al construir un módulo basta con ponerle su Url.
+  - **Controladores:** `AdminControllerBase` (`[Area("Admin")]` + `[HasPermission(Admin.Access)]`) y `AdminHomeController` (`/admin`, panel provisional con una tarjeta por módulo pendiente).
+  - **Layout** `_AdminLayout`: barra lateral de 288 px que se contrae a íconos (72 px) en escritorio y se recuerda en `localStorage "av-sidebar"`. El script en línea de `_AvHead` (B1.4) ahora también aplica ese estado antes de pintar, para que no parpadee. En móvil y tableta (< 992 px) es un panel deslizable con fondo desenfocado: Esc, el fondo o un enlace lo cierran, el foco queda atrapado mientras está abierto y vuelve al botón al cerrar. Encabezado con título, «Ir al sitio», tema, teléfono enmascarado y Salir.
+  - **Estilos y script:** `wwwroot/css/admin.css` y `wwwroot/js/admin.js`. Coral solo en el indicador del activo y en hover/focus.
+  - **Tras iniciar sesión** (4A): `/admin` con `Admin.Access`; `/dev` con solo `Dev.Access`; si no, el inicio. Se ajustaron 3 asserts de las pruebas de B1.5 que esperaban `/dev`, y `AppFactory.CreateDevClientAsync` ahora acepta cualquier destino distinto de `/admin/entrar`.
+  - **Enlace cruzado:** «Administración» en la barra de `/dev` (con `Admin.Access`).
+  - **Checks B1.6:**
+    - «Menú según permisos»: permisos existentes, claves únicas, fase en los pendientes y filtrado.
+    - «/admin protegido»: revisa los endpoints registrados del área y evalúa la política para un usuario sin sesión, un Cliente y un Administrador. No usa HTTP, así que no depende de HTTPS.
+  - **Ajustes tras revisarlo en el navegador:** la barra pasó de 248 a 288 px, el texto del menú bajó a 15 px y «Roles y permisos» quedó como «Roles» en el menú, para que «Próximamente» no se corte.
+  - **Pruebas:** unitarias B1.6 (5) e integración B1.6 (6). Total **223/223**.
+  - **Navegador:** claro, oscuro, contraer y recargar, móvil (abrir y Esc), enlace desde `/dev` y toast tras el cambio de contraseña.
+- **Archivos:** `Infrastructure/Admin/AdminMenu.cs`, `Areas/Admin/**`, `wwwroot/css/admin.css`, `wwwroot/js/admin.js`, `Views/Shared/_AvHead.cshtml`, `Areas/Dev/Views/Shared/_DevLayout.cshtml`, `Controllers/AccountController.cs`, `Infrastructure/DevChecks/B1_6_AdminChecks.cs`, `DevCatalog.cs`, pruebas (`AppFactory`, `B1_5_AuthTests`, nuevas B1.6).
+- **BD:** —
+- **Por qué:** B1.6 del plan.
+- **Cómo revertir:** revertir el commit de B1.6.
+- **Commit:** `[F1/B1.6] Área de administración (base)`
+
+### 2026-12-15 15:55 · F1 · B1.5 (en B1.6) · T1.5.x · Corrección
+- **Qué:** con la app escuchando en HTTP y HTTPS, el check B1.5 «/dev protegido» fallaba (`/dev/api → 307`, `/dev → 307`). Aprobado por el usuario (regla 8).
+  - **Fallo real:** un 401 de `/dev/api` se re-ejecutaba como `/error/401` (B1.3); esa ruta sí se redirige a HTTPS y el cliente recibía `307 → https://…/error/401`. Ahora `/dev/api` y `/api` desactivan las páginas de estado: 401/403/404/429 salen tal cual, sin HTML ni redirección (`UseAppErrorHandling`).
+  - **Fallo del check:** pedía `/dev` por HTTP, que se redirige a HTTPS con razón. La parte de páginas ahora revisa los endpoints del área Dev (todas con `perm:Dev.Access`, ninguna anónima, la política niega sin sesión), igual que «/admin protegido». La llamada HTTP a `/dev/api` sin sesión (espera 401) se mantiene.
+  - **Pruebas:** `DevApi_SinSesion_ConHttps_Responde401SinRedirigir` y `ChecksB15_TodosEnOk` también con HTTPS activo. Total **225/225**.
+  - **Verificado** con la app en `http://localhost:5299` + `https://localhost:5300`: `/dev/api` sin sesión → 401 sin `Location`; `/dev` → 307 a HTTPS → 302 a `/admin/entrar`; 18/18 checks en Correcto.
+- **Archivos:** `Infrastructure/Logging/AppLoggingExtensions.cs`, `Infrastructure/Auth/SessionValidator.cs` (comentario), `Infrastructure/DevChecks/B1_5_AuthChecks.cs`, `tests/.../B1_5_AuthTests.cs`.
+- **BD:** —
+- **Por qué:** interacción B1.3 × B1.5 encontrada al verificar B1.6 con HTTPS.
+- **Cómo revertir:** quitar el middleware tras `UseStatusCodePagesWithReExecute` y restaurar la versión HTTP del check.
+- **Commit:** `[F1/B1.6] Área de administración (base)`
+
+### 2026-12-15 16:05 · F1 · B1.6 · T1.6.1–T1.6.3 · Cierre
+- **Qué:** el usuario confirmó B1.6 («Sí, cierra B1.6»). Pasos T1.6.1–T1.6.3 ✅; Estado actual → último cerrado B1.6, siguiente B1.7 (opcional) o B2.1. Incluye la corrección de B1.5 con HTTPS. Pruebas 225/225; checks 18/18.
+- **Archivos:** `memoria/03_pasos.md`, `memoria/02_cambios.md`.
+- **BD:** —
+- **Por qué:** protocolo de cierre de bloque.
+- **Cómo revertir:** revertir el commit de B1.6.
+- **Commit:** `[F1/B1.6] Área de administración (base)`

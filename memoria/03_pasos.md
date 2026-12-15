@@ -11,8 +11,8 @@
 
 ## Estado actual
 
-- **Último bloque cerrado:** B1.5 — Autenticación, roles y permisos (2026-12-15)
-- **Bloque en curso / siguiente:** B1.6 — Área de administración (base)
+- **Último bloque cerrado:** B1.6 — Área de administración (base) (2026-12-15)
+- **Bloque en curso / siguiente:** B1.7 — Publicación de prueba en MonsterASP (opcional, decide el usuario); si se omite, F2 · B2.1
 - **Fecha de inicio del proyecto:** 2026-12-05
 
 ---
@@ -93,9 +93,9 @@
 - [x] T1.5.8 Pruebas y *checks*. ✅ 2026-12-15
 
 ### B1.6 — Área de administración (base)
-- [ ] T1.6.1 Área `Admin` con layout propio y barra lateral colapsable.
-- [ ] T1.6.2 Panel provisional y navegación según permisos.
-- [ ] T1.6.3 *Checks*.
+- [x] T1.6.1 Área `Admin` con layout propio y barra lateral colapsable. ✅ 2026-12-15
+- [x] T1.6.2 Panel provisional y navegación según permisos. ✅ 2026-12-15
+- [x] T1.6.3 *Checks*. ✅ 2026-12-15
 
 ### B1.7 — Publicación de prueba en MonsterASP (opcional, decide el usuario) ⚠️ A-001 ⚠️ A-002 ⚠️ A-003 ⚠️ A-010 ⚠️ A-017
 - [ ] T1.7.1 Guiar al usuario para crear el sitio y la BD en MonsterASP.

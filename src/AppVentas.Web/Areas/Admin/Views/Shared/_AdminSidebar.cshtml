@@ -1,0 +1,47 @@
+@model AdminSidebarModel
+@* Barra lateral de /admin (F1/B1.6). Solo los elementos de los permisos del usuario; los que aún no existen, atenuados. *@
+@{
+    var groups = new[]
+    {
+        (Group: AdminMenuGroup.General, Title: (string?)null),
+        (Group: AdminMenuGroup.Tools, Title: (string?)"Herramientas"),
+    };
+}
+<nav class="av-sidebar-nav" aria-label="Secciones de administración">
+    @foreach (var (group, title) in groups)
+    {
+        var items = Model.Items.Where(i => i.Group == group).ToList();
+        if (items.Count == 0)
+        {
+            continue;
+        }
+
+        @if (title is not null)
+        {
+            <p class="av-sidebar-group">@title</p>
+        }
+        <ul class="av-sidebar-list">
+            @foreach (var item in items)
+            {
+                var active = item.Key == Model.ActiveKey;
+                <li>
+                    @if (item.IsAvailable)
+                    {
+                        <a class="av-side-link" href="@item.Url" title="@item.Label" aria-current="@(active ? "page" : null)" data-av-menu-item="@item.Key">
+                            <i class="bi @item.Icon" aria-hidden="true"></i>
+                            <span class="av-side-label">@item.Label</span>
+                        </a>
+                    }
+                    else
+                    {
+                        <span class="av-side-link is-soon" title="@item.Label · disponible en @item.AvailableIn" aria-disabled="true" data-av-menu-item="@item.Key">
+                            <i class="bi @item.Icon" aria-hidden="true"></i>
+                            <span class="av-side-label">@item.Label</span>
+                            <span class="av-soon av-side-label">Próximamente</span>
+                        </span>
+                    }
+                </li>
+            }
+        </ul>
+    }
+</nav>
