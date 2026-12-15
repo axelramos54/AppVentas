@@ -23,7 +23,7 @@ public class B1_2_DevHubTests(TestDatabaseFixture db) : IClassFixture<AppFactory
     public async Task Get_PaginasDevEnDevelopment_Responden200(string url, string expectedText)
     {
         await using var factory = Factory();
-        var html = await factory.CreateClient().GetStringAsync(url);
+        var html = await (await factory.CreateDevClientAsync()).GetStringAsync(url);
 
         Assert.Contains(expectedText, html);
     }
@@ -32,7 +32,7 @@ public class B1_2_DevHubTests(TestDatabaseFixture db) : IClassFixture<AppFactory
     public async Task Get_IndiceDev_MuestraTodasLasFasesYBloques()
     {
         await using var factory = Factory();
-        var html = await factory.CreateClient().GetStringAsync("/dev");
+        var html = await (await factory.CreateDevClientAsync()).GetStringAsync("/dev");
 
         foreach (var block in DevCatalog.Phases.SelectMany(p => p.Blocks))
         {
@@ -46,7 +46,7 @@ public class B1_2_DevHubTests(TestDatabaseFixture db) : IClassFixture<AppFactory
     public async Task Get_BloqueInexistente_Responde404(string url)
     {
         await using var factory = Factory();
-        var response = await factory.CreateClient().GetAsync(url);
+        var response = await (await factory.CreateDevClientAsync()).GetAsync(url);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -57,7 +57,7 @@ public class B1_2_DevHubTests(TestDatabaseFixture db) : IClassFixture<AppFactory
     public async Task GetChecks_BloqueConChecks_DevuelveJsonConTodosEnOk(string block, int expectedTotal)
     {
         await using var factory = Factory();
-        var report = await factory.CreateClient().GetFromJsonAsync<DevCheckReportDto>($"/dev/api/checks?bloque={block}");
+        var report = await (await factory.CreateDevClientAsync()).GetFromJsonAsync<DevCheckReportDto>($"/dev/api/checks?bloque={block}");
 
         Assert.NotNull(report);
         Assert.Equal(block, report.Bloque);
@@ -69,7 +69,7 @@ public class B1_2_DevHubTests(TestDatabaseFixture db) : IClassFixture<AppFactory
     public async Task GetChecks_SinBloque_EjecutaTodosLosChecks()
     {
         await using var factory = Factory();
-        var report = await factory.CreateClient().GetFromJsonAsync<DevCheckReportDto>("/dev/api/checks");
+        var report = await (await factory.CreateDevClientAsync()).GetFromJsonAsync<DevCheckReportDto>("/dev/api/checks");
 
         Assert.NotNull(report);
         Assert.True(report.Total >= 5);
@@ -98,7 +98,7 @@ public class B1_2_DevHubTests(TestDatabaseFixture db) : IClassFixture<AppFactory
         {
             Overrides = new() { ["ConnectionStrings:AppVentas"] = "" },
         };
-        var client = factory.CreateClient();
+        var client = factory.CreateSignedInClient();
 
         var page = await client.GetAsync("/dev/bloque/B1.1");
         var report = await client.GetFromJsonAsync<DevCheckReportDto>("/dev/api/checks?bloque=B1.1");
@@ -113,7 +113,7 @@ public class B1_2_DevHubTests(TestDatabaseFixture db) : IClassFixture<AppFactory
     public async Task PostProbar_SinTokenAntiforgery_Responde400()
     {
         await using var factory = Factory();
-        var response = await factory.CreateClient().PostAsync("/dev/probar",
+        var response = await (await factory.CreateDevClientAsync()).PostAsync("/dev/probar",
             new FormUrlEncodedContent(new Dictionary<string, string> { ["bloque"] = "B1.1" }));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -123,7 +123,7 @@ public class B1_2_DevHubTests(TestDatabaseFixture db) : IClassFixture<AppFactory
     public async Task PostProbar_ConToken_EjecutaUnCheckYGuardaElResultado()
     {
         await using var factory = Factory();
-        var client = factory.CreateClient();
+        var client = (await factory.CreateDevClientAsync());
         var page = await client.GetStringAsync("/dev/bloque/B1.1");
         var token = Regex.Match(page, "name=\"__RequestVerificationToken\" type=\"hidden\" value=\"([^\"]+)\"").Groups[1].Value;
         Assert.False(string.IsNullOrEmpty(token));

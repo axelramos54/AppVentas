@@ -148,7 +148,7 @@ public partial class B1_3_LoggingTests(TestDatabaseFixture db)
     public async Task Provocar_ErrorNoControlado_MuestraPagina500YElVisorLoTieneConSuRequestId()
     {
         await using var factory = new AppFactory();
-        var client = factory.CreateClient();
+        var client = (await factory.CreateDevClientAsync());
 
         using var response = await ProvokeAsync(client);
         var html = await response.Content.ReadAsStringAsync();
@@ -190,7 +190,7 @@ public partial class B1_3_LoggingTests(TestDatabaseFixture db)
                 ["ConnectionStrings:AppVentas"] = @"Server=.\SQLEXPRESS;Database=AppVentas_NoExiste_B13;Trusted_Connection=True;TrustServerCertificate=True;Connect Timeout=5;",
             },
         };
-        var client = factory.CreateClient();
+        var client = factory.CreateSignedInClient();
 
         using var response = await ProvokeAsync(client);
         var html = await response.Content.ReadAsStringAsync();
@@ -255,7 +255,7 @@ public partial class B1_3_LoggingTests(TestDatabaseFixture db)
     {
         await using var factory = new AppFactory();
 
-        var report = await factory.CreateClient().GetFromJsonAsync<DevCheckReportDto>("/dev/api/checks?bloque=B1.3");
+        var report = await (await factory.CreateDevClientAsync()).GetFromJsonAsync<DevCheckReportDto>("/dev/api/checks?bloque=B1.3");
 
         Assert.NotNull(report);
         Assert.Equal(4, report.Total);
@@ -273,7 +273,7 @@ public partial class B1_3_LoggingTests(TestDatabaseFixture db)
             Overrides = new() { ["ConnectionStrings:AppVentas"] = "Server=db85479.public.databaseasp.net;Database=db85479;User Id=x;Password=y;" },
         };
 
-        var report = await factory.CreateClient().GetFromJsonAsync<DevCheckReportDto>("/dev/api/checks?bloque=B1.3");
+        var report = await factory.CreateSignedInClient().GetFromJsonAsync<DevCheckReportDto>("/dev/api/checks?bloque=B1.3");
 
         Assert.NotNull(report);
         var writers = report.Results.Where(r => r.CheckId != nameof(FallbackLogFolderCheck)).ToList();

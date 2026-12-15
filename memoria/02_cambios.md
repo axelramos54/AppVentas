@@ -546,4 +546,49 @@
 - **BD:** —
 - **Por qué:** protocolo de cierre de bloque.
 - **Cómo revertir:** revertir el commit de B1.4.
-- **Commit:** `[F1/B1.4] Sistema de diseño y layout`
+- **Commit:** `dc221db` `[F1/B1.4] Sistema de diseño y layout`
+
+### 2026-12-09 20:54 · F1 · B1.5 · — · Decisión
+- **Qué:** decisiones del usuario para B1.5 (todas A):
+  1. `/dev` exige sesión y `Dev.Access` siempre (también en Development); fuera de Development además `Dev:EnabledInProduction`.
+  2. `/dev/api` acepta la clave `X-Dev-Key` (= `Dev:ApiKey` en user-secrets); sin clave configurada, solo con sesión.
+  3. Inicio de sesión con **teléfono** + contraseña (10 dígitos → `+52…`, E.164).
+  4. Sesión de administración de **8 h deslizantes**, sin «Recordarme».
+  5. Contraseñas: **mínimo 10 caracteres**, sin reglas de símbolos, rechazando las más comunes (NIST).
+  6. Usuario inicial creado **al arrancar** si no hay usuarios y existen `Seed:AdminPhone`/`Seed:AdminPassword`; roles Administrador y Desarrollador; cambio de contraseña obligatorio.
+  7. Revalidación de la sesión **cada 5 minutos** (contraseña/desactivación/bloqueo → cierra; permisos → se actualizan).
+- **Decisiones internas:** mismo mensaje para teléfono inexistente y contraseña errónea (sin enumeración, con verificación de un hash ficticio); límite por IP en el inicio de sesión con el limitador de .NET; checks que se llaman a sí mismos reenvían la cookie/clave de la petición en curso.
+- **Archivos:** —
+- **BD:** —
+- **Por qué:** regla de oro 3 (seguridad y flujos).
+- **Cómo revertir:** —
+- **Commit:** — (con B1.5)
+
+### 2026-12-15 13:17 · F1 · B1.5 · T1.5.1–T1.5.8 · Implementación
+- **Qué:** autenticación, roles y permisos según las decisiones 1A–7A.
+  - **BD:** esquema `auth` (Users, Roles, Permissions, RolePermissions, UserRoles) y 12 SPs; 12 permisos base; roles Desarrollador (todos), Administrador (todos menos `Dev.Access`, solo si aún no tiene permisos: re-ejecutar no devuelve lo que se le quite en B5.2) y Cliente.
+  - **Cuentas:** `AccountService` (PBKDF2 de `PasswordHasher<T>`, verificación con hash ficticio si el teléfono no existe, bloqueo 5 intentos/15 min en un SP atómico, rehash automático), `PhoneNumber` (E.164, +52), `PasswordPolicy` (mínimo 10, lista de comunes en español/inglés, ni el propio teléfono).
+  - **Sesión:** cookie `av_auth` (HttpOnly, SameSite Lax, Secure fuera de Development, 8 h deslizantes, de sesión). `SessionValidator` revalida cada 5 min: SecurityStamp distinto o usuario inactivo → cierra; si no, recarga permisos. Interno: el bloqueo por intentos **no** cierra sesiones abiertas (evita que un tercero las tumbe a propósito) y una caída de la BD no expulsa a nadie.
+  - **Permisos:** `[HasPermission]` con política dinámica `perm:Código`; constantes en `Permissions`. En `/dev/api` y `/api`: 401/403 sin redirección; en páginas, 403 amigable.
+  - **Rutas:** `/admin/entrar`, `/admin/salir` (POST), `/admin/contrasena`; con cambio obligatorio, `/dev` y `/admin` llevan a cambiar la contraseña. Botón «Salir» en ambas barras; toast tras redirección (`TempData["av-toast"]`).
+  - **/dev:** `UseDevGate` (404 fuera de Development antes de pedir sesión) + `[HasPermission(Dev.Access)]` en los 4 controladores. Clave `X-Dev-Key` solo para `/dev/api`, comparación en tiempo constante.
+  - **Checks que se llaman a sí mismos** (B1.2, B1.4): `DevSelfAuthForwardingHandler` reenvía cookie/clave de quien los ejecuta (cambio solo en el registro DI; la lógica de los checks cerrados no cambió).
+  - **Usuario inicial:** `InitialAdminSeeder` (servicio en segundo plano; nunca detiene la app).
+  - **Límite:** 10 intentos de inicio de sesión por minuto por IP (429 con página amigable).
+  - **Eventos:** `Auth.LoginSucceeded/LoginFailed/LockedOut/Logout/PasswordChanged/SessionRevoked/InitialAdminCreated` (teléfono enmascarado, nunca contraseñas; los de usuarios `__dev__` con prefijo `__dev__`).
+  - **Checks B1.5:** contraseñas y teléfonos, catálogo de permisos, inicio de sesión y bloqueo (usuario `__dev__` temporal), `/dev` protegido.
+  - **Pruebas:** las de B1.2–B1.4 que entran a `/dev` usan `AppFactory.CreateDevClientAsync()` (usuario `__dev__` propio, entra por el formulario real); las que simulan la BD caída usan una cookie firmada por la app (`CreateSignedInClient`), porque sin BD no se puede iniciar sesión. **212/212**. Corrección durante el bloque: las opciones `Auth:*` se leen al usarse (antes se leían al registrar y no veían la configuración de pruebas).
+  - **Navegador** (app contra AppVentas_Test con un usuario inicial de prueba, BD recreada después): redirección a entrar, error genérico, cambio obligatorio, contraseña común rechazada, toast, salir, móvil; checks: **16/16 Ok**.
+- **Archivos:** `scripts_db/historial/2026-12-09_003_F1-B1.5_auth.sql`, consolidados 01–03, `Infrastructure/Auth/*` (11 archivos nuevos), `Data/Repositories/AuthRepository.cs`, `Models/Dtos/AuthDtos.cs`, `Models/ViewModels/AccountViewModels.cs`, `Controllers/AccountController.cs`, `Views/Account/*`, `Views/Shared/_AccountNav.cshtml`, layouts, `site.css`, `site.js`, `ErrorViewModel.cs` (429), `Program.cs`, `DevAccessFilter.cs`, controladores de `/dev`, `DevServiceCollectionExtensions.cs`, `DevSelfAuthForwardingHandler.cs`, `B1_5_AuthChecks.cs`, `DevCatalog.cs`, pruebas (`AppFactory`, B1.2–B1.4, nuevas B1.5), `appsettings.Test.json`. Borrado `Infrastructure/Auth/.gitkeep` (la carpeta ya tiene archivos).
+- **BD:** incremental `2026-12-09_003_F1-B1.5_auth` aplicado en AppVentas y AppVentas_Test; verificado con `recrear-bd.ps1`.
+- **Por qué:** B1.5 del plan; resuelve A-004 al cerrar.
+- **Cómo revertir:** revertir el commit de B1.5; en BD, borrar el esquema `auth` y la fila 003 de `dbo.SchemaVersions`.
+- **Commit:** — (pendiente de confirmación)
+
+### 2026-12-15 14:29 · F1 · B1.5 · T1.5.1–T1.5.8 · Cierre
+- **Qué:** el usuario aprobó cerrar B1.5 (aprobación que incluye el borrado de `Infrastructure/Auth/.gitkeep`). Aviso **A-004** resuelto y movido a «Avisos resueltos».
+- **Archivos:** `memoria/03_pasos.md` (T1.5.1–T1.5.8 ✅, ☑️ A-004 en B1.2 y T1.5.6, Estado actual → B1.6), `memoria/04_avisos.md`.
+- **BD:** — (la BD del hosting sigue sin los incrementales 002 y 003; se aplican al publicar).
+- **Por qué:** protocolo de cierre de bloque.
+- **Cómo revertir:** revertir el commit de B1.5.
+- **Commit:** `[F1/B1.5] Autenticación, roles y permisos`

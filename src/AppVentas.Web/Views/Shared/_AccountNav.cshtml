@@ -1,0 +1,10 @@
+@using AppVentas.Web.Infrastructure.Auth
+@* Sesión en la barra (F1/B1.5): botón Salir con el teléfono enmascarado. Sin sesión, no muestra nada (el acceso público llega en B4.1). *@
+@if (User.Identity?.IsAuthenticated == true && AuthClaims.UserIdOf(User) is not null)
+{
+    <form method="post" action="/admin/salir" asp-antiforgery="true" class="d-inline" data-av-account>
+        <button type="submit" class="av-btn-icon" aria-label="Salir (@PhoneNumber.Mask(User.Identity.Name))" title="Salir">
+            <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+        </button>
+    </form>
+}

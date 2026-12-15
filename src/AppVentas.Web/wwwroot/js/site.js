@@ -108,3 +108,9 @@ export function toast(message, { icon = 'bi-check-circle', delay = 3500 } = {}) 
 window.av = Object.assign(window.av ?? {}, { toast, setTheme: setThemeChoice });
 
 applyTheme(readThemeChoice());
+
+// Toast enviado por el servidor tras una redirección (TempData "av-toast", B1.5).
+const initialToast = document.querySelector('[data-av-initial-toast]');
+if (initialToast) {
+    toast(initialToast.dataset.avInitialToast);
+}

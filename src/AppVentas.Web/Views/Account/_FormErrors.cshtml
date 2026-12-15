@@ -1,0 +1,16 @@
+@* Errores generales del formulario (no ligados a un campo): aviso neutro con ícono, sin bloque rojo (B1.4). *@
+@{
+    var errors = ViewData.ModelState.TryGetValue(string.Empty, out var entry) ? entry.Errors : null;
+}
+@if (errors is { Count: > 0 })
+{
+    <div class="alert av-alert d-flex gap-2 align-items-start" role="alert" data-av-form-error>
+        <i class="bi bi-exclamation-circle av-form-error-icon" aria-hidden="true"></i>
+        <div>
+            @foreach (var error in errors)
+            {
+                <p class="mb-0">@error.ErrorMessage</p>
+            }
+        </div>
+    </div>
+}

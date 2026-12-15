@@ -1,3 +1,4 @@
+using AppVentas.Web.Infrastructure.Auth;
 using AppVentas.Web.Data.Repositories;
 using AppVentas.Web.Infrastructure;
 using AppVentas.Web.Models.Dtos;
@@ -11,7 +12,8 @@ namespace AppVentas.Web.Areas.Dev.Controllers;
 /// <summary>Hub de desarrollador: índice de fases/bloques y página por bloque. F1/B1.2.</summary>
 [Area("Dev")]
 [Route("dev")]
-[ServiceFilter(typeof(DevAccessFilter))]
+[ServiceFilter(typeof(DevAccessFilter), Order = DevAccessFilter.FilterOrder)]
+[HasPermission(Permissions.Dev.Access)] // B1.5 · A-004
 public sealed class DevController(
     IDevCheckRunner runner,
     DevCheckResultStore store,

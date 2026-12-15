@@ -94,7 +94,7 @@ public class B1_4_DesignTests(TestDatabaseFixture db)
     public async Task DevDiseno_MuestraTodosLosComponentesEnAmbosTemas()
     {
         await using var factory = new AppFactory();
-        var html = await factory.CreateClient().GetStringAsync("/dev/diseno");
+        var html = await (await factory.CreateDevClientAsync()).GetStringAsync("/dev/diseno");
 
         Assert.Contains("data-dev-theme-panel=\"light\"", html);
         Assert.Contains("data-dev-theme-panel=\"dark\"", html);
@@ -132,7 +132,7 @@ public class B1_4_DesignTests(TestDatabaseFixture db)
     public async Task ChecksB14_TodosEnOk()
     {
         await using var factory = new AppFactory();
-        var report = await factory.CreateClient().GetFromJsonAsync<DevCheckReportDto>("/dev/api/checks?bloque=B1.4");
+        var report = await (await factory.CreateDevClientAsync()).GetFromJsonAsync<DevCheckReportDto>("/dev/api/checks?bloque=B1.4");
 
         Assert.NotNull(report);
         Assert.Equal(3, report.Total);
@@ -143,7 +143,7 @@ public class B1_4_DesignTests(TestDatabaseFixture db)
     public async Task DevBloqueB14_EnlazaALaPaginaDeDiseno()
     {
         await using var factory = new AppFactory();
-        var html = await factory.CreateClient().GetStringAsync("/dev/bloque/B1.4");
+        var html = await (await factory.CreateDevClientAsync()).GetStringAsync("/dev/bloque/B1.4");
 
         Assert.Contains("href=\"/dev/diseno\"", html);
         Assert.Contains("Layout y script de tema", html);

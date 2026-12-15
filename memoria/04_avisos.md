@@ -49,14 +49,6 @@
 - **Revisar en:** B1.7 y B7.2.
 - **Acción requerida:** Claude Code muestra en `/dev` el transporte usado; el usuario lo verifica en producción.
 
-### A-004 · `/dev` sin autenticación hasta B1.5
-- **Estado:** Abierto
-- **Origen:** Investigación previa (2026-12-05)
-- **Afecta a:** B1.2, B1.5
-- **Detalle:** el hub `/dev` se construye antes que la autenticación. Mientras tanto solo debe responder en el entorno `Development`.
-- **Revisar en:** B1.5.
-- **Acción requerida:** Claude Code protege `/dev` con el permiso `Dev.Access` en B1.5 y resuelve este aviso.
-
 ### A-005 · Costos y requisitos de WhatsApp
 - **Estado:** Abierto
 - **Origen:** Investigación previa (2026-12-05)
@@ -153,6 +145,16 @@
 ## Avisos resueltos
 
 *(Los avisos resueltos se mueven aquí con su fecha de resolución.)*
+
+### A-004 · `/dev` sin autenticación hasta B1.5
+- **Estado:** Resuelto (2026-12-15)
+- **Resolución:** B1.5 protege los 4 controladores de `/dev` con `[HasPermission(Dev.Access)]` (también en Development); fuera de Development responde 404 antes de pedir sesión (`UseDevGate`), salvo `Dev:EnabledInProduction`. `/dev/api` acepta además la clave `X-Dev-Key`. Lo verifican el check «/dev protegido» y las pruebas de B1.5.
+- **Origen:** Investigación previa (2026-12-05)
+- **Afecta a:** B1.2, B1.5
+- **Detalle:** el hub `/dev` se construye antes que la autenticación. Mientras tanto solo debe responder en el entorno `Development`.
+- **Revisar en:** B1.5.
+- **Acción requerida:** Claude Code protege `/dev` con el permiso `Dev.Access` en B1.5 y resuelve este aviso.
+
 
 ### A-016 · Smart App Control bloquea la app y las pruebas
 - **Estado:** Resuelto (2026-12-06)

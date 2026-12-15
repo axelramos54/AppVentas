@@ -4,6 +4,7 @@ using System.Text.Unicode;
 using Microsoft.Extensions.WebEncoders;
 using AppVentas.Web.Data;
 using AppVentas.Web.Infrastructure;
+using AppVentas.Web.Infrastructure.Auth;
 using AppVentas.Web.Infrastructure.DevChecks;
 using AppVentas.Web.Infrastructure.Design;
 using AppVentas.Web.Infrastructure.Logging;
@@ -32,6 +33,7 @@ builder.Services.Configure<SiteOptions>(builder.Configuration.GetSection(SiteOpt
 builder.Services.AddDataAccess();
 builder.Services.AddAppLogging(builder.Configuration);
 builder.Services.AddDevHub(builder.Configuration);
+builder.Services.AddAppAuth(builder.Configuration, builder.Environment); // B1.5
 
 var app = builder.Build();
 
@@ -51,7 +53,8 @@ app.UseWhen(
 app.UseRequestLocalization();
 app.UseRouting();
 
-app.UseAuthorization();
+app.UseDevGate(); // B1.5: /dev da 404 fuera de Development (antes de pedir sesión)
+app.UseAppAuth(); // B1.5: rate limiter, autenticación, cambio de contraseña obligatorio y autorización
 
 app.MapStaticAssets();
 

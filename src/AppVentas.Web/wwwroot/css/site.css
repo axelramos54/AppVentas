@@ -42,3 +42,15 @@
     color: var(--av-text-2);
     margin-bottom: var(--av-sp-5);
 }
+
+/* Inicio de sesión y cambio de contraseña (B1.5). */
+.av-auth {
+    max-width: 26rem;
+    margin-inline: auto;
+    padding-block: var(--av-sp-6);
+}
+
+.av-form-error-icon {
+    color: var(--av-coral);
+    margin-top: 2px;
+}

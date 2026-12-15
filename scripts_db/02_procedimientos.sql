@@ -1,4 +1,4 @@
-/* 02_procedimientos.sql · F0/B0.3 · 2026-12-06 · actualizado F1/B1.3 · 2026-12-06
+/* 02_procedimientos.sql · F0/B0.3 · 2026-12-06 · actualizado F1/B1.5 · 2026-12-09
    Estado consolidado más reciente de todos los procedimientos almacenados.
    Re-ejecutable: CREATE OR ALTER PROCEDURE. */
 
@@ -238,6 +238,254 @@ BEGIN
     COMMIT TRANSACTION;
 
     SELECT ErrorLogs = @Errors, EventLogs = @Events, AnalyticsEvents = @Analytics;
+END
+GO
+
+
+/* ===== auth (F1/B1.5) ===== */
+
+/* auth.usp_Users_GetForLogin · F1/B1.5 · 2026-12-09
+   Datos para verificar el inicio de sesión. Sin fila si el teléfono no existe. */
+CREATE OR ALTER PROCEDURE auth.usp_Users_GetForLogin
+    @Phone NVARCHAR(16)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT Id, Phone, Email, PasswordHash, SecurityStamp, FailedAttempts, LockoutEnd, MustChangePassword, IsActive
+    FROM auth.Users
+    WHERE Phone = @Phone;
+END
+GO
+
+/* auth.usp_Users_RegisterFailedLogin · F1/B1.5 · 2026-12-09
+   Suma un intento fallido de forma atómica; al llegar a @MaxAttempts bloquea @LockoutMinutes y reinicia el contador.
+   Devuelve el estado resultante. */
+CREATE OR ALTER PROCEDURE auth.usp_Users_RegisterFailedLogin
+    @UserId         INT,
+    @MaxAttempts    INT,
+    @LockoutMinutes INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF @MaxAttempts IS NULL OR @MaxAttempts < 1 OR @LockoutMinutes IS NULL OR @LockoutMinutes < 1
+        THROW 50002, N'@MaxAttempts y @LockoutMinutes deben ser mayores que cero.', 1;
+
+    UPDATE auth.Users
+    SET FailedAttempts = CASE WHEN FailedAttempts + 1 >= @MaxAttempts THEN 0 ELSE FailedAttempts + 1 END,
+        LockoutEnd     = CASE WHEN FailedAttempts + 1 >= @MaxAttempts
+                              THEN DATEADD(MINUTE, @LockoutMinutes, SYSUTCDATETIME()) ELSE LockoutEnd END
+    OUTPUT inserted.FailedAttempts, inserted.LockoutEnd
+    WHERE Id = @UserId;
+
+    IF @@ROWCOUNT = 0
+        THROW 50001, N'El usuario no existe.', 1;
+END
+GO
+
+/* auth.usp_Users_RegisterSuccessfulLogin · F1/B1.5 · 2026-12-09
+   Reinicia intentos y bloqueo y guarda la fecha del último acceso. */
+CREATE OR ALTER PROCEDURE auth.usp_Users_RegisterSuccessfulLogin
+    @UserId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    UPDATE auth.Users
+    SET FailedAttempts = 0, LockoutEnd = NULL, LastLoginAt = SYSUTCDATETIME()
+    WHERE Id = @UserId;
+
+    IF @@ROWCOUNT = 0
+        THROW 50001, N'El usuario no existe.', 1;
+END
+GO
+
+/* auth.usp_Users_GetSessionState · F1/B1.5 · 2026-12-09
+   Estado para revalidar una sesión (cada N minutos). Sin fila si el usuario ya no existe. */
+CREATE OR ALTER PROCEDURE auth.usp_Users_GetSessionState
+    @UserId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT Id, Phone, SecurityStamp, IsActive, LockoutEnd, MustChangePassword
+    FROM auth.Users
+    WHERE Id = @UserId;
+END
+GO
+
+/* auth.usp_Users_GetPermissions · F1/B1.5 · 2026-12-09
+   Códigos de permiso del usuario (unión de sus roles), sin repetidos. */
+CREATE OR ALTER PROCEDURE auth.usp_Users_GetPermissions
+    @UserId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT DISTINCT p.Code
+    FROM auth.UserRoles ur
+    JOIN auth.RolePermissions rp ON rp.RoleId = ur.RoleId
+    JOIN auth.Permissions p      ON p.Id = rp.PermissionId
+    WHERE ur.UserId = @UserId
+    ORDER BY p.Code;
+END
+GO
+
+/* auth.usp_Users_GetRoles · F1/B1.5 · 2026-12-09
+   Roles del usuario (código y nombre). */
+CREATE OR ALTER PROCEDURE auth.usp_Users_GetRoles
+    @UserId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT r.Code, r.Name
+    FROM auth.UserRoles ur
+    JOIN auth.Roles r ON r.Id = ur.RoleId
+    WHERE ur.UserId = @UserId
+    ORDER BY r.Code;
+END
+GO
+
+/* auth.usp_Users_Create · F1/B1.5 · 2026-12-09
+   Crea un usuario con sus roles (@RoleCodes separados por coma). Devuelve su Id.
+   50004 si el teléfono o el correo ya existen; 50002 si un rol no existe. */
+CREATE OR ALTER PROCEDURE auth.usp_Users_Create
+    @Phone              NVARCHAR(16),
+    @Email              NVARCHAR(256) = NULL,
+    @PasswordHash       NVARCHAR(512),
+    @MustChangePassword BIT,
+    @RoleCodes          NVARCHAR(500) = NULL,
+    @CreatedBy          INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    IF EXISTS (SELECT 1 FROM auth.Users WHERE Phone = @Phone)
+        THROW 50004, N'Ya existe un usuario con ese teléfono.', 1;
+    IF @Email IS NOT NULL AND EXISTS (SELECT 1 FROM auth.Users WHERE Email = @Email)
+        THROW 50004, N'Ya existe un usuario con ese correo.', 1;
+
+    DECLARE @Roles TABLE (Code NVARCHAR(50) PRIMARY KEY);
+    INSERT INTO @Roles (Code)
+    SELECT DISTINCT LTRIM(RTRIM(value)) FROM STRING_SPLIT(ISNULL(@RoleCodes, N''), N',') WHERE LTRIM(RTRIM(value)) <> N'';
+
+    IF EXISTS (SELECT 1 FROM @Roles x WHERE NOT EXISTS (SELECT 1 FROM auth.Roles r WHERE r.Code = x.Code))
+        THROW 50002, N'Uno de los roles no existe.', 1;
+
+    DECLARE @Id INT;
+    BEGIN TRANSACTION;
+        INSERT INTO auth.Users (Phone, Email, PasswordHash, MustChangePassword, CreatedBy)
+        VALUES (@Phone, @Email, @PasswordHash, @MustChangePassword, @CreatedBy);
+        SET @Id = SCOPE_IDENTITY();
+
+        INSERT INTO auth.UserRoles (UserId, RoleId)
+        SELECT @Id, r.Id FROM auth.Roles r JOIN @Roles x ON x.Code = r.Code;
+    COMMIT TRANSACTION;
+
+    SELECT @Id;
+END
+GO
+
+/* auth.usp_Users_SetRoles · F1/B1.5 · 2026-12-09
+   Reemplaza los roles de un usuario (@RoleCodes separados por coma; vacío = sin roles). */
+CREATE OR ALTER PROCEDURE auth.usp_Users_SetRoles
+    @UserId    INT,
+    @RoleCodes NVARCHAR(500) = NULL,
+    @UpdatedBy INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    IF NOT EXISTS (SELECT 1 FROM auth.Users WHERE Id = @UserId)
+        THROW 50001, N'El usuario no existe.', 1;
+
+    DECLARE @Roles TABLE (Code NVARCHAR(50) PRIMARY KEY);
+    INSERT INTO @Roles (Code)
+    SELECT DISTINCT LTRIM(RTRIM(value)) FROM STRING_SPLIT(ISNULL(@RoleCodes, N''), N',') WHERE LTRIM(RTRIM(value)) <> N'';
+
+    IF EXISTS (SELECT 1 FROM @Roles x WHERE NOT EXISTS (SELECT 1 FROM auth.Roles r WHERE r.Code = x.Code))
+        THROW 50002, N'Uno de los roles no existe.', 1;
+
+    BEGIN TRANSACTION;
+        DELETE FROM auth.UserRoles WHERE UserId = @UserId;
+        INSERT INTO auth.UserRoles (UserId, RoleId)
+        SELECT @UserId, r.Id FROM auth.Roles r JOIN @Roles x ON x.Code = r.Code;
+        UPDATE auth.Users SET UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UpdatedBy WHERE Id = @UserId;
+    COMMIT TRANSACTION;
+END
+GO
+
+/* auth.usp_Users_UpdatePassword · F1/B1.5 · 2026-12-09
+   Guarda un hash nuevo. @RotateStamp = 1 (cambio de contraseña) invalida las demás sesiones; 0 (rehash) no.
+   Devuelve el SecurityStamp vigente. */
+CREATE OR ALTER PROCEDURE auth.usp_Users_UpdatePassword
+    @UserId             INT,
+    @PasswordHash       NVARCHAR(512),
+    @MustChangePassword BIT,
+    @RotateStamp        BIT,
+    @UpdatedBy          INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    UPDATE auth.Users
+    SET PasswordHash       = @PasswordHash,
+        MustChangePassword = @MustChangePassword,
+        SecurityStamp      = CASE WHEN @RotateStamp = 1 THEN NEWID() ELSE SecurityStamp END,
+        UpdatedAt          = SYSUTCDATETIME(),
+        UpdatedBy          = @UpdatedBy
+    OUTPUT inserted.SecurityStamp
+    WHERE Id = @UserId;
+
+    IF @@ROWCOUNT = 0
+        THROW 50001, N'El usuario no existe.', 1;
+END
+GO
+
+/* auth.usp_Users_CountReal · F1/B1.5 · 2026-12-09
+   Cuántos usuarios reales hay (sin los de prueba __dev__). Lo usa la creación del usuario inicial. */
+CREATE OR ALTER PROCEDURE auth.usp_Users_CountReal
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT COUNT(*) FROM auth.Users WHERE Email IS NULL OR Email NOT LIKE N'\_\_dev\_\_%' ESCAPE N'\';
+END
+GO
+
+/* auth.usp_Users_DeleteDev · F1/B1.5 · 2026-12-09
+   Borra un usuario de prueba (correo "__dev__…") y sus roles. Nunca borra usuarios reales: 50005 si no es __dev__. */
+CREATE OR ALTER PROCEDURE auth.usp_Users_DeleteDev
+    @UserId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    IF NOT EXISTS (SELECT 1 FROM auth.Users WHERE Id = @UserId)
+        RETURN;
+    IF NOT EXISTS (SELECT 1 FROM auth.Users WHERE Id = @UserId AND Email LIKE N'\_\_dev\_\_%' ESCAPE N'\')
+        THROW 50005, N'Solo se pueden borrar usuarios de prueba (__dev__).', 1;
+
+    BEGIN TRANSACTION;
+        DELETE FROM auth.UserRoles WHERE UserId = @UserId;
+        DELETE FROM auth.Users     WHERE Id = @UserId;
+    COMMIT TRANSACTION;
+END
+GO
+
+/* auth.usp_Permissions_GetAll · F1/B1.5 · 2026-12-09
+   Catálogo de permisos (para checks y, en B5.2, la matriz de permisos). */
+CREATE OR ALTER PROCEDURE auth.usp_Permissions_GetAll
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT Id, Code, Description, Module FROM auth.Permissions ORDER BY Module, Code;
 END
 GO
 

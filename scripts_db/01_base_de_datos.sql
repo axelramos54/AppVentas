@@ -1,4 +1,4 @@
-/* 01_base_de_datos.sql · F0/B0.3 · 2026-12-06 · actualizado F1/B1.3 · 2026-12-06
+/* 01_base_de_datos.sql · F0/B0.3 · 2026-12-06 · actualizado F1/B1.5 · 2026-12-09
    Estado consolidado más reciente de esquemas, tablas e índices.
    Se ejecuta conectado a la BD de destino (sqlcmd -d). No menciona el nombre de la BD.
    Re-ejecutable: IF OBJECT_ID(...) IS NULL / IF NOT EXISTS. */
@@ -91,6 +91,89 @@ BEGIN
     );
     CREATE INDEX IX_AnalyticsEvents_OccurredAt ON logs.AnalyticsEvents (OccurredAt DESC);
     CREATE INDEX IX_AnalyticsEvents_EventType  ON logs.AnalyticsEvents (EventType, OccurredAt DESC) INCLUDE (Channel);
+END
+GO
+
+
+/* ===== auth (F1/B1.5) ===== */
+
+-- auth.Users: cuentas (administración ahora; clientes desde B4.1). Phone en E.164 (+52XXXXXXXXXX).
+IF OBJECT_ID(N'auth.Users', N'U') IS NULL
+BEGIN
+    CREATE TABLE auth.Users
+    (
+        Id                 INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Users PRIMARY KEY,
+        Phone              NVARCHAR(16)     NOT NULL CONSTRAINT CK_Users_Phone CHECK (Phone LIKE N'+[1-9]%' AND LEN(Phone) BETWEEN 9 AND 16),
+        Email              NVARCHAR(256)    NULL,
+        PasswordHash       NVARCHAR(512)    NOT NULL,
+        SecurityStamp      UNIQUEIDENTIFIER NOT NULL CONSTRAINT DF_Users_SecurityStamp DEFAULT NEWID(),
+        FailedAttempts     INT              NOT NULL CONSTRAINT DF_Users_FailedAttempts DEFAULT 0,
+        LockoutEnd         DATETIME2(3)     NULL,
+        MustChangePassword BIT              NOT NULL CONSTRAINT DF_Users_MustChangePassword DEFAULT 0,
+        IsActive           BIT              NOT NULL CONSTRAINT DF_Users_IsActive DEFAULT 1,
+        LastLoginAt        DATETIME2(3)     NULL,
+        CreatedAt          DATETIME2(3)     NOT NULL CONSTRAINT DF_Users_CreatedAt DEFAULT SYSUTCDATETIME(),
+        CreatedBy          INT              NULL,
+        UpdatedAt          DATETIME2(3)     NULL,
+        UpdatedBy          INT              NULL,
+        CONSTRAINT UQ_Users_Phone UNIQUE (Phone)
+    );
+    CREATE UNIQUE INDEX UX_Users_Email ON auth.Users (Email) WHERE Email IS NOT NULL;
+END
+GO
+
+-- auth.Roles: conjuntos de permisos. Code en inglés (para el código), Name en español (para la interfaz).
+IF OBJECT_ID(N'auth.Roles', N'U') IS NULL
+BEGIN
+    CREATE TABLE auth.Roles
+    (
+        Id          INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Roles PRIMARY KEY,
+        Code        NVARCHAR(50)   NOT NULL CONSTRAINT UQ_Roles_Code UNIQUE,
+        Name        NVARCHAR(100)  NOT NULL,
+        Description NVARCHAR(300)  NULL,
+        IsSystem    BIT            NOT NULL CONSTRAINT DF_Roles_IsSystem DEFAULT 0,
+        CreatedAt   DATETIME2(3)   NOT NULL CONSTRAINT DF_Roles_CreatedAt DEFAULT SYSUTCDATETIME(),
+        CreatedBy   INT            NULL,
+        UpdatedAt   DATETIME2(3)   NULL,
+        UpdatedBy   INT            NULL
+    );
+END
+GO
+
+-- auth.Permissions: permisos granulares (Modulo.Accion).
+IF OBJECT_ID(N'auth.Permissions', N'U') IS NULL
+BEGIN
+    CREATE TABLE auth.Permissions
+    (
+        Id          INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Permissions PRIMARY KEY,
+        Code        NVARCHAR(100)  NOT NULL CONSTRAINT UQ_Permissions_Code UNIQUE,
+        Description NVARCHAR(300)  NOT NULL,
+        Module      NVARCHAR(50)   NOT NULL
+    );
+END
+GO
+
+IF OBJECT_ID(N'auth.RolePermissions', N'U') IS NULL
+BEGIN
+    CREATE TABLE auth.RolePermissions
+    (
+        RoleId       INT NOT NULL CONSTRAINT FK_RolePermissions_Roles REFERENCES auth.Roles (Id),
+        PermissionId INT NOT NULL CONSTRAINT FK_RolePermissions_Permissions REFERENCES auth.Permissions (Id),
+        CONSTRAINT PK_RolePermissions PRIMARY KEY (RoleId, PermissionId)
+    );
+    CREATE INDEX IX_RolePermissions_PermissionId ON auth.RolePermissions (PermissionId);
+END
+GO
+
+IF OBJECT_ID(N'auth.UserRoles', N'U') IS NULL
+BEGIN
+    CREATE TABLE auth.UserRoles
+    (
+        UserId INT NOT NULL CONSTRAINT FK_UserRoles_Users REFERENCES auth.Users (Id),
+        RoleId INT NOT NULL CONSTRAINT FK_UserRoles_Roles REFERENCES auth.Roles (Id),
+        CONSTRAINT PK_UserRoles PRIMARY KEY (UserId, RoleId)
+    );
+    CREATE INDEX IX_UserRoles_RoleId ON auth.UserRoles (RoleId);
 END
 GO
 

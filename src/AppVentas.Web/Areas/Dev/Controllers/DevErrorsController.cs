@@ -1,3 +1,4 @@
+using AppVentas.Web.Infrastructure.Auth;
 using AppVentas.Web.Data.Repositories;
 using AppVentas.Web.Infrastructure;
 using AppVentas.Web.Infrastructure.DevChecks;
@@ -12,7 +13,8 @@ namespace AppVentas.Web.Areas.Dev.Controllers;
 /// <summary>Visor básico de errores en /dev (lista, filtros, detalle) y error provocado de prueba. F1/B1.3.</summary>
 [Area("Dev")]
 [Route("dev/errores")]
-[ServiceFilter(typeof(DevAccessFilter))]
+[ServiceFilter(typeof(DevAccessFilter), Order = DevAccessFilter.FilterOrder)]
+[HasPermission(Permissions.Dev.Access)] // B1.5 · A-004
 public sealed class DevErrorsController(
     ILogRepository repository,
     FallbackLogWriter fallback,

@@ -26,6 +26,7 @@
 
                 <div class="av-nav-actions order-md-last ms-auto ms-md-3">
                     <partial name="_ThemeMenu" />
+                    <partial name="_AccountNav" />
                     @* Indicador del carrito: el carrito llega en B3.2; el contador se oculta mientras esté en 0. *@
                     <a class="av-btn-icon" href="/carrito" aria-label="Carrito, 0 servicios" data-av-cart>
                         <i class="bi bi-bag" aria-hidden="true"></i>
@@ -69,6 +70,10 @@
     </footer>
 
     <div class="av-toast-region" aria-live="polite" aria-atomic="false" data-av-toasts></div>
+    @if (TempData["av-toast"] is string avToast)
+    {
+        <div hidden data-av-initial-toast="@avToast"></div>
+    }
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>

@@ -1,3 +1,4 @@
+using AppVentas.Web.Infrastructure.Auth;
 using AppVentas.Web.Infrastructure.DevChecks;
 using AppVentas.Web.Models.ViewModels;
 using Microsoft.AspNetCore.Mvc;
@@ -11,7 +12,8 @@ namespace AppVentas.Web.Areas.Dev.Controllers;
 [Area("Dev")]
 [Route("dev/api")]
 [ApiController]
-[ServiceFilter(typeof(DevAccessFilter))]
+[ServiceFilter(typeof(DevAccessFilter), Order = DevAccessFilter.FilterOrder)]
+[HasPermission(Permissions.Dev.Access)] // B1.5 · A-004
 public sealed class DevApiController(IDevCheckRunner runner) : ControllerBase
 {
     [HttpGet("checks")]

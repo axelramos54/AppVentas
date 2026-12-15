@@ -11,8 +11,8 @@
 
 ## Estado actual
 
-- **Último bloque cerrado:** B1.4 — Sistema de diseño y layout (2026-12-09)
-- **Bloque en curso / siguiente:** B1.5 — Autenticación, roles y permisos
+- **Último bloque cerrado:** B1.5 — Autenticación, roles y permisos (2026-12-15)
+- **Bloque en curso / siguiente:** B1.6 — Área de administración (base)
 - **Fecha de inicio del proyecto:** 2026-12-05
 
 ---
@@ -55,7 +55,7 @@
 - [x] T1.1.6 Pruebas de integración: conexión y `SchemaVersions`. ✅ 2026-12-06
 - [x] T1.1.7 *Checks* del bloque (visibles desde B1.2). ✅ 2026-12-06
 
-### B1.2 — Hub de desarrollador `/dev` ⚠️ A-004
+### B1.2 — Hub de desarrollador `/dev` ☑️ A-004
 - [x] T1.2.1 Área `Dev`, accesible solo en `Development` (temporal). ✅ 2026-12-06
 - [x] T1.2.2 Contrato `IDevCheck` y descubrimiento automático por bloque. ✅ 2026-12-06
 - [x] T1.2.3 Página índice `/dev` con fases, bloques y estado. ✅ 2026-12-06
@@ -83,14 +83,14 @@
 - [x] T1.4.9 Lista de verificación responsiva aprobada por el usuario. ✅ 2026-12-09
 
 ### B1.5 — Autenticación, roles y permisos ⚠️ A-007
-- [ ] T1.5.1 Tablas y SPs del esquema `auth`.
-- [ ] T1.5.2 Hash con `PasswordHasher<T>` y bloqueo por intentos fallidos.
-- [ ] T1.5.3 Inicio y cierre de sesión con cookies.
-- [ ] T1.5.4 Permisos como *claims*, política dinámica y atributo `[HasPermission]`.
-- [ ] T1.5.5 Roles iniciales, permisos base y usuario inicial con cambio de contraseña obligatorio.
-- [ ] T1.5.6 Proteger `/dev` con `Dev.Access`. ⚠️ A-004
-- [ ] T1.5.7 Eventos de seguridad en `logs.EventLogs`.
-- [ ] T1.5.8 Pruebas y *checks*.
+- [x] T1.5.1 Tablas y SPs del esquema `auth`. ✅ 2026-12-15
+- [x] T1.5.2 Hash con `PasswordHasher<T>` y bloqueo por intentos fallidos. ✅ 2026-12-15
+- [x] T1.5.3 Inicio y cierre de sesión con cookies. ✅ 2026-12-15
+- [x] T1.5.4 Permisos como *claims*, política dinámica y atributo `[HasPermission]`. ✅ 2026-12-15
+- [x] T1.5.5 Roles iniciales, permisos base y usuario inicial con cambio de contraseña obligatorio. ✅ 2026-12-15
+- [x] T1.5.6 Proteger `/dev` con `Dev.Access`. ☑️ A-004 ✅ 2026-12-15
+- [x] T1.5.7 Eventos de seguridad en `logs.EventLogs`. ✅ 2026-12-15
+- [x] T1.5.8 Pruebas y *checks*. ✅ 2026-12-15
 
 ### B1.6 — Área de administración (base)
 - [ ] T1.6.1 Área `Admin` con layout propio y barra lateral colapsable.

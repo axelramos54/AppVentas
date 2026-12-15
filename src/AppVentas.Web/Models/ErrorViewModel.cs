@@ -12,6 +12,8 @@ public sealed record ErrorViewModel(int StatusCode, string Title, string Message
             "Puede que el enlace esté mal escrito o que la página ya no exista.", requestId),
         403 => new(403, "No tienes acceso a esta página",
             "Si crees que es un error, inicia sesión con otra cuenta o contáctanos.", requestId),
+        429 => new(429, "Demasiados intentos",
+            "Espera un minuto antes de volver a intentarlo.", requestId),
         400 => new(400, "No pudimos procesar la solicitud",
             "Los datos enviados no son válidos o la página caducó. Recarga e intenta de nuevo.", requestId),
         >= 500 => new(statusCode, "Algo salió mal",

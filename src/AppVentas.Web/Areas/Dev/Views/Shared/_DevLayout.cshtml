@@ -19,6 +19,7 @@
                     <a class="nav-link" href="/dev/errores"><i class="bi bi-bug" aria-hidden="true"></i><span class="d-none d-sm-inline ms-1">Errores</span></a>
                     <a class="nav-link" href="/">Ir al sitio</a>
                     <partial name="_ThemeMenu" />
+                    <partial name="_AccountNav" />
                 </div>
             </div>
         </nav>
@@ -30,6 +31,10 @@
         @RenderBody()
     </main>
     <div class="av-toast-region" aria-live="polite" aria-atomic="false" data-av-toasts></div>
+    @if (TempData["av-toast"] is string avToast)
+    {
+        <div hidden data-av-initial-toast="@avToast"></div>
+    }
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script type="module" src="~/js/site.js" asp-append-version="true"></script>
     <script type="module" src="~/js/dev.js" asp-append-version="true"></script>

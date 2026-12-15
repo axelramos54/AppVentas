@@ -1,3 +1,4 @@
+using AppVentas.Web.Infrastructure.Auth;
 using AppVentas.Web.Infrastructure.Design;
 using AppVentas.Web.Infrastructure.DevChecks;
 using Microsoft.AspNetCore.Mvc;
@@ -7,7 +8,8 @@ namespace AppVentas.Web.Areas.Dev.Controllers;
 /// <summary>/dev/diseno: todos los componentes del sistema de diseño en ambos temas y la tabla de contrastes. F1/B1.4.</summary>
 [Area("Dev")]
 [Route("dev/diseno")]
-[ServiceFilter(typeof(DevAccessFilter))]
+[ServiceFilter(typeof(DevAccessFilter), Order = DevAccessFilter.FilterOrder)]
+[HasPermission(Permissions.Dev.Access)] // B1.5 · A-004
 public sealed class DevDesignController : Controller
 {
     /// <summary>Contenido de ejemplo del aside (solo para esta página).</summary>
