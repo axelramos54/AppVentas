@@ -19,18 +19,6 @@ public sealed record CheckoutResult(OrderCreated? Order, decimal? NewTotal)
     public bool PriceChanged => Order is null && NewTotal is not null;
 }
 
-/// <summary>Aviso al panel de administración de un pedido nuevo. Se conecta con SignalR en B3.5.</summary>
-public interface IOrderNotifier
-{
-    Task OrderCreatedAsync(OrderCreated order, CancellationToken ct);
-}
-
-/// <summary>Sin aviso hasta B3.5.</summary>
-public sealed class NullOrderNotifier : IOrderNotifier
-{
-    public Task OrderCreatedAsync(OrderCreated order, CancellationToken ct) => Task.CompletedTask;
-}
-
 public interface ICheckoutService
 {
     /// <summary>Crea el pedido con lo disponible del carrito y quita del carrito lo pedido (2A).
@@ -42,7 +30,6 @@ public sealed class CheckoutService(
     ICartService carts,
     ICartRepository cartRepository,
     IOrderService orders,
-    IOrderNotifier notifier,
     IAnalyticsTracker analytics,
     IMemoryCache cache) : ICheckoutService
 {
@@ -108,7 +95,6 @@ public sealed class CheckoutService(
 
         await analytics.TrackAsync(AnalyticsEventTypes.OrderCreated,
             new { lines = lines.Count, total = order.Total, channel = "Web" }, userId: userId, ct: ct); // nunca el token
-        await notifier.OrderCreatedAsync(order, ct);
         return Result<CheckoutResult>.Success(new CheckoutResult(order, null));
     }
 }

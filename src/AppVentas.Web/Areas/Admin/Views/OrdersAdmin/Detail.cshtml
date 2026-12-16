@@ -39,6 +39,13 @@
     </div>
 </header>
 
+@* B3.5 (5A/6A): alguien más cambió este pedido; no se recarga solo para no perder lo que escribes. *@
+<div class="av-live-banner" role="status" data-av-live-banner="order" data-av-order-code="@o.Code" hidden>
+    <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+    <span data-av-live-banner-text>Este pedido cambió</span>
+    <a class="btn btn-sm av-btn-secondary" href="/admin/pedidos/@o.Code">Recargar</a>
+</div>
+
 @if (Model.NewTicketUrl is { } newUrl)
 {
     <section class="av-admin-card av-new-link" aria-labelledby="titulo-enlace-nuevo" data-av-new-link>

@@ -1,3 +1,4 @@
+using AppVentas.Web.Infrastructure.Realtime;
 using AppVentas.Web.Models.Dtos;
 using System.Globalization;
 using AppVentas.Web.Data.Repositories;
@@ -47,6 +48,7 @@ public sealed class OrderService(
     ISalesRepository repository,
     IDeliveryProtector protector,
     IEventLogger events,
+    IOrderNotifier notifier,
     IMemoryCache cache,
     TimeProvider clock,
     IOptions<RegionalSettings> regional) : IOrderService
@@ -90,6 +92,7 @@ public sealed class OrderService(
             var row = created.Value!;
             await events.LogAsync(SalesEvents.OrderCreated, "Order", row.Id.ToString(CultureInfo.InvariantCulture), $"Pedido {row.Code} creado.",
                 new { row.Code, row.Total, clean.Channel, clean.PaymentMethod, Lines = clean.Lines.Count }, clean.UserId, ct);
+            await notifier.NotifyAsync(OrderNoticeKind.OrderCreated, row.Id, null, clean.UserId, ct); // B3.5
             return Result<OrderCreated>.Success(new OrderCreated(row.Id, row.Code, token, row.Subtotal, row.Total));
         }
     }
@@ -116,6 +119,7 @@ public sealed class OrderService(
         if (changed.IsFailure) return Result<string>.Failure(changed.Code, changed.Detail ?? changed.Message, changed.Detail);
         await events.LogAsync(SalesEvents.StatusChanged, "Order", orderId.ToString(CultureInfo.InvariantCulture), $"Pedido → {toStatus}.",
             new { toStatus, source, hasComment = comment is not null }, userId, ct);
+        await notifier.NotifyAsync(OrderNoticeKind.OrderChanged, orderId, null, userId, ct); // B3.5 (6A)
         return Result<string>.Success(changed.Value!);
     }
 
@@ -126,6 +130,7 @@ public sealed class OrderService(
         if (added.IsFailure) return Result<int>.Failure(added.Code, added.Detail ?? added.Message, added.Detail);
         await events.LogAsync(SalesEvents.ReceiptAdded, "Order", orderId.ToString(CultureInfo.InvariantCulture), "Comprobante registrado.",
             new { receiptId = added.Value, receipt.Source, receipt.ContentType, receipt.SizeBytes }, userId, ct);
+        await notifier.NotifyAsync(OrderNoticeKind.PaymentReceiptReceived, orderId, null, userId, ct); // B3.5
         return added;
     }
 
@@ -143,6 +148,7 @@ public sealed class OrderService(
         if (saved.IsFailure) return Result<int>.Failure(saved.Code, saved.Detail ?? saved.Message, saved.Detail);
         await events.LogAsync(SalesEvents.DeliverySaved, "OrderItem", orderItemId.ToString(CultureInfo.InvariantCulture), "Entrega registrada.",
             new { deliveryType }, userId, ct);
+        await notifier.NotifyAsync(OrderNoticeKind.OrderChanged, null, orderItemId, userId, ct); // B3.5 (6A)
         return saved;
     }
 

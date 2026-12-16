@@ -2,7 +2,11 @@ namespace AppVentas.Web.Infrastructure.DevChecks;
 
 public sealed record DevLink(string Text, string Url);
 
-public sealed record DevBlock(string Id, string Name, IReadOnlyList<DevLink> Links);
+public sealed record DevBlock(string Id, string Name, IReadOnlyList<DevLink> Links)
+{
+    /// <summary>Vista parcial propia del bloque en /dev/bloque/{id} (por ejemplo, la prueba de SignalR de B3.5).</summary>
+    public string? Panel { get; init; }
+}
 
 public sealed record DevPhase(string Id, string Name, IReadOnlyList<DevBlock> Blocks);
 
@@ -50,7 +54,7 @@ public static class DevCatalog
             B("B3.2", "Carrito", L("Ver el carrito", "/carrito"), L("JSON de checks", "/dev/api/checks?bloque=B3.2")),
             B("B3.3", "Agendar pedido y ticket", L("Agendar (con algo en el carrito)", "/carrito/agendar"), L("Aviso de privacidad", "/privacidad"), L("JSON de checks", "/dev/api/checks?bloque=B3.3")),
             B("B3.4", "Gestión de pedidos (admin)", L("Pedidos", "/admin/pedidos"), L("Por atender", "/admin/pedidos?vista=por-atender"), L("JSON de checks", "/dev/api/checks?bloque=B3.4")),
-            B("B3.5", "Notificaciones en tiempo real"),
+            B("B3.5", "Notificaciones en tiempo real", L("Pedidos", "/admin/pedidos"), L("JSON de checks", "/dev/api/checks?bloque=B3.5")) with { Panel = "_DevRealtime" },
             B("B3.6", "Entrega al cliente"),
         ]),
         new("F4", "Cuenta de usuario",

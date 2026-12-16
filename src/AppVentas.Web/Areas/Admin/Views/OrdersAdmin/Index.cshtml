@@ -32,6 +32,13 @@
     </div>
 </header>
 
+@* B3.5 (5A): llegó algo mientras ves la lista; no se recarga sola. *@
+<div class="av-live-banner" role="status" data-av-live-banner="list" hidden>
+    <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+    <span data-av-live-banner-text>Hay cambios en los pedidos</span>
+    <a class="btn btn-sm av-btn-secondary" href="@(Context.Request.Path + Context.Request.QueryString)">Actualizar</a>
+</div>
+
 <nav class="av-tabs" aria-label="Etapas">
     @foreach (var t in OrderTabs.Items)
     {

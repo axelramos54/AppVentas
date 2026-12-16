@@ -1400,3 +1400,79 @@
 - **BD:** —
 - **Pruebas:** 551/551; checks de B3.4 en Ok.
 - **Commit:** `[F3/B3.4] Gestión de pedidos (admin)`
+
+### 2026-12-16 18:00 · F3 · B3.5 · Decisión
+- **Qué:** el usuario eligió A en las 7 decisiones de B3.5 (Notificaciones en tiempo real):
+  1. el contador del menú «Pedidos» = pedidos «Por atender» (comprobante recibido + por realizar), igual que la pestaña;
+  2. el aviso flotante muestra código, nombre del cliente con el apellido abreviado («Laura M.»), total y canal;
+  3. aviso flotante + contador en el título de la pestaña;
+  4. los avisos se escuchan en todo el panel, para quien tenga `Orders.View`;
+  5. si cambia lo que estás viendo, aparece una franja «Actualizar»/«Recargar» y nada se recarga solo;
+  6. los cambios de otro administrador actualizan el contador y la franja, sin aviso flotante;
+  7. reconexión automática (0, 2, 5, 10 s y luego cada 30 s) con «Sin conexión en tiempo real · reintentando» en gris frío.
+- **Decisiones internas:**
+  - el contador del título de la pestaña cuenta los avisos que llegan mientras la pestaña no está a la vista y se borra al volver a ella;
+  - el aviso se dispara desde `OrderService`, así los bots de F6 avisan igual;
+  - a quien hizo el cambio no le aparece el aviso flotante, pero su contador sí se actualiza;
+  - si falla el envío por SignalR, el pedido no falla: solo se registra una advertencia;
+  - el aviso de prueba de `/dev` llega solo a quien lo pide;
+  - el transporte negociado lo informa el servidor.
+- **Archivos:** —
+- **Commit:** `[F3/B3.5] Notificaciones en tiempo real`
+
+### 2026-12-16 21:30 · F3 · B3.5 · Notificaciones en tiempo real
+- **Qué:**
+  - **Hub `/hubs/admin`** (`AdminHub`), solo con `Orders.View`; sin sesión responde 401 y sin permiso 403 (`SessionValidator` trata `/hubs` como API).
+    - Métodos: `GetBadge` (contador «Por atender»), `GetTransport` y `SendTest` (pide `Dev.Access` y solo avisa a quien lo pide).
+  - **`IOrderNotifier`:** ahora es `NotifyAsync(tipo, pedido, línea, quién)`; `SignalROrderNotifier` lo envía al grupo «orders».
+    - Lo llama `OrderService`: pedido creado, comprobante, cambio de estado y entrega. Así los bots de F6 avisarán igual.
+    - `CheckoutService` ya no avisa por su cuenta.
+    - Si falla un aviso, solo queda una advertencia en el log.
+  - **`AdminNotice`:** el servidor arma el texto, por ejemplo «Pedido nuevo AV-… · Laura M. · $287.00 · Sitio», sin teléfono, correo ni token. Los cambios de estado y las entregas no muestran aviso flotante (6A).
+  - **Panel** (`admin-live.js`, se carga solo con `Orders.View`):
+    - aviso flotante con «Ver»;
+    - contador «Por atender» en el menú, también con la barra contraída;
+    - «(n)» en el título mientras la pestaña está oculta;
+    - franja «Hay N pedidos nuevos · Actualizar» en el listado y «Llegó un comprobante / Otra persona cambió este pedido · Recargar» en el detalle;
+    - reconexión 0/2/5/10 s y luego cada 30 s, con «Sin conexión en tiempo real · reintentando»; al reconectar recalcula el contador.
+  - **`/dev/bloque/B3.5`:** panel propio (`DevBlock.Panel`, `_DevRealtime`, `dev-live.js`) con estado, transporte, contador, «Enviar aviso de prueba» y registro de avisos recibidos.
+  - **Checks:** «Hub del panel protegido» y «Contenido de los avisos». Solo leen, así que se pueden correr en el hosting.
+- **Revisión en el navegador** (`AppVentas_Test`, con sesión de administrador):
+  - con el panel abierto, un pedido de invitado mostró al instante el aviso «Pedido nuevo AV-2612-88BE · Renata S. · $95.00 · Sitio» y la franja «Hay 1 pedido nuevo»;
+  - al confirmar un pago, el contador del menú pasó a 1, también con la barra contraída;
+  - al detener la app apareció «Reconectando…»; al volver se reconectó solo y recalculó el contador;
+  - `/dev` mostró transporte WebSockets y recibió el aviso de prueba;
+  - el título mostró «(2)» con la pestaña oculta;
+  - revisado en modo claro y oscuro, en móvil y escritorio.
+  - **Ajuste:** el aviso de prueba muestra la hora de Ciudad de México en vez de UTC.
+  - Al terminar se recreó `AppVentas_Test` y se borró el archivo de credenciales temporales.
+- **Archivos:**
+  - `Infrastructure/Realtime/{AdminHub,AdminNotice,SignalROrderNotifier}.cs`, `Infrastructure/Sales/{OrderNotifier,OrderService,CheckoutService,SalesModels,SalesServiceCollectionExtensions}.cs`;
+  - `Data/Repositories/SalesRepository.cs`, `Models/Dtos/SalesDtos.cs`, `Infrastructure/Auth/SessionValidator.cs`, `Program.cs`;
+  - `Areas/Admin/Views/Shared/{_AdminLayout,_AdminSidebar}.cshtml`, `Areas/Admin/Views/OrdersAdmin/{Index,Detail}.cshtml`;
+  - `Infrastructure/DevChecks/{DevCatalog,B3_5_RealtimeChecks}.cs`, `Areas/Dev/Views/Dev/{Block,_DevRealtime}.cshtml`;
+  - `wwwroot/js/{admin-live,dev-live}.js`, `wwwroot/css/admin.css`;
+  - pruebas `B3_5_RealtimeTests` (integración: hub por long polling sin paquetes extra) y `B3_5_RealtimeUnitTests`;
+  - `memoria/04_avisos.md` (avance de A-003).
+- **BD:** `2026-12-16_014_F3-B3.5_avisos_tiempo_real.sql` (`sales.usp_Orders_GetNotice`) + consolidados 01–03 (protección de versión 014). Aplicado en `AppVentas` y `AppVentas_Test`; `recrear-bd` correcto.
+- **Pruebas:** 574/574 (23 nuevas); checks de B3.5 2/2 en Ok.
+- **Commit:** `[F3/B3.5] Notificaciones en tiempo real`
+
+### 2026-12-16 22:00 · F3 · B3.5 · Corrección: check «Hub del panel protegido» con el perfil https
+- **Problema:** el usuario reportó que el check fallaba con `Sin sesión: negociar → 307 https://localhost:7135/hubs/admin/negotiate`. Con el perfil `https`, el check se llama a sí mismo por la dirección HTTP; en desarrollo solo `/dev/api` estaba exento de la redirección a HTTPS, así que el hub contestaba 307 en vez de 401. La app no tenía error: en el navegador la página ya está en HTTPS.
+- **Decisión del usuario (opción A):** en Development, `/hubs/admin` tampoco se redirige a HTTPS, con el mismo criterio que `/dev/api` (B1.2). En producción todo se sigue redirigiendo.
+- **También:** si algún día el hub responde con una redirección a HTTPS del mismo host, el check la sigue una vez. Si el certificado de desarrollo no es de confianza, da una advertencia que explica cómo resolverlo, en vez de fallar.
+- **Verificado:** app con HTTPS + HTTP en otros puertos (7235/5293, sin tocar la del usuario): `/hubs/admin` por HTTP → 401, `/admin` por HTTP → 307 a HTTPS, y los 2 checks de B3.5 en Ok.
+- **Archivos:** `Program.cs`, `Infrastructure/DevChecks/B3_5_RealtimeChecks.cs`.
+- **Pruebas:** 574/574.
+- **Commit:** `[F3/B3.5] Notificaciones en tiempo real`
+
+### 2026-12-16 22:10 · F3 · B3.5 · Cierre
+- **Qué:** el usuario confirmó el cierre de B3.5 («Sí, cierra B3.5»). T3.5.1–T3.5.4 marcadas en Pasos; «Estado actual» → B3.6 (Entrega al cliente).
+- **Pendientes que siguen:**
+  - A-003: abrir `/dev/bloque/B3.5` en MonsterASP y anotar el transporte;
+  - aplicar en el hosting los incrementales 008–014 (A-017).
+- **Archivos:** `memoria/03_pasos.md`, `memoria/02_cambios.md`.
+- **BD:** —
+- **Pruebas:** 574/574; checks de B3.5 2/2 en Ok.
+- **Commit:** `[F3/B3.5] Notificaciones en tiempo real`

@@ -48,6 +48,7 @@
 - **Detalle:** si el servidor no admite WebSockets, SignalR cambia automáticamente a Server-Sent Events o long polling. Debe funcionar igual, pero hay que confirmarlo en producción.
 - **Revisar en:** B1.7 y B7.2.
 - **Acción requerida:** Claude Code muestra en `/dev` el transporte usado; el usuario lo verifica en producción.
+- **Avance (2026-12-16, B3.5):** `/dev/bloque/B3.5` ya muestra el transporte negociado y tiene el botón «Enviar aviso de prueba». En local se negocia **WebSockets**; si el hosting no los admite, el cliente pasa solo a ServerSentEvents o LongPolling (probado con LongPolling en las pruebas automáticas). Falta verlo en MonsterASP: abrir esa página en producción y anotar aquí el transporte.
 
 ### A-005 · Costos y requisitos de WhatsApp
 - **Estado:** Abierto

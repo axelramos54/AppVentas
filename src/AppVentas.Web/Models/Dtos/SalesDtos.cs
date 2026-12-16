@@ -169,3 +169,15 @@ public sealed class KeyRevealDto
     public int? UserId { get; init; }
     public int? DeliveryId { get; init; }
 }
+
+/// <summary>Pedido para un aviso en tiempo real (F3/B3.5, sales.usp_Orders_GetNotice).</summary>
+public sealed class OrderNoticeDto
+{
+    public int Id { get; init; }
+    public string Code { get; init; } = "";
+    public string CustomerName { get; init; } = "";
+    public decimal Total { get; init; }
+    public string Channel { get; init; } = "";
+    public string Status { get; init; } = "";
+    public string StatusName { get; init; } = "";
+}

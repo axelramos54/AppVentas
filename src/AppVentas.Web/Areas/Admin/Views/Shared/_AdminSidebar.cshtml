@@ -30,6 +30,11 @@
                         <a class="av-side-link" href="@item.Url" title="@item.Label" aria-current="@(active ? "page" : null)" data-av-menu-item="@item.Key">
                             <i class="bi @item.Icon" aria-hidden="true"></i>
                             <span class="av-side-label">@item.Label</span>
+                            @if (item.Key == "pedidos")
+                            {
+                                @* B3.5 (1A): pedidos «Por atender»; lo llena admin-live.js. *@
+                                <span class="av-side-badge" data-av-orders-badge hidden></span>
+                            }
                         </a>
                     }
                     else

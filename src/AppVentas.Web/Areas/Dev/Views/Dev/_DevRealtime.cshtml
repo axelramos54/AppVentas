@@ -1,0 +1,25 @@
+@* /dev/bloque/B3.5 (F3/B3.5): conexión al hub del panel, transporte negociado (aviso A-003) y aviso de prueba. *@
+<section class="mb-4" aria-labelledby="titulo-tiempo-real" data-dev-realtime>
+    <h2 id="titulo-tiempo-real" class="h5">Tiempo real (SignalR)</h2>
+    <p class="text-body-secondary small">
+        Se conecta a <code>/hubs/admin</code> como lo hace el panel. En el hosting, anota en el aviso A-003 el transporte que aparezca aquí:
+        <strong>WebSockets</strong> es lo ideal; <strong>ServerSentEvents</strong> o <strong>LongPolling</strong> también funcionan, con un poco más de retraso.
+    </p>
+    <dl class="row small mb-3">
+        <dt class="col-sm-3">Estado</dt>
+        <dd class="col-sm-9" data-dev-live-state>Conectando…</dd>
+        <dt class="col-sm-3">Transporte</dt>
+        <dd class="col-sm-9"><code data-dev-live-transport>—</code></dd>
+        <dt class="col-sm-3">«Por atender»</dt>
+        <dd class="col-sm-9" data-dev-live-badge>—</dd>
+    </dl>
+    <div class="d-flex flex-wrap gap-2 mb-2">
+        <button type="button" class="btn btn-primary" data-dev-live-test disabled>
+            <i class="bi bi-broadcast" aria-hidden="true"></i> Enviar aviso de prueba
+        </button>
+    </div>
+    <p class="small text-body-secondary mb-1">El aviso de prueba solo te llega a ti. Avisos recibidos en esta página:</p>
+    <ol class="small mb-0" data-dev-live-log aria-live="polite"><li class="text-body-secondary">Ninguno todavía.</li></ol>
+</section>
+<script src="~/lib/microsoft-signalr/dist/browser/signalr.min.js"></script>
+<script type="module" src="~/js/dev-live.js" asp-append-version="true"></script>

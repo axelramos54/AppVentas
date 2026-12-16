@@ -11,8 +11,8 @@
 
 ## Estado actual
 
-- **Último bloque cerrado:** B3.4 — Gestión de pedidos (admin) (2026-12-16)
-- **Bloque en curso / siguiente:** B3.5 — Notificaciones en tiempo real (⚠️ A-003)
+- **Último bloque cerrado:** B3.5 — Notificaciones en tiempo real (2026-12-16)
+- **Bloque en curso / siguiente:** B3.6 — Entrega al cliente
 - **Fecha de inicio del proyecto:** 2026-12-05
 
 ---
@@ -199,10 +199,10 @@
 - [x] T3.4.7 Pruebas y *checks*. ✅ 2026-12-16
 
 ### B3.5 — Notificaciones en tiempo real ⚠️ A-003
-- [ ] T3.5.1 Hub de SignalR del admin: pedido nuevo y comprobante recibido.
-- [ ] T3.5.2 Toast y contador en el panel; reconexión automática.
-- [ ] T3.5.3 Botón en `/dev` que dispara un aviso de prueba.
-- [ ] T3.5.4 Mostrar en `/dev` el transporte usado (WebSockets / SSE / long polling).
+- [x] T3.5.1 Hub de SignalR del admin: pedido nuevo y comprobante recibido. ✅ 2026-12-16
+- [x] T3.5.2 Toast y contador en el panel; reconexión automática. ✅ 2026-12-16
+- [x] T3.5.3 Botón en `/dev` que dispara un aviso de prueba. ✅ 2026-12-16
+- [x] T3.5.4 Mostrar en `/dev` el transporte usado (WebSockets / SSE / long polling). ✅ 2026-12-16
 
 ### B3.6 — Entrega al cliente
 - [ ] T3.6.1 Entregables visibles en el ticket cuando el pedido está Enviado o Terminado.

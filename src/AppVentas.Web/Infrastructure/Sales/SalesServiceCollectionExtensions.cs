@@ -27,7 +27,8 @@ public static class SalesServiceCollectionExtensions
         services.AddScoped<ICartRepository, CartRepository>();
         services.AddScoped<ICartService, CartService>();
         services.AddSingleton<RecentTickets>();
-        services.AddSingleton<IOrderNotifier, NullOrderNotifier>(); // B3.5: SignalR
+        services.AddSignalR(); // B3.5: avisos del panel en /hubs/admin
+        services.AddSingleton<IOrderNotifier, Realtime.SignalROrderNotifier>();
         services.AddScoped<ICheckoutService, CheckoutService>();
         services.Configure<OrderFileOptions>(configuration.GetSection(OrderFileOptions.SectionName)); // B3.4
         services.AddSingleton<IOrderFileStore, OrderFileStore>();

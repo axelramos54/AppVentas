@@ -12,7 +12,7 @@ namespace AppVentas.Web.Infrastructure.Auth;
 /// - cada <see cref="AuthOptions.SessionValidationMinutes"/> revisa el usuario en la BD: si cambió su SecurityStamp
 ///   (contraseña) o está inactivo, cierra la sesión; si no, recarga permisos y roles (decisión 7A).
 ///   El bloqueo por intentos NO cierra sesiones abiertas (evita que un tercero las tumbe a propósito).
-/// - en /dev/api y /api responde 401/403 en vez de redirigir.
+/// - en /dev/api, /api y /hubs (SignalR, B3.5) responde 401/403 en vez de redirigir.
 /// </summary>
 public sealed class SessionValidator(
     IOptions<AuthOptions> options,
@@ -90,7 +90,7 @@ public sealed class SessionValidator(
     }
 
     public static bool IsApi(HttpRequest request) =>
-        request.Path.StartsWithSegments("/dev/api") || request.Path.StartsWithSegments("/api");
+        request.Path.StartsWithSegments("/dev/api") || request.Path.StartsWithSegments("/api") || request.Path.StartsWithSegments("/hubs"); // B3.5: SignalR
 
     private static async Task RejectAsync(CookieValidatePrincipalContext context, int? userId, string reason)
     {

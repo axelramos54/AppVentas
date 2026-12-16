@@ -23,6 +23,9 @@ public interface ISalesRepository
     Task<Result<OrderSearchPage>> SearchAsync(OrderSearchQuery query, DateTime overdueUtc, CancellationToken ct);
     Task<Result<int?>> FindIdByCodeAsync(string code, CancellationToken ct);
     Task<Result<OrderAdminExtras>> GetAdminExtrasAsync(int orderId, CancellationToken ct);
+
+    /// <summary>Datos del aviso de un pedido (por pedido o por línea) y el contador «Por atender» (B3.5).</summary>
+    Task<Result<OrderNoticeData>> GetNoticeAsync(int? orderId, int? orderItemId, CancellationToken ct);
 }
 
 public sealed class SalesRepository(ISqlConnectionFactory connectionFactory) : RepositoryBase(connectionFactory), ISalesRepository
@@ -145,5 +148,10 @@ public sealed class SalesRepository(ISqlConnectionFactory connectionFactory) : R
         QueryMultipleAsync("sales.usp_Orders_GetAdminExtras", new { OrderId = orderId }, async grid => new OrderAdminExtras(
             (await grid.ReadAsync<OrderActorDto>()).AsList(),
             (await grid.ReadAsync<KeyRevealDto>()).AsList(),
+            await grid.ReadSingleAsync<int>()), ct);
+
+    public Task<Result<OrderNoticeData>> GetNoticeAsync(int? orderId, int? orderItemId, CancellationToken ct) =>
+        QueryMultipleAsync("sales.usp_Orders_GetNotice", new { OrderId = orderId, OrderItemId = orderItemId }, async grid => new OrderNoticeData(
+            await grid.ReadSingleOrDefaultAsync<OrderNoticeDto>(),
             await grid.ReadSingleAsync<int>()), ct);
 }

@@ -1063,3 +1063,69 @@ fieldset:disabled .av-choice > span { cursor: default; opacity: 0.7; }
     .av-order-table tr.is-overdue > td:first-child { box-shadow: none; }
     .av-order-table tr.is-overdue { box-shadow: inset 3px 0 0 var(--av-status-rejected-fg); }
 }
+
+/* ===== Avisos en tiempo real (F3/B3.5) ===== */
+/* Contador «Por atender» del menú (1A): información, en tono frío; con la barra contraída queda sobre el ícono. */
+.av-side-badge {
+    margin-left: auto;
+    min-width: 1.375rem;
+    height: 1.375rem;
+    padding-inline: 0.375rem;
+    display: inline-grid;
+    place-items: center;
+    border-radius: var(--av-r-pill);
+    background: var(--av-status-proof-bg);
+    color: var(--av-status-proof-fg);
+    font-size: 0.75rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    animation: av-badge-in var(--av-dur-base, 240ms) var(--av-ease-out);
+}
+@media (min-width: 992px) {
+    [data-av-sidebar="collapsed"] .av-side-badge {
+        position: absolute;
+        top: 4px;
+        right: 8px;
+        min-width: 1.125rem;
+        height: 1.125rem;
+        padding-inline: 0.25rem;
+        font-size: 0.625rem;
+    }
+}
+@keyframes av-badge-in { from { transform: scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Sin conexión en tiempo real (7A): discreto, gris frío, sin alarma. */
+.av-live-status {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--av-sp-1);
+    padding: 2px var(--av-sp-2);
+    border-radius: var(--av-r-pill);
+    background: var(--av-surface-2);
+    color: var(--av-text-2);
+    font-size: var(--av-fs-sm);
+    white-space: nowrap;
+}
+.av-live-status[hidden] { display: none; }
+.av-live-status .bi { color: var(--av-cold); }
+
+/* Franja «Actualizar» / «Recargar» (5A): informativa; el único coral es el botón. */
+.av-live-banner {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--av-sp-2) var(--av-sp-3);
+    margin-bottom: var(--av-sp-4);
+    padding: var(--av-sp-2) var(--av-sp-2) var(--av-sp-2) var(--av-sp-4);
+    border-radius: var(--av-r-md);
+    background: var(--av-status-proof-bg);
+    color: var(--av-status-proof-fg);
+    font-weight: 500;
+    animation: av-banner-in var(--av-dur-base, 240ms) var(--av-ease-out);
+}
+.av-live-banner[hidden] { display: none; }
+.av-live-banner .btn { margin-left: auto; }
+@keyframes av-banner-in { from { transform: translateY(-6px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+    .av-side-badge, .av-live-banner { animation: none; }
+}

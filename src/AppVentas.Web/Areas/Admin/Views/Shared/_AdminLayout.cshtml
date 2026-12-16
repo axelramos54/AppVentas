@@ -1,6 +1,8 @@
 @* Layout de /admin (F1/B1.6): barra lateral colapsable (escritorio) o deslizable (móvil), encabezado con usuario y tema. *@
 @{
     var sidebar = new AdminSidebarModel(AdminMenu.For(User), ViewData["AdminMenuKey"] as string ?? "");
+    // B3.5: avisos en tiempo real en todo el panel para quien ve pedidos (4A).
+    var ordersLive = User.HasClaim(AuthClaims.Permission, Permissions.Orders.View);
 }
 <!DOCTYPE html>
 <html lang="es-MX">
@@ -12,7 +14,7 @@
     <partial name="_AvHead" />
     <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
 </head>
-<body class="av-body av-admin" data-av-admin>
+<body class="av-body av-admin" data-av-admin data-av-orders-live="@(ordersLive ? "on" : null)" data-av-user-id="@(ordersLive ? AuthClaims.UserIdOf(User) : null)">
     <a class="av-skip-link" href="#contenido">Saltar al contenido</a>
 
     <aside class="av-sidebar" id="av-sidebar" aria-label="Administración" data-av-sidebar>
@@ -37,6 +39,13 @@
                 <i class="bi bi-list" aria-hidden="true"></i>
             </button>
             <p class="av-admin-title">@ViewData["Title"]</p>
+            @if (ordersLive)
+            {
+                @* 7A: aviso discreto mientras se reintenta la conexión de tiempo real. *@
+                <span class="av-live-status" role="status" data-av-live-status hidden>
+                    <i class="bi bi-wifi-off" aria-hidden="true"></i><span class="d-none d-md-inline">Sin conexión en tiempo real · reintentando</span><span class="d-md-none">Reconectando…</span>
+                </span>
+            }
             <div class="av-nav-actions ms-auto">
                 <a class="nav-link av-admin-site-link" href="/"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span class="d-none d-sm-inline ms-1">Ir al sitio</span></a>
                 <partial name="_ThemeMenu" />
@@ -59,6 +68,11 @@
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script type="module" src="~/js/site.js" asp-append-version="true"></script>
     <script type="module" src="~/js/admin.js" asp-append-version="true"></script>
+    @if (ordersLive)
+    {
+        <script src="~/lib/microsoft-signalr/dist/browser/signalr.min.js"></script>
+        <script type="module" src="~/js/admin-live.js" asp-append-version="true"></script>
+    }
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

@@ -72,3 +72,6 @@ public sealed record OrderDetail(
 
     public bool AllDelivered => Deliverables.All(i => DeliveryOf(i.Id) is not null);
 }
+
+/// <summary>Datos de un aviso en tiempo real (B3.5): el pedido (si se indicó) y el contador «Por atender».</summary>
+public sealed record OrderNoticeData(Models.Dtos.OrderNoticeDto? Order, int Attend);
