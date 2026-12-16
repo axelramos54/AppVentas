@@ -83,7 +83,6 @@ public partial class B2_2_HomeTests(TestDatabaseFixture db)
     }
 
     [Theory]
-    [InlineData("/servicios", "B2.3")]
     [InlineData("/servicios/peliculas", "B2.4")]
     [InlineData("/servicios/peliculas/sombras-de-ambar", "B2.5")]
     public async Task Servicios_EnConstruccion(string url, string block)

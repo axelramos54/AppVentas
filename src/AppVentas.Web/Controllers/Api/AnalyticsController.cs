@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.RateLimiting;
 
 namespace AppVentas.Web.Controllers.Api;
 
-/// <summary>Clic enviado desde el navegador con navigator.sendBeacon (F2/B2.2, decisión 5A).</summary>
+/// <summary>Clic enviado desde el navegador con navigator.sendBeacon (F2/B2.2 5A; CategoryClick en B2.3 7A).</summary>
 public sealed class ClientAnalyticsEvent
 {
     public string? Type { get; set; }
@@ -29,6 +29,7 @@ public sealed class AnalyticsController(IAnalyticsTracker tracker) : ControllerB
     {
         [AnalyticsEventTypes.ShelfItemClick] = true,
         [AnalyticsEventTypes.ShelfViewAll] = false,
+        [AnalyticsEventTypes.CategoryClick] = false,
     };
 
     /// <summary>Valida el evento: tipo permitido, categoría y (si aplica) elemento con formato de slug.</summary>

@@ -761,3 +761,40 @@
 - **Qué:** el usuario confirmó el cierre de B2.2. Pasos T2.2.1–T2.2.6 marcados ✅; siguiente bloque: B2.3.
 - **Pendiente:** la revisión manual en 360/390/768/1024/1920, horizontal, teclado y «reducir movimiento» quedó a cargo del usuario; si algo falla se corrige con aprobación. Base del hosting sin los incrementales 002–005; A-019 abierto.
 - **Commit:** `[F2/B2.2] Inicio`
+
+### 2026-12-15 19:45 · F2 · B2.3 · T2.3.1–T2.3.3 · Decisión
+- **Qué:** decisiones de B2.3:
+  1. **A** — título e introducción de Servicios en `dbo.SiteSettings` (`Services.Title`, `Services.Description`).
+  2. **A** — categoría sin imagen: mismo marcador que los elementos (degradado frío + iniciales); sin cambios al modelo.
+  3. **A** — tarjeta: imagen 16:9, nombre, descripción (2 líneas) y número de servicios; toda la tarjeta es enlace, hover de elevación y zoom suave.
+  4. **B** — categoría activa sin elementos activos: se muestra apagada con «Próximamente» y sin enlace.
+  5. **A** — con aside; 1/2/3 columnas; orden por `SortOrder` y nombre; animación de entrada de B2.2.
+  6. **A** — `/servicios/{categoria}`: si existe y está activa, «En construcción» con su nombre; si no, 404.
+  7. **A** — analítica: `PageView {page:"services"}` en el servidor + `CategoryClick {category}` en `/api/analitica`.
+- **Archivos:** `memoria/02_cambios.md`.
+- **BD:** —
+- **Por qué:** regla de oro 3.
+- **Cómo revertir:** —
+- **Commit:** — (con B2.3)
+
+### 2026-12-15 20:30 · F2 · B2.3 · T2.3.1–T2.3.3 · Implementación
+- **Qué:** página Servicios según las decisiones 1A, 2A, 3A, 4B, 5A, 6A, 7A.
+  - **BD** (`2026-12-15_006_F2-B2.3_servicios.sql`): semilla de `Services.Title` y `Services.Description` en `dbo.SiteSettings` (no pisa valores editados).
+  - **`/servicios`:** `ServicesPageService` (textos de configuración + categorías activas por `SortOrder` y nombre); tarjeta `_CategoryCard` (imagen 16:9 o marcador frío con iniciales, nombre, descripción en 2 líneas, «N servicios»; hover de elevación y zoom suave). Sin elementos activos: tarjeta apagada con «Próximamente» y sin enlace. Si el catálogo no responde, aviso amable en lugar de error.
+  - **Cuadrícula:** columnas según el ancho disponible (mínimo 280 px): 1 en móvil, 2 en tableta y escritorio con aside, 3 en pantallas amplias. Detalle interno: se cambió de cortes fijos 576/1200 a `auto-fill` porque a 1280 px, con el aside, 3 columnas recortaban la descripción.
+  - **`/servicios/{categoria}`:** consulta la categoría activa: existe → «En construcción» con su nombre (B2.4); no existe → 404; catálogo sin respuesta → 503. `/servicios/{categoria}/{elemento}` también exige categoría válida.
+  - **Analítica:** `PageView {page:"services"}` en el servidor; `CategoryClick {category}` agregado a la lista de `/api/analitica`.
+  - **Checks B2.3 (2):** página Servicios (orden, conjunto y disponibilidad contra la BD sin caché) y direcciones de categoría (cada activa se resuelve, una inexistente no; acepta `CategoryClick`).
+  - **Ajuste a B2.2 provocado por este bloque:** la prueba «En construcción» ya no incluye `/servicios` (ahora es la página real).
+  - **Pruebas:** unitarias B2.3 (7) e integración B2.3 (9). Total **326/326**. App real: 30/30 checks.
+  - **Navegador:** 1280 claro (2 columnas con aside), 1920 oscuro (3 columnas), 375 claro (1 columna); clic en Música → «En construcción» de Música y `CategoryClick` guardado.
+- **Archivos:** `scripts_db/historial/2026-12-15_006_…`, `scripts_db/03_datos_iniciales.sql`, `Infrastructure/Settings/SiteSettingsService.cs`, `SettingsServiceCollectionExtensions.cs`, `Infrastructure/Catalog/CategoryCard.cs`, `Models/ViewModels/HomeViewModels.cs`, `Services/ServicesPageService.cs`, `Controllers/ServicesController.cs`, `Controllers/Api/AnalyticsController.cs`, `Infrastructure/Logging/LogModels.cs`, `Views/Services/Index.cshtml`, `Views/Shared/_CategoryCard.cshtml`, `wwwroot/css/site.css`, `Infrastructure/DevChecks/B2_3_ServicesChecks.cs`, `DevCatalog.cs`, pruebas.
+- **BD:** incremental 006 aplicado a `AppVentas` y `AppVentas_Test`; consolidado 03 verificado con `recrear-bd.ps1` (10 ajustes, 6 versiones). Hosting: pendiente (sin 002–006).
+- **Por qué:** B2.3 del plan.
+- **Cómo revertir:** revertir el commit; en la BD, borrar las 2 claves `Services.*` y la fila 006 de `dbo.SchemaVersions`.
+- **Commit:** `[F2/B2.3] Servicios`
+
+### 2026-12-15 20:45 · F2 · B2.3 · Cierre
+- **Qué:** el usuario confirmó el cierre de B2.3. Pasos T2.3.1–T2.3.3 marcados ✅; siguiente bloque: B2.4.
+- **Pendiente:** revisión manual en 360/768/1024, teclado y «reducir movimiento» a cargo del usuario; la tarjeta «Próximamente» solo se comprobó en pruebas. Base del hosting sin los incrementales 002–006; A-019 abierto.
+- **Commit:** `[F2/B2.3] Servicios`

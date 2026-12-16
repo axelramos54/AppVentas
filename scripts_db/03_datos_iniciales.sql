@@ -1,4 +1,4 @@
-/* 03_datos_iniciales.sql · F0/B0.3 · 2026-12-06 · actualizado F2/B2.2 · 2026-12-15
+/* 03_datos_iniciales.sql · F0/B0.3 · 2026-12-06 · actualizado F2/B2.3 · 2026-12-15
    Datos iniciales: roles, permisos, tipos de acción y configuración.
    Se ejecuta también en producción. Re-ejecutable (MERGE / IF NOT EXISTS).
    Al final registra en dbo.SchemaVersions los incrementales que ya incluyen los consolidados 01–03. */
@@ -84,7 +84,9 @@ USING (VALUES
     (N'Home.ShelfMaxItems',   N'10', N'Int', N'Inicio', N'Elementos por estante', N'Máximo de destacados por categoría (1–24).', 5),
     (N'Aside.StepsTitle',     N'Cómo comprar en 3 pasos', N'Text', N'Aside', N'Título de los pasos', NULL, 1),
     (N'Aside.Steps',          N'[{"strong":"Elige","text":"tus servicios y agrégalos al carrito."},{"strong":"Agenda tu pedido","text":"y recibe tu ticket."},{"strong":"Transfiere","text":"y recibe tus archivos, claves o enlaces."}]', N'Json', N'Aside', N'Pasos', N'Lista JSON de pasos: [{"strong":"…","text":"…"}].', 2),
-    (N'Aside.SupportHours',   N'', N'Text', N'Aside', N'Horario de atención', N'Vacío = no se muestra.', 3)
+    (N'Aside.SupportHours',   N'', N'Text', N'Aside', N'Horario de atención', N'Vacío = no se muestra.', 3),
+    (N'Services.Title',       N'Servicios', N'Text', N'Servicios', N'Título', N'Encabezado de /servicios.', 1),
+    (N'Services.Description', N'Elige una categoría para explorar todo lo que tenemos.', N'Text', N'Servicios', N'Introducción', N'Una línea bajo el título.', 2)
 ) AS s ([Key], Value, DataType, GroupName, Label, Description, SortOrder)
 ON t.[Key] = s.[Key]
 WHEN MATCHED THEN UPDATE SET DataType = s.DataType, GroupName = s.GroupName, Label = s.Label, Description = s.Description, SortOrder = s.SortOrder
@@ -100,7 +102,8 @@ USING (VALUES
     (N'2026-12-06_002_F1-B1.3_logs', N'B1.3', N'Tablas logs.ErrorLogs, logs.EventLogs y logs.AnalyticsEvents con sus SPs.'),
     (N'2026-12-09_003_F1-B1.5_auth', N'B1.5', N'Esquema auth (usuarios, roles, permisos), SPs de sesión y datos base.'),
     (N'2026-12-15_004_F2-B2.1_catalogo', N'B2.1', N'Esquema catalog (categorías, atributos, elementos, acciones), SPs y los 9 tipos de acción.'),
-    (N'2026-12-15_005_F2-B2.2_configuracion', N'B2.2', N'dbo.SiteSettings con sus SPs y la semilla del Inicio y el aside.')
+    (N'2026-12-15_005_F2-B2.2_configuracion', N'B2.2', N'dbo.SiteSettings con sus SPs y la semilla del Inicio y el aside.'),
+    (N'2026-12-15_006_F2-B2.3_servicios', N'B2.3', N'Semilla de los textos de la página Servicios.')
 ) AS s (Id, Block, Description)
 ON t.Id = s.Id
 WHEN NOT MATCHED THEN

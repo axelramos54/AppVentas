@@ -18,9 +18,12 @@ public static class SiteSettingKeys
     public const string AsideStepsTitle = "Aside.StepsTitle";
     public const string AsideSteps = "Aside.Steps";
     public const string AsideSupportHours = "Aside.SupportHours";
+    public const string ServicesTitle = "Services.Title";             // B2.3
+    public const string ServicesDescription = "Services.Description"; // B2.3
 
     public static readonly IReadOnlyList<string> All =
-        [HeroEyebrow, HeroTitle, HeroDescription, HeroButton, ShelfMaxItems, AsideStepsTitle, AsideSteps, AsideSupportHours];
+        [HeroEyebrow, HeroTitle, HeroDescription, HeroButton, ShelfMaxItems, AsideStepsTitle, AsideSteps, AsideSupportHours,
+         ServicesTitle, ServicesDescription];
 }
 
 /// <summary>Un paso del aside: texto en negritas + resto.</summary>

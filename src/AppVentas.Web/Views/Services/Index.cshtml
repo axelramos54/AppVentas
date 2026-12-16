@@ -1,0 +1,34 @@
+@model AppVentas.Web.Models.ViewModels.ServicesViewModel
+@* Servicios (F2/B2.3): encabezado de dbo.SiteSettings y una tarjeta por categoría activa.
+   Analítica: PageView en el servidor; clic en tarjeta con data-av-track="CategoryClick" (site.js). *@
+
+<section class="av-page-head" data-av-hero>
+    <h1>@Model.Title</h1>
+    <p>@Model.Description</p>
+</section>
+
+@if (Model.CatalogUnavailable)
+{
+    <div class="av-empty" data-av-services-unavailable>
+        <i class="bi bi-cloud-slash" aria-hidden="true"></i>
+        <p>No pudimos cargar las categorías en este momento. Intenta de nuevo en unos minutos.</p>
+    </div>
+}
+else if (Model.Categories.Count == 0)
+{
+    <div class="av-empty" data-av-services-empty>
+        <i class="bi bi-grid" aria-hidden="true"></i>
+        <p>Todavía no hay categorías disponibles.</p>
+    </div>
+}
+else
+{
+    <ul class="av-category-grid" data-av-category-grid>
+        @foreach (var card in Model.Categories)
+        {
+            <li data-av-reveal>
+                <partial name="_CategoryCard" model="card" />
+            </li>
+        }
+    </ul>
+}

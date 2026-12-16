@@ -84,6 +84,7 @@ public static class AnalyticsEventTypes
     public const string OrderCreated = "OrderCreated";
     public const string ShelfItemClick = "ShelfItemClick";   // B2.2 · clic en una tarjeta de un estante del Inicio
     public const string ShelfViewAll = "ShelfViewAll";       // B2.2 · clic en «Ver todo» de un estante
+    public const string CategoryClick = "CategoryClick";     // B2.3 · clic en una tarjeta de categoría de /servicios
 }
 
 /// <summary>Prefijo de los datos de prueba de los checks (05_instrucciones §1.10).</summary>

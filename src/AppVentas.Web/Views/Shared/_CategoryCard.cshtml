@@ -1,0 +1,36 @@
+@model AppVentas.Web.Infrastructure.Catalog.CategoryCardModel
+@using AppVentas.Web.Infrastructure.Catalog
+@* Tarjeta de categoría (F2/B2.3). Con elementos: enlace a /servicios/{slug}. Sin elementos: apagada, «Próximamente». *@
+@{
+    var c = Model.Category;
+    Func<object?, object> body = @<text>
+        <span class="av-category-media">
+            @if (c.ImagePath is { } path)
+            {
+                <img src="@CatalogImageService.Url(path, 480)" srcset="@CatalogImageService.Url(path, 480) 480w, @CatalogImageService.Url(path, 1200) 1200w"
+                     sizes="(min-width: 1200px) 300px, (min-width: 768px) 45vw, 100vw" alt="" loading="lazy" decoding="async" />
+            }
+            else
+            {
+                <span class="av-ph av-ph-@Model.PlaceholderTone" aria-hidden="true">@Model.Initials</span>
+            }
+        </span>
+        <span class="av-category-body">
+            <h2 class="av-category-name">@c.Name</h2>
+            @if (!string.IsNullOrWhiteSpace(c.Description))
+            {
+                <span class="av-category-desc">@c.Description</span>
+            }
+            <span class="av-category-count">@(Model.IsAvailable ? Model.CountText : CategoryCardModel.ComingSoonText)</span>
+        </span>
+    </text>;
+}
+@if (Model.IsAvailable)
+{
+    <a class="av-category-card" href="@Model.Url" data-av-category="@c.Slug"
+       data-av-track="CategoryClick" data-av-track-category="@c.Slug">@body(null)</a>
+}
+else
+{
+    <div class="av-category-card is-soon" data-av-category="@c.Slug" aria-disabled="true">@body(null)</div>
+}

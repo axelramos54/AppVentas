@@ -38,7 +38,7 @@ public static class DevCatalog
         [
             B("B2.1", "Modelo del catálogo", L("JSON de checks", "/dev/api/checks?bloque=B2.1")),
             B("B2.2", "Inicio", L("Inicio", "/"), L("JSON de checks", "/dev/api/checks?bloque=B2.2")),
-            B("B2.3", "Servicios (categorías)"),
+            B("B2.3", "Servicios (categorías)", L("Servicios", "/servicios"), L("JSON de checks", "/dev/api/checks?bloque=B2.3")),
             B("B2.4", "Página de categoría"),
             B("B2.5", "Panel de detalle (80 %)"),
             B("B2.6", "Promociones y \"Arma tu paquete\""),

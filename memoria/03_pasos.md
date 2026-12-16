@@ -11,8 +11,8 @@
 
 ## Estado actual
 
-- **Último bloque cerrado:** B2.2 — Inicio (2026-12-15)
-- **Bloque en curso / siguiente:** B2.3 — Servicios (categorías)
+- **Último bloque cerrado:** B2.3 — Servicios (categorías) (2026-12-15)
+- **Bloque en curso / siguiente:** B2.4 — Página de categoría
 - **Fecha de inicio del proyecto:** 2026-12-05
 
 ---
@@ -125,9 +125,9 @@
 - [x] T2.2.6 *Checks* y lista responsiva. ✅ 2026-12-15
 
 ### B2.3 — Servicios (categorías)
-- [ ] T2.3.1 Grid de categorías activas con tarjetas.
-- [ ] T2.3.2 Navegación a cada categoría con URL amigable (`/servicios/{slug}`).
-- [ ] T2.3.3 *Checks*.
+- [x] T2.3.1 Grid de categorías activas con tarjetas. ✅ 2026-12-15
+- [x] T2.3.2 Navegación a cada categoría con URL amigable (`/servicios/{slug}`). ✅ 2026-12-15
+- [x] T2.3.3 *Checks*. ✅ 2026-12-15
 
 ### B2.4 — Página de categoría
 - [ ] T2.4.1 Buscador fijo con espera de 300 ms entre teclas.
