@@ -15,6 +15,7 @@ public interface ICartRepository
     Task<Result<CartBundleAdded>> AddBundleAsync(CartOwner owner, int categoryId, string bundleSlug, IReadOnlyList<string> itemSlugs, int? replaceCartItemId, CancellationToken ct);
     Task<Result<int>> RemoveLineAsync(CartOwner owner, int cartItemId, CancellationToken ct);
     Task<Result<int?>> MergeAsync(Guid anonymousId, int userId, CancellationToken ct);
+    Task<Result<int?>> RemoveLinesAsync(CartOwner owner, IReadOnlyList<int> cartItemIds, CancellationToken ct); // B3.3
 }
 
 public sealed class CartRepository(ISqlConnectionFactory connectionFactory) : RepositoryBase(connectionFactory), ICartRepository
@@ -48,6 +49,10 @@ public sealed class CartRepository(ISqlConnectionFactory connectionFactory) : Re
 
     public Task<Result<int?>> MergeAsync(Guid anonymousId, int userId, CancellationToken ct) =>
         QuerySingleOrDefaultAsync<int?>("sales.usp_Cart_Merge", new { AnonymousId = anonymousId, UserId = userId }, ct);
+
+    public Task<Result<int?>> RemoveLinesAsync(CartOwner owner, IReadOnlyList<int> cartItemIds, CancellationToken ct) =>
+        QuerySingleOrDefaultAsync<int?>("sales.usp_Cart_RemoveLines",
+            new { owner.AnonymousId, owner.UserId, CartItemIds = JsonSerializer.Serialize(cartItemIds) }, ct);
 
     private static object Owner(CartOwner owner) => new { owner.AnonymousId, owner.UserId };
 }

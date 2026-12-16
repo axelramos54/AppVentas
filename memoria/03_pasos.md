@@ -11,8 +11,8 @@
 
 ## Estado actual
 
-- **Último bloque cerrado:** B3.2 — Carrito (2026-12-16)
-- **Bloque en curso / siguiente:** B3.3 — Agendar pedido y ticket
+- **Último bloque cerrado:** B3.3 — Agendar pedido y ticket (2026-12-16)
+- **Bloque en curso / siguiente:** B3.4 — Gestión de pedidos (admin)
 - **Fecha de inicio del proyecto:** 2026-12-05
 
 ---
@@ -182,12 +182,12 @@
 - [x] T3.2.4 Pruebas y *checks*. ✅ 2026-12-16
 
 ### B3.3 — Agendar pedido y ticket
-- [ ] T3.3.1 Formulario: nombre, teléfono (+52), correo opcional y notas, con validación.
-- [ ] T3.3.2 Creación del pedido, registro del evento y aviso al panel (se conecta en B3.5).
-- [ ] T3.3.3 Página del ticket: código, detalle, total, datos de transferencia, estado y versión imprimible.
-- [ ] T3.3.4 Acceso de invitado por enlace con token.
-- [ ] T3.3.5 "Pasarela de pago — Próximamente" y botones de bots "Próximamente".
-- [ ] T3.3.6 Pruebas, *checks* y lista responsiva.
+- [x] T3.3.1 Formulario: nombre, teléfono (+52), correo opcional y notas, con validación. ✅ 2026-12-16
+- [x] T3.3.2 Creación del pedido, registro del evento y aviso al panel (se conecta en B3.5). ✅ 2026-12-16
+- [x] T3.3.3 Página del ticket: código, detalle, total, datos de transferencia, estado y versión imprimible. ✅ 2026-12-16
+- [x] T3.3.4 Acceso de invitado por enlace con token. ✅ 2026-12-16
+- [x] T3.3.5 "Pasarela de pago — Próximamente" y botones de bots "Próximamente". ✅ 2026-12-16
+- [x] T3.3.6 Pruebas, *checks* y lista responsiva. ✅ 2026-12-16
 
 ### B3.4 — Gestión de pedidos (admin)
 - [ ] T3.4.1 Listado con filtros por estado, fecha y canal.

@@ -1,0 +1,19 @@
+@model IReadOnlyList<AppVentas.Web.Infrastructure.Sales.RecentOrderView>
+@using AppVentas.Web.Infrastructure.Catalog
+@* «Tus pedidos recientes» (F3/B3.3, 4A): tickets recordados en este navegador. *@
+<section class="av-recent-orders" aria-labelledby="recientes-titulo" data-av-recent-orders>
+    <h2 id="recientes-titulo">Tus pedidos recientes</h2>
+    <ul>
+        @foreach (var r in Model)
+        {
+            <li>
+                <a href="@r.Url" rel="nofollow">
+                    <span class="av-recent-code">@r.Order.Code</span>
+                    <span class="av-recent-meta">@ItemCard.ShortDate(r.Order.CreatedAt) · @ItemCard.Money(r.Order.Total)</span>
+                    <partial name="_AvStatus" model="r.Badge" />
+                    <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                </a>
+            </li>
+        }
+    </ul>
+</section>

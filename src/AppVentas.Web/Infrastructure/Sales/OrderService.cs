@@ -1,3 +1,4 @@
+using AppVentas.Web.Models.Dtos;
 using System.Globalization;
 using AppVentas.Web.Data.Repositories;
 using AppVentas.Web.Infrastructure.Auth;
@@ -26,6 +27,9 @@ public interface IOrderService
 
     /// <summary>Ticket del cliente: código + token del enlace. Null si no coincide (la página responde 404).</summary>
     Task<Result<OrderDetail?>> GetForCustomerAsync(string? code, string? token, CancellationToken ct);
+
+    /// <summary>Estado de los tickets recordados en el navegador (B3.3, 4A): solo los que coinciden en código y token.</summary>
+    Task<Result<IReadOnlyList<RecentOrderDto>>> GetRecentAsync(IReadOnlyList<RecentTicket> tickets, CancellationToken ct);
 
     Task<Result<OrderDetail?>> GetAsync(int orderId, CancellationToken ct);
     Task<Result<string>> ChangeStatusAsync(int orderId, string toStatus, string? comment, int? userId, string source, byte[]? rowVersion, CancellationToken ct);
@@ -98,6 +102,10 @@ public sealed class OrderService(
     }
 
     public Task<Result<OrderDetail?>> GetAsync(int orderId, CancellationToken ct) => repository.GetOrderByIdAsync(orderId, ct);
+
+    public Task<Result<IReadOnlyList<RecentOrderDto>>> GetRecentAsync(IReadOnlyList<RecentTicket> tickets, CancellationToken ct) =>
+        repository.GetRecentAsync(tickets.Where(t => OrderCodes.IsValidCode(t.Code) && OrderCodes.IsValidToken(t.Token))
+            .Select(t => (t.Code, OrderCodes.HashToken(t.Token))).ToList(), ct);
 
     public async Task<Result<string>> ChangeStatusAsync(int orderId, string toStatus, string? comment, int? userId, string source, byte[]? rowVersion, CancellationToken ct)
     {

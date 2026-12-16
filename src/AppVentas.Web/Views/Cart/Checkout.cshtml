@@ -1,0 +1,134 @@
+@model AppVentas.Web.Models.ViewModels.CheckoutViewModel
+@using AppVentas.Web.Infrastructure.Catalog
+@* Agendar pedido (F3/B3.3, 1A): paso 2 de 2. Formulario a la izquierda y resumen al lado (abajo en móvil).
+   Errores por campo con el estilo de B1.4. Si el total cambió (3A), aviso con el total nuevo y se confirma con el mismo formulario.
+   RequestId evita el doble pedido; Website es un campo trampa invisible. *@
+@{
+    var f = Model.Form;
+    string? ErrorOf(string field) =>
+        ViewData.ModelState.TryGetValue(field, out var entry) && entry.Errors.Count > 0 ? entry.Errors[0].ErrorMessage : null;
+    string Services(int n) => n == 1 ? "1 servicio" : $"{n} servicios";
+    var nameError = ErrorOf(nameof(f.CustomerName));
+    var phoneError = ErrorOf(nameof(f.Phone));
+    var emailError = ErrorOf(nameof(f.Email));
+    var notesError = ErrorOf(nameof(f.Notes));
+}
+
+<section class="av-checkout" aria-labelledby="agendar-titulo">
+    <a class="av-back-link" href="/carrito"><i class="bi bi-chevron-left" aria-hidden="true"></i> Carrito</a>
+    <header class="av-checkout-head">
+        <p class="av-eyebrow">Paso 2 de 2</p>
+        <h1 id="agendar-titulo">Agendar pedido</h1>
+        <p class="av-checkout-lead">Te damos tu ticket con los datos para pagar por transferencia.</p>
+    </header>
+
+    <div class="av-checkout-layout">
+        <form method="post" action="/carrito/agendar" class="av-checkout-form" novalidate data-av-checkout-form>
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="RequestId" value="@f.RequestId" />
+            <input type="hidden" name="ExpectedTotal" value="@f.ExpectedTotal.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+            <div class="av-hp" aria-hidden="true">
+                <label for="sitio-web">No llenes este campo</label>
+                <input id="sitio-web" name="Website" type="text" tabindex="-1" autocomplete="off" />
+            </div>
+
+            @if (Model.NewTotal is { } newTotal)
+            {
+                <div class="alert av-alert d-flex gap-2 align-items-start" role="alert" data-av-price-changed>
+                    <i class="bi bi-arrow-repeat av-form-error-icon" aria-hidden="true"></i>
+                    <div>
+                        <p class="mb-1 fw-semibold">Los precios de tu carrito cambiaron.</p>
+                        <p class="mb-0">El total ahora es <strong>@ItemCard.Money(newTotal)</strong>. Revisa el resumen y confirma para agendar.</p>
+                    </div>
+                </div>
+            }
+            else if (Model.Error is { } error)
+            {
+                <div class="alert av-alert d-flex gap-2 align-items-start" role="alert" data-av-form-error>
+                    <i class="bi bi-exclamation-circle av-form-error-icon" aria-hidden="true"></i>
+                    <p class="mb-0">@error</p>
+                </div>
+            }
+
+            <fieldset class="av-checkout-fields">
+                <legend class="av-checkout-legend">Tus datos</legend>
+
+                <div>
+                    <label class="form-label" for="nombre">Nombre</label>
+                    <input class="form-control @(nameError is null ? null : "is-invalid")" id="nombre" name="CustomerName" value="@f.CustomerName"
+                           autocomplete="name" maxlength="120" required aria-describedby="nombre-error" aria-invalid="@(nameError is null ? "false" : "true")" />
+                    @if (nameError is not null) { <span class="field-validation-error" id="nombre-error">@nameError</span> }
+                </div>
+
+                <div>
+                    <label class="form-label" for="telefono">Teléfono</label>
+                    <div class="input-group av-phone">
+                        <span class="input-group-text" aria-label="Lada de México">+52</span>
+                        <input class="form-control @(phoneError is null ? null : "is-invalid")" id="telefono" name="Phone" value="@f.Phone"
+                               type="tel" inputmode="tel" autocomplete="tel-national" placeholder="10 dígitos" maxlength="20" required
+                               aria-describedby="telefono-ayuda telefono-error" aria-invalid="@(phoneError is null ? "false" : "true")" />
+                    </div>
+                    <span class="form-text" id="telefono-ayuda">Para contactarte sobre tu pedido.</span>
+                    @if (phoneError is not null) { <span class="field-validation-error" id="telefono-error">@phoneError</span> }
+                </div>
+
+                <div>
+                    <label class="form-label" for="correo">Correo <span class="av-optional">(opcional)</span></label>
+                    <input class="form-control @(emailError is null ? null : "is-invalid")" id="correo" name="Email" value="@f.Email"
+                           type="email" inputmode="email" autocomplete="email" maxlength="256"
+                           aria-describedby="correo-error" aria-invalid="@(emailError is null ? "false" : "true")" />
+                    @if (emailError is not null) { <span class="field-validation-error" id="correo-error">@emailError</span> }
+                </div>
+
+                <div>
+                    <label class="form-label" for="notas">Notas <span class="av-optional">(opcional)</span></label>
+                    <textarea class="form-control @(notesError is null ? null : "is-invalid")" id="notas" name="Notes" rows="3" maxlength="500"
+                              placeholder="Algo que debamos saber para tu pedido" aria-describedby="notas-error">@f.Notes</textarea>
+                    @if (notesError is not null) { <span class="field-validation-error" id="notas-error">@notesError</span> }
+                </div>
+            </fieldset>
+
+            <div class="av-checkout-submit">
+                <p class="av-checkout-total"><span>Total a pagar</span> <strong>@ItemCard.Money(f.ExpectedTotal)</strong></p>
+                <button type="submit" class="btn btn-primary btn-lg w-100" data-av-once="Agendando…">
+                    @(Model.NewTotal is null ? "Agendar pedido" : "Confirmar con el total nuevo")
+                </button>
+                <p class="av-cart-fineprint">
+                    Usamos tus datos solo para atender tu pedido. <a href="/privacidad">Aviso de privacidad</a>
+                </p>
+            </div>
+        </form>
+
+        <aside class="av-checkout-summary" aria-labelledby="resumen-pedido">
+            <h2 id="resumen-pedido" class="av-cart-summary-title">Tu pedido · @Services(Model.Cart.AvailableCount)</h2>
+            <ul class="av-checkout-lines">
+                @foreach (var view in Model.Cart.Lines)
+                {
+                    <li>
+                        <div>
+                            <p class="av-checkout-line-name">@view.Line.Name</p>
+                            @if (view.Line.IsBundle)
+                            {
+                                <p class="av-checkout-line-meta">@string.Join(" · ", view.Components.Select(c => c.Name))</p>
+                            }
+                            else
+                            {
+                                <p class="av-checkout-line-meta">@view.Line.CategoryName</p>
+                            }
+                        </div>
+                        <span class="av-checkout-line-price">@(view.Line.UnitPrice is { } p ? ItemCard.Money(p) : "—")</span>
+                    </li>
+                }
+            </ul>
+            <dl class="av-cart-totals">
+                <div><dt>Subtotal</dt><dd>@ItemCard.Money(Model.Cart.Subtotal)</dd></div>
+                @if (Model.Cart.Discount > 0)
+                {
+                    <div class="is-discount"><dt>Descuentos</dt><dd>−@ItemCard.Money(Model.Cart.Discount)</dd></div>
+                }
+                <div class="is-total"><dt>Total</dt><dd>@ItemCard.Money(Model.Cart.Total)</dd></div>
+            </dl>
+            <a class="av-link-action" href="/carrito"><i class="bi bi-pencil" aria-hidden="true"></i> Editar carrito</a>
+        </aside>
+    </div>
+</section>

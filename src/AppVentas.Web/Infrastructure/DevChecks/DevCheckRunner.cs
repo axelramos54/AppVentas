@@ -95,9 +95,13 @@ public sealed class DevCheckRunner(
         {
             return await check.RunAsync(limit.Token);
         }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        catch (Exception ex) when (limit.IsCancellationRequested && !ct.IsCancellationRequested)
         {
-            return DevCheckResult.Fail($"Se agotó el tiempo ({_timeout.TotalSeconds:0.#} s).", watch.Elapsed);
+            // Venció el límite. SqlClient no lanza OperationCanceledException al cancelar un comando en curso, sino
+            // SqlException («Operación cancelada por el usuario»): también es tiempo agotado, no un error del check (B3.3).
+            logger.LogWarning("El check {CheckId} del bloque {Block} superó {Seconds} s ({Exception}).", IdOf(check), check.Block, _timeout.TotalSeconds, ex.GetType().Name);
+            return DevCheckResult.Fail($"Se agotó el tiempo ({_timeout.TotalSeconds:0.#} s).", watch.Elapsed,
+                "Si se repite con la BD libre, revisa el check; si es ocasional, el servidor SQL estaba lento.");
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

@@ -13,4 +13,9 @@
     <PackageReference Include="SkiaSharp" Version="4.159.0" />
   </ItemGroup>
 
+  <!-- almacen/ guarda datos en ejecución (logs, llaves, imágenes): dotnet watch no debe reaccionar a sus cambios (B3.3). -->
+  <ItemGroup>
+    <Watch Remove="almacen\**" />
+  </ItemGroup>
+
 </Project>

@@ -1,4 +1,4 @@
-/* 03_datos_iniciales.sql · F0/B0.3 · 2026-12-06 · actualizado F3/B3.2 · 2026-12-16
+/* 03_datos_iniciales.sql · F0/B0.3 · 2026-12-06 · actualizado F3/B3.3 · 2026-12-16
    Datos iniciales: roles, permisos, tipos de acción y configuración.
    Se ejecuta también en producción. Re-ejecutable (MERGE / IF NOT EXISTS).
    Al final registra en dbo.SchemaVersions los incrementales que ya incluyen los consolidados 01–03. */
@@ -6,6 +6,22 @@
 SET NOCOUNT ON;
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
+GO
+
+/* ===== Protección de versión (F3/B3.3) =====
+   Los consolidados crean una BD desde cero (o vuelven a aplicarse sobre una que ya está al día). Sobre una BD que
+   ya existe en una versión anterior NO la actualizan (no agregan columnas a tablas existentes) y dejarían errores a medias.
+   Si dbo.SchemaVersions ya tiene registros pero le falta el último incremental, avisa y no ejecuta nada más del script:
+   SET NOEXEC ON compila sin ejecutar los lotes siguientes (funciona igual en SSMS y en sqlcmd); al final se apaga.
+   Al agregar un incremental nuevo, actualiza aquí su Id en 01, 02 y 03 (lo comprueba B3_3_ScriptGuardTests). */
+IF OBJECT_ID(N'dbo.SchemaVersions', N'U') IS NOT NULL   -- anidado: en una BD nueva la tabla aún no existe
+BEGIN
+    IF EXISTS (SELECT 1 FROM dbo.SchemaVersions) AND NOT EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE Id = N'2026-12-16_012_F3-B3.3_agendar')
+    BEGIN
+        RAISERROR(N'Esta base de datos está en una versión anterior y los consolidados no la actualizan. No se ejecutó nada de este script; los errores que aparezcan después son solo de compilación. Aplica en orden los incrementales de scripts_db/historial/ que falten en dbo.SchemaVersions.', 16, 1);
+        SET NOEXEC ON;
+    END
+END
 GO
 
 /* ===== Datos iniciales ===== */
@@ -140,6 +156,20 @@ WHEN NOT MATCHED THEN INSERT (FromStatus, ToStatus, Permission, AllowSystem, Req
 WHEN NOT MATCHED BY SOURCE THEN DELETE;
 GO
 
+
+-- 5A: cómo enviar el comprobante mientras no hay bots. 7A: aviso de privacidad (texto del usuario, A-009). Vacíos.
+MERGE dbo.SiteSettings AS t
+USING (VALUES
+    (N'Payment.ReceiptInstructions', N'', N'Text', N'Pagos', N'Envío del comprobante', N'Cómo enviar el comprobante (p. ej., «Envíalo al WhatsApp 55… con tu código»). Vacío = texto general.', 6),
+    (N'Legal.PrivacyNotice',         N'', N'Text', N'Legal', N'Aviso de privacidad', N'Texto de /privacidad (un párrafo por línea). Vacío = «Aviso de privacidad en preparación».', 1)
+) AS s ([Key], Value, DataType, GroupName, Label, Description, SortOrder)
+ON t.[Key] = s.[Key]
+WHEN MATCHED THEN UPDATE SET DataType = s.DataType, GroupName = s.GroupName, Label = s.Label, Description = s.Description, SortOrder = s.SortOrder
+WHEN NOT MATCHED THEN INSERT ([Key], Value, DataType, GroupName, Label, Description, SortOrder)
+                      VALUES (s.[Key], s.Value, s.DataType, s.GroupName, s.Label, s.Description, s.SortOrder);
+GO
+
+
 /* ===== Registro de incrementales incluidos en los consolidados 01–03 (decisión B1.1) =====
    Agrega una fila por cada script de scripts_db/historial/ que estos consolidados ya reflejan. */
 MERGE dbo.SchemaVersions AS t
@@ -154,9 +184,20 @@ USING (VALUES
     (N'2026-12-16_008_F2-B2.7_admin_catalogo', N'B2.7', N'Administración del catálogo (1): versión de fila, mover y activar.'),
     (N'2026-12-16_009_F2-B2.7_admin_elementos_ofertas', N'B2.7', N'Administración del catálogo (2): elementos, promociones y paquetes.'),
     (N'2026-12-16_010_F3-B3.1_ventas', N'B3.1', N'Modelo de ventas: carritos, pedidos, estados, comprobantes, entregas y pagos.'),
-    (N'2026-12-16_011_F3-B3.2_carrito', N'B3.2', N'Carrito: precios vigentes, paquetes, combinación al iniciar sesión y limpieza de vencidos.')
+    (N'2026-12-16_011_F3-B3.2_carrito', N'B3.2', N'Carrito: precios vigentes, paquetes, combinación al iniciar sesión y limpieza de vencidos.'),
+    (N'2026-12-16_012_F3-B3.3_agendar', N'B3.3', N'Agendar pedido: vaciar lo pedido del carrito, pedidos recientes, comprobante y aviso de privacidad.')
 ) AS s (Id, Block, Description)
 ON t.Id = s.Id
 WHEN NOT MATCHED THEN
     INSERT (Id, Block, Description) VALUES (s.Id, s.Block, s.Description);
+GO
+
+-- Fin del script: apaga la protección de versión y, si se activó, repite el aviso al final (SSMS lo muestra como lo último).
+SET NOEXEC OFF;
+GO
+IF OBJECT_ID(N'dbo.SchemaVersions', N'U') IS NOT NULL
+BEGIN
+    IF EXISTS (SELECT 1 FROM dbo.SchemaVersions) AND NOT EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE Id = N'2026-12-16_012_F3-B3.3_agendar')
+        RAISERROR(N'No se aplicó nada: la base de datos está en una versión anterior. Aplica primero los incrementales que falten de scripts_db/historial/.', 16, 1);
+END
 GO

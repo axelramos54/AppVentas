@@ -1,0 +1,190 @@
+@model AppVentas.Web.Models.ViewModels.TicketViewModel
+@using AppVentas.Web.Infrastructure.Catalog
+@using AppVentas.Web.Infrastructure.Sales
+@* Ticket del cliente (F3/B3.3): código grande con copiar, estado, avance, cómo pagar, detalle y datos del pedido.
+   El enlace con su token es la única llave: se ofrece copiarlo o compartirlo y se recuerda en este navegador (4A).
+   Sin datos de transferencia capturados: «En breve te compartiremos los datos para transferir» (6A).
+   Telegram, WhatsApp y el pago en línea quedan como «Próximamente» (B6.4 y F8). Versión para imprimir con @media print. *@
+@{
+    var o = Model.Detail.Order;
+    var pay = Model.Payment;
+    var phoneTail = o.Phone.Length >= 4 ? o.Phone[^4..] : o.Phone;
+}
+
+<article class="av-ticket" data-av-ticket="@o.Code">
+    @if (Model.IsNew)
+    {
+        <div class="av-ticket-done" role="status">
+            <i class="bi bi-check-circle" aria-hidden="true"></i>
+            <div>
+                <p class="av-ticket-done-title">Agendamos tu pedido</p>
+                <p>Haz tu transferencia con los datos de abajo y guarda este enlace para consultar tu pedido.</p>
+            </div>
+        </div>
+    }
+
+    <header class="av-ticket-head">
+        <div>
+            <p class="av-eyebrow">Pedido · @Model.CreatedText</p>
+            <h1 class="av-ticket-code">
+                <span class="visually-hidden">Código </span><span data-av-ticket-code>@o.Code</span>
+                <button type="button" class="av-icon-action av-no-print" data-av-copy="@o.Code" data-av-copy-done="Código copiado" aria-label="Copiar código">
+                    <i class="bi bi-copy" aria-hidden="true"></i>
+                </button>
+            </h1>
+        </div>
+        <partial name="_AvStatus" model="Model.Badge" />
+    </header>
+
+    @if (Model.Step >= 0)
+    {
+        <ol class="av-ticket-steps" aria-label="Avance del pedido">
+            @for (var i = 0; i < OrderStatusBadge.Steps.Count; i++)
+            {
+                var state = i < Model.Step ? "is-done" : i == Model.Step ? "is-current" : null;
+                <li class="@state" aria-current="@(i == Model.Step ? "step" : null)"><span>@OrderStatusBadge.Steps[i].Label</span></li>
+            }
+        </ol>
+    }
+
+    <section class="av-ticket-link av-no-print" aria-labelledby="enlace-titulo">
+        <i class="bi bi-bookmark" aria-hidden="true"></i>
+        <div>
+            <h2 id="enlace-titulo">Guarda este enlace para consultar tu pedido</h2>
+            <p>Es la única forma de volver a verlo sin cuenta. Lo recordamos en este navegador.</p>
+            <div class="av-ticket-link-actions">
+                <button type="button" class="btn av-btn-secondary btn-sm" data-av-copy="@Model.AbsoluteUrl" data-av-copy-done="Enlace copiado">
+                    <i class="bi bi-link-45deg" aria-hidden="true"></i> Copiar enlace
+                </button>
+                <button type="button" class="btn av-btn-secondary btn-sm" data-av-share-link="@Model.AbsoluteUrl" data-av-share-title="Pedido @o.Code" hidden>
+                    <i class="bi bi-share" aria-hidden="true"></i> Compartir
+                </button>
+                <button type="button" class="btn av-btn-secondary btn-sm" data-av-print>
+                    <i class="bi bi-printer" aria-hidden="true"></i> Imprimir
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <div class="av-ticket-grid">
+        <div class="av-ticket-main">
+            @if (Model.AwaitingPayment)
+            {
+                <section class="av-ticket-card" aria-labelledby="pago-titulo" data-av-ticket-payment>
+                    <h2 id="pago-titulo">Cómo pagar</h2>
+                    @if (Model.RejectionReason is { } reason)
+                    {
+                        <p class="av-ticket-note"><i class="bi bi-info-circle" aria-hidden="true"></i> No pudimos validar tu comprobante: @reason</p>
+                    }
+                    <p class="av-ticket-amount"><span>Transfiere</span> <strong>@ItemCard.Money(o.Total)</strong></p>
+
+                    @if (pay.IsConfigured)
+                    {
+                        <dl class="av-ticket-data">
+                            <div><dt>Banco</dt><dd>@pay.Bank</dd></div>
+                            <div><dt>Titular</dt><dd>@pay.Beneficiary</dd></div>
+                            <div>
+                                <dt>CLABE</dt>
+                                <dd class="av-ticket-copyable">
+                                    <span class="av-mono">@PaymentInfo.GroupClabe(pay.Clabe!)</span>
+                                    <button type="button" class="av-icon-action av-no-print" data-av-copy="@(new string(pay.Clabe!.Where(char.IsDigit).ToArray()))" data-av-copy-done="CLABE copiada" aria-label="Copiar CLABE">
+                                        <i class="bi bi-copy" aria-hidden="true"></i>
+                                    </button>
+                                </dd>
+                            </div>
+                            @if (pay.Card is { } card)
+                            {
+                                <div>
+                                    <dt>Tarjeta</dt>
+                                    <dd class="av-ticket-copyable">
+                                        <span class="av-mono">@card</span>
+                                        <button type="button" class="av-icon-action av-no-print" data-av-copy="@(new string(card.Where(char.IsDigit).ToArray()))" data-av-copy-done="Tarjeta copiada" aria-label="Copiar tarjeta">
+                                            <i class="bi bi-copy" aria-hidden="true"></i>
+                                        </button>
+                                    </dd>
+                                </div>
+                            }
+                            <div><dt>Concepto</dt><dd>@o.Code</dd></div>
+                        </dl>
+                        <p class="av-ticket-note">@pay.Instructions</p>
+                    }
+                    else
+                    {
+                        <p class="av-ticket-note" data-av-payment-pending><i class="bi bi-clock" aria-hidden="true"></i> En breve te compartiremos los datos para transferir. Usa tu código <strong>@o.Code</strong> como concepto.</p>
+                    }
+
+                    <p class="av-ticket-note"><i class="bi bi-receipt" aria-hidden="true"></i> @(pay.ReceiptInstructions ?? PaymentInfo.DefaultReceiptInstructions)</p>
+
+                    <button type="button" class="btn av-btn-secondary w-100 av-no-print" disabled aria-describedby="pasarela-ticket">
+                        <i class="bi bi-credit-card" aria-hidden="true"></i> Pagar en línea <span class="av-soon">Próximamente</span>
+                    </button>
+                    <span class="visually-hidden" id="pasarela-ticket">El pago en línea llegará próximamente.</span>
+                </section>
+            }
+
+            <section class="av-ticket-card" aria-labelledby="detalle-titulo">
+                <h2 id="detalle-titulo">Detalle</h2>
+                <ul class="av-checkout-lines">
+                    @foreach (var line in Model.Detail.Lines)
+                    {
+                        <li>
+                            <div>
+                                <p class="av-checkout-line-name">@line.Name</p>
+                                @if (line.IsBundle)
+                                {
+                                    <p class="av-checkout-line-meta">@string.Join(" · ", Model.Detail.ComponentsOf(line.Id).Select(c => c.Name))</p>
+                                }
+                                else
+                                {
+                                    <p class="av-checkout-line-meta">@line.CategoryName@(line.PromotionName is { } promo ? $" · {promo}" : null)</p>
+                                }
+                            </div>
+                            <span class="av-checkout-line-price">
+                                @ItemCard.Money(line.UnitPrice)
+                                @if (line.NormalPrice > line.UnitPrice)
+                                {
+                                    <del class="av-price-was"><span class="visually-hidden">antes </span>@ItemCard.Money(line.NormalPrice)</del>
+                                }
+                            </span>
+                        </li>
+                    }
+                </ul>
+                <dl class="av-cart-totals">
+                    <div><dt>Subtotal</dt><dd>@ItemCard.Money(o.Subtotal)</dd></div>
+                    @if (o.Discount > 0)
+                    {
+                        <div class="is-discount"><dt>Descuentos</dt><dd>−@ItemCard.Money(o.Discount)</dd></div>
+                    }
+                    <div class="is-total"><dt>Total</dt><dd>@ItemCard.Money(o.Total)</dd></div>
+                </dl>
+            </section>
+        </div>
+
+        <div class="av-ticket-side">
+            <section class="av-ticket-card" aria-labelledby="datos-titulo">
+                <h2 id="datos-titulo">Tus datos</h2>
+                <dl class="av-ticket-data">
+                    <div><dt>Nombre</dt><dd>@o.CustomerName</dd></div>
+                    <div><dt>Teléfono</dt><dd>•••• @phoneTail</dd></div>
+                    @if (o.Email is { } email)
+                    {
+                        <div><dt>Correo</dt><dd>@email</dd></div>
+                    }
+                    @if (o.Notes is { } notes)
+                    {
+                        <div><dt>Notas</dt><dd>@notes</dd></div>
+                    }
+                </dl>
+            </section>
+
+            <section class="av-ticket-card av-no-print" aria-labelledby="avisos-titulo">
+                <h2 id="avisos-titulo">Recibe avisos</h2>
+                <p class="av-ticket-note">Pronto podrás recibir tu ticket y tus entregas por mensaje.</p>
+                <button type="button" class="btn av-btn-secondary w-100" disabled><i class="bi bi-telegram" aria-hidden="true"></i> <span class="av-btn-label">Recibir en Telegram</span> <span class="av-soon">Próximamente</span></button>
+                <button type="button" class="btn av-btn-secondary w-100" disabled><i class="bi bi-whatsapp" aria-hidden="true"></i> <span class="av-btn-label">Recibir en WhatsApp</span> <span class="av-soon">Próximamente</span></button>
+            </section>
+        </div>
+    </div>
+
+    <p class="av-ticket-print-link">Consulta tu pedido en: @Model.AbsoluteUrl</p>
+</article>

@@ -1178,3 +1178,133 @@
 - **Archivos:** `memoria/03_pasos.md`, `memoria/02_cambios.md`.
 - **BD:** —
 - **Commit:** `[F3/B3.2] Carrito`
+
+### 2026-12-16 10:30 · F3 · B3.3 · Decisión
+- **Qué:** reglas para agendar el pedido y el ticket. El usuario eligió A en todas:
+  1. **A** — formulario en una página propia `/carrito/agendar` (paso 2 de 2) con el resumen al lado.
+  2. **A** — al crear el pedido se vacía el carrito (lo pedido).
+  3. **A** — si el total cambió desde que se vio el carrito, no se crea el pedido: se avisa y se muestra el total nuevo para confirmar.
+  4. **A** — una cookie funcional recuerda los últimos 5 tickets del navegador; `/carrito` y el inicio muestran «Tus pedidos recientes».
+  5. **A** — el ticket muestra un texto configurable para enviar el comprobante (vacío en el repositorio; el admin lo registra a mano, B3.1).
+  6. **A** — sin datos de transferencia, el ticket dice «En breve te compartiremos los datos para transferir» y un check de `/dev` avisa.
+  7. **A** — nota breve de privacidad con enlace a `/privacidad`, cuyo texto configurable proporciona el usuario (A-009); vacío: «Aviso de privacidad en preparación».
+- **Archivos:** `memoria/02_cambios.md`.
+- **BD:** —
+- **Commit:** `[F3/B3.3] Agendar pedido y ticket`
+
+### 2026-12-16 12:50 · F3 · B3.3 · Agendar pedido y ticket
+- **Qué:** del carrito al ticket, con las decisiones 1A–7A.
+  - `/carrito/agendar` (paso 2 de 2):
+    - campos: nombre, teléfono (+52, 10 dígitos), correo opcional y notas;
+    - validación por campo y token antifalsificación;
+    - campo trampa invisible;
+    - límite de 20 envíos por IP cada 10 minutos y de 5 pedidos creados por IP cada 10 minutos;
+    - el botón se desactiva al enviar, y el mismo formulario (RequestId) devuelve el mismo pedido aunque llegue dos veces.
+  - **Total cambiado (3A):** si cambió desde que se abrió el formulario, no se crea el pedido; se avisa con el total nuevo y se confirma con «Confirmar con el total nuevo».
+  - **Carrito (2A):** al crear el pedido se quitan del carrito solo las líneas pedidas.
+  - **Con sesión:** el pedido se asocia a la cuenta y se prellena el teléfono. El nombre no, porque la cuenta aún no lo guarda (llega con el perfil en B4.2).
+  - **Ticket `/pedido/{código}?t={token}`:**
+    - código grande con botón para copiarlo, insignia de estado y línea de avance;
+    - «Guarda este enlace…» con Copiar enlace, Compartir (si el dispositivo lo permite) e Imprimir;
+    - cómo pagar: monto, banco, titular, CLABE agrupada con botón para copiarla, tarjeta opcional y concepto = código;
+    - sin datos capturados: «En breve te compartiremos los datos para transferir» (6A);
+    - envío del comprobante con texto configurable (5A);
+    - detalle con promociones y paquetes, y tus datos con el teléfono enmascarado;
+    - Telegram, WhatsApp y pago en línea como «Próximamente»;
+    - versión para imprimir (`@media print`);
+    - seguridad: sin el token correcto, 404; `no-store`, `Referrer-Policy: no-referrer` y `noindex`; los logs y la analítica nunca guardan el token.
+  - **Pedidos recientes (4A):** cookie funcional `av_orders` (HttpOnly, 1 año) con los últimos 5 tickets del navegador; «Tus pedidos recientes» aparece en el inicio y en `/carrito`, y solo se muestra lo que coincide en código y token.
+  - **`/privacidad` (7A, A-009):** muestra el texto configurable `Legal.PrivacyNotice`; vacío dice «Aviso de privacidad en preparación». Hay una nota breve bajo el botón de agendar.
+  - **Aviso al panel:** queda preparado (`IOrderNotifier`, vacío hasta B3.5). El evento `Sales.OrderCreated` se registra en el log y `OrderCreated` en la analítica.
+  - **Ayudas genéricas en `site.js`:** `data-av-copy`, `data-av-share-link`, `data-av-print` y `data-av-once`.
+- **Detalles internos decididos:**
+  - el teléfono del ticket se muestra enmascarado (•••• últimos 4);
+  - en móvil, la línea de avance muestra solo la etapa actual;
+  - el código del pedido en minúsculas también abre el ticket.
+- **Archivos:**
+  - `scripts_db/historial/2026-12-16_012_F3-B3.3_agendar.sql`, `scripts_db/01`–`03`;
+  - `Infrastructure/Sales/CheckoutService.cs` (nuevo), `OrderService.cs`, `SalesServiceCollectionExtensions.cs`, `Infrastructure/Settings/SiteSettingsService.cs`;
+  - `Data/Repositories/CartRepository.cs` y `SalesRepository.cs`, `Models/Dtos/SalesDtos.cs`, `Models/ViewModels/CheckoutViewModels.cs` (nuevo);
+  - `Controllers/CartController.cs`, `TicketController.cs` (nuevo), `PrivacyController.cs` (nuevo), `ViewComponents/RecentOrdersViewComponent.cs` (nuevo);
+  - `Views/Cart/Checkout.cshtml`, `Views/Cart/Index.cshtml`, `Views/Ticket/Index.cshtml`, `Views/Privacy/Index.cshtml`, `Views/Shared/Components/RecentOrders/Default.cshtml`, `Views/Home/Index.cshtml`;
+  - `wwwroot/js/site.js`, `wwwroot/css/site.css`;
+  - `Infrastructure/DevChecks/B3_3_CheckoutChecks.cs` (nuevo), `DevCatalog.cs`;
+  - pruebas `Unit/B3_3_CheckoutUnitTests.cs` e `Integration/B3_3_CheckoutTests.cs`;
+  - `memoria/04_avisos.md` (A-009 y A-017).
+- **BD:**
+  - procedimientos `sales.usp_Cart_RemoveLines` y `sales.usp_Orders_GetRecent`;
+  - ajustes `Payment.ReceiptInstructions` y `Legal.PrivacyNotice`, vacíos;
+  - fila 012 en SchemaVersions;
+  - aplicado en AppVentas y AppVentas_Test; `recrear-bd` OK con 12 versiones.
+- **Pruebas:**
+  - checks B3.3: «Del carrito al ticket» Ok; «Datos para el cliente» en aviso, porque faltan los datos reales;
+  - B3.1 y B3.2 siguen en Ok;
+  - 508/508 pruebas;
+  - en el navegador: escritorio, móvil, claro y oscuro, validación, total cambiado, doble clic (un solo pedido en la BD) y 404 sin token.
+  - La impresión solo se revisó por sus reglas CSS, no en la vista previa de impresión.
+- **Commit:** `[F3/B3.3] Agendar pedido y ticket`
+
+### 2026-12-16 13:40 · F3 · B3.3 · Protección de versión en los consolidados
+- **Qué:** el usuario corrió `02_procedimientos.sql` sobre la BD del hosting, que está en 007 (A-017), y salieron errores `Invalid column name 'RowVer'`. Los consolidados no agregan columnas a tablas que ya existen. Lo reproduje en una BD armada con 001–007. Aplicando 008–012 queda igual que una BD nueva: 12 versiones, 7 columnas `RowVer` y 81 procedimientos.
+- **Prevención** (decisión del usuario: opción A): al inicio de `01`, `02` y `03` hay una protección de versión.
+  - Si `dbo.SchemaVersions` tiene registros pero le falta el último incremental, avisa y activa `SET NOEXEC ON`, así que no se ejecuta nada más.
+  - Al final del script, `SET NOEXEC OFF` la apaga y el aviso se repite para que sea lo último que se lea en SSMS.
+  - En SSMS pueden aparecer errores de compilación después del aviso; el mensaje aclara que no cambiaron nada.
+  - Con `sqlcmd -b` termina con código 1.
+  - **Al agregar un incremental nuevo** hay que actualizar su Id en la protección de `01`, `02` y `03`. Lo comprueba `B3_3_ScriptGuardTests`.
+- **Archivos:** `scripts_db/01_base_de_datos.sql`, `02_procedimientos.sql`, `03_datos_iniciales.sql`, `tests/AppVentas.Tests/Unit/B3_3_ScriptGuardTests.cs` (nuevo), `memoria/04_avisos.md` (A-017).
+- **BD:** — (sin cambios de esquema).
+- **Pruebas:**
+  - BD nueva: `recrear-bd` OK.
+  - BD al día: `01`–`03` terminan con código 0.
+  - BD vieja (001–007): los tres scripts avisan y no cambian ningún objeto; con `-b` terminan con código 1. Después de aplicar 008–012, `01`–`03` terminan con código 0.
+  - 511/511 pruebas.
+- **Commit:** `[F3/B3.3] Agendar pedido y ticket`
+
+### 2026-12-16 13:15 · F3 · B3.3 · Arranque con `dotnet watch`: tiempo de espera de SQL y recarga por logs
+- **Qué:** el usuario reportó tres cosas en consola al arrancar con `dotnet watch run --launch-profile https`:
+  1. **Tiempo de espera de SQL Server** (13:03:29) en el «protocolo de enlace previo al inicio de sesión»: falló el usuario inicial, la configuración y el inicio. El servicio estaba encendido y el log de SQL Server no tiene errores a esa hora. Minutos después la misma app respondió con 200 en `/`, `/servicios` y `/carrito`. Causa probable: SQL Server Express saturado por mis pruebas en paralelo (recrear `AppVentas_Test`, 511 pruebas y crear y borrar BD temporales). Sin cambios de código. Si se repite sin pruebas corriendo, se investiga.
+  2. **`dotnet watch` recargaba el proyecto** cada vez que la app escribía en `almacen/logs`. Se agregó `<Watch Remove="almacen\**" />` al proyecto web; `almacen/` guarda datos en ejecución (logs, llaves e imágenes).
+  3. **NU1903:** `Microsoft.Bcl.Cryptography` 10.0.15 (vulnerabilidad alta, GHSA-jhxf-6qff-p2jg / CVE-2026-128145, denegación de servicio). Llega como dependencia de `Microsoft.Data.SqlClient` 8.0.0 y la corrige la 10.0.16. El runtime local ya es 10.0.16. Fijar el paquete requiere la aprobación del usuario (regla 7).
+- **Archivos:** `src/AppVentas.Web/AppVentas.Web.csproj`.
+- **BD:** —
+- **Pruebas:** la app del usuario responde 200 en inicio, servicios y carrito, y 404 en un ticket inexistente. El ajuste de `watch` se verifica cuando el usuario reinicie su `dotnet watch`; el mío no pudo compilar porque el suyo tenía bloqueado `bin\Debug`.
+- **Commit:** `[F3/B3.3] Agendar pedido y ticket`
+
+### 2026-12-16 13:35 · F3 · B3.3 · Checks con tiempo agotado y lentitud de SQL Server local
+- **Qué:** en `/dev/probar`, `CatalogOffersAdminRulesCheck` (B2.7) quedó registrado como excepción grave: «SqlException: … Operación cancelada por el usuario».
+  - **Causa en el código** (B1.2/B1.3, corregido con la aprobación del usuario: «vamos a arreglar los siguientes errores»): al vencer el límite de 10 s, SqlClient lanza `SqlException` en lugar de `OperationCanceledException`, y el runner lo trataba como error del check. Ahora cualquier excepción tras vencer el límite da «Se agotó el tiempo (10 s)», con una advertencia en consola y sin registro en `logs.ErrorLogs`.
+  - **Causa de fondo** (del entorno, no del código): SQL Server Express se congela a ratos.
+    - En una ronda completa de checks contra `AppVentas`, checks de menos de 1 s tardaron 10–17 s.
+    - Esperas acumuladas: `THREADPOOL` (hasta 57 s) y `MEMORY_ALLOCATION_EXT` (hasta 62 s).
+    - El equipo tiene 7.8 GB de RAM con ~770 MB libres; Windows deja a SQL Server en 274 MB comprometidos y 160 MB de memoria en uso.
+    - Ambas BD tienen `AUTO_CLOSE` activado.
+    - Esto explica también el tiempo de espera de conexión de las 13:03.
+  - **Pendiente de decisión:** ajustes del SQL Server local.
+- **Archivos:** `Infrastructure/DevChecks/DevCheckRunner.cs`, `tests/AppVentas.Tests/Unit/B3_3_DevCheckTimeoutTests.cs` (nuevo).
+- **BD:** —
+- **Pruebas:** la prueba nueva y las de B1.2 y B1.3: 95/95.
+- **Commit:** `[F3/B3.3] Agendar pedido y ticket`
+
+### 2026-12-16 13:50 · F3 · B3.3 · Ajustes del SQL Server local (aprobados: «Sí, aplícalos»)
+- **Qué:**
+  1. **`AUTO_CLOSE OFF`** en `AppVentas` y `AppVentas_Test`. `00_crear_bd.sql` lo aplica al crear la BD y también a una BD que ya existía (re-ejecutable); `recrear-bd` lo deja apagado. No aplica al hosting (allí no se ejecuta `00`, A-010).
+  2. **`min server memory (MB)` = 512** en la instancia local `.\SQLEXPRESS` (antes 0). Así Windows no deja a SQL Server con menos memoria cuando el equipo anda escaso de RAM. Se revierte con `sp_configure 'min server memory (MB)', 0; RECONFIGURE;`. También quedó activo `show advanced options` = 1, que solo muestra opciones avanzadas.
+- **Archivos:** `scripts_db/00_crear_bd.sql`.
+- **BD:** configuración de la instancia local y opción de BD (sin cambios de esquema).
+- **Pruebas:**
+  - 3 rondas completas de checks contra `AppVentas`: 48 Ok, 2 en aviso y 0 fallas en cada una. El check más lento tardó 0.7 s, contra 10–17 s antes.
+  - 512/512 pruebas.
+  - Con ~700 MB de RAM libre en el equipo pueden volver congelamientos ocasionales: cerrar apps ayuda.
+- **Commit:** `[F3/B3.3] Agendar pedido y ticket`
+
+### 2026-12-16 14:00 · F3 · B3.3 · Cierre
+- **Qué:** el usuario confirmó el cierre de B3.3 («Sí, cierra B3.3»). T3.3.1–T3.3.6 marcadas en Pasos; «Estado actual» → B3.4 (Gestión de pedidos, admin).
+- **Pendientes que siguen:**
+  - capturar los datos de transferencia, el envío del comprobante y el aviso de privacidad (check «Datos para el cliente», A-009);
+  - aplicar en el hosting los incrementales 008–012 (A-017);
+  - decidir si se fija `Microsoft.Bcl.Cryptography` 10.0.16 (aviso NU1903).
+- **Archivos:** `memoria/03_pasos.md`, `memoria/02_cambios.md`.
+- **BD:** —
+- **Pruebas:** 512/512; checks de B3.3 en Ok, salvo «Datos para el cliente», en aviso esperado.
+- **Commit:** `[F3/B3.3] Agendar pedido y ticket`

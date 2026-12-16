@@ -11,6 +11,9 @@ public static class SalesServiceCollectionExtensions
     public const string CartRateLimitPolicy = "cart";
     public const int CartRateLimitPerMinute = 60;
 
+    /// <summary>Envíos del formulario de agendar por IP (B3.3): 20 cada 10 minutos (los pedidos creados se limitan aparte, 5).</summary>
+    public const string CheckoutRateLimitPolicy = "checkout";
+
     public static IServiceCollection AddSales(this IServiceCollection services, IConfiguration configuration, IWebHostEnvironment environment)
     {
         services.AddAppDataProtection(configuration, environment);
@@ -23,11 +26,19 @@ public static class SalesServiceCollectionExtensions
         services.AddSingleton<CartIdentity>();
         services.AddScoped<ICartRepository, CartRepository>();
         services.AddScoped<ICartService, CartService>();
+        services.AddSingleton<RecentTickets>();
+        services.AddSingleton<IOrderNotifier, NullOrderNotifier>(); // B3.5: SignalR
+        services.AddScoped<ICheckoutService, CheckoutService>();
         services.Configure<RateLimiterOptions>(options =>
             options.AddPolicy(CartRateLimitPolicy, context =>
                 RateLimitPartition.GetFixedWindowLimiter(
                     context.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
                     _ => new FixedWindowRateLimiterOptions { PermitLimit = CartRateLimitPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 })));
+        services.Configure<RateLimiterOptions>(options =>
+            options.AddPolicy(CheckoutRateLimitPolicy, context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    context.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
+                    _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 })));
         return services;
     }
 }

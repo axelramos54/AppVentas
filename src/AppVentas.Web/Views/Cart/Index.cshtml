@@ -147,11 +147,14 @@
                     <p class="av-cart-warning" role="status"><i class="bi bi-info-circle" aria-hidden="true"></i> Quita lo que ya no está disponible para continuar.</p>
                 }
 
-                @* «Agendar pedido» llega en B3.3. *@
-                <button type="button" class="btn btn-primary btn-lg av-cart-checkout" data-av-toast="Disponible pronto"
-                        @(Model.CanCheckout ? null : "disabled")>
-                    Agendar pedido
-                </button>
+                @if (Model.CanCheckout)
+                {
+                    <a class="btn btn-primary btn-lg av-cart-checkout" href="/carrito/agendar" data-av-cart-checkout>Agendar pedido</a>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-primary btn-lg av-cart-checkout" disabled data-av-cart-checkout>Agendar pedido</button>
+                }
                 <button type="button" class="btn av-btn-secondary av-cart-gateway" disabled aria-describedby="pasarela-nota">
                     <i class="bi bi-credit-card" aria-hidden="true"></i> Pagar en línea
                 </button>
@@ -159,4 +162,6 @@
             </aside>
         </div>
     }
+
+    @await Component.InvokeAsync("RecentOrders")
 </section>

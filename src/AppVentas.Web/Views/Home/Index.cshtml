@@ -13,6 +13,8 @@
     <a class="btn btn-primary btn-lg px-4" href="/servicios">@Model.ButtonText</a>
 </section>
 
+@await Component.InvokeAsync("RecentOrders")
+
 @foreach (var shelf in Model.Shelves)
 {
     var id = $"estante-{shelf.Category.Slug}";

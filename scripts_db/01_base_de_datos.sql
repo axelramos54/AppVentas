@@ -1,4 +1,4 @@
-/* 01_base_de_datos.sql · F0/B0.3 · 2026-12-06 · actualizado F3/B3.2 · 2026-12-16
+/* 01_base_de_datos.sql · F0/B0.3 · 2026-12-06 · actualizado F3/B3.3 · 2026-12-16
    Estado consolidado más reciente de esquemas, tablas e índices.
    Se ejecuta conectado a la BD de destino (sqlcmd -d). No menciona el nombre de la BD.
    Re-ejecutable: IF OBJECT_ID(...) IS NULL / IF NOT EXISTS. */
@@ -6,6 +6,22 @@
 SET NOCOUNT ON;
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;   -- sqlcmd lo deja en OFF; los índices filtrados y los SPs que escriben en sus tablas lo requieren (B1.3)
+GO
+
+/* ===== Protección de versión (F3/B3.3) =====
+   Los consolidados crean una BD desde cero (o vuelven a aplicarse sobre una que ya está al día). Sobre una BD que
+   ya existe en una versión anterior NO la actualizan (no agregan columnas a tablas existentes) y dejarían errores a medias.
+   Si dbo.SchemaVersions ya tiene registros pero le falta el último incremental, avisa y no ejecuta nada más del script:
+   SET NOEXEC ON compila sin ejecutar los lotes siguientes (funciona igual en SSMS y en sqlcmd); al final se apaga.
+   Al agregar un incremental nuevo, actualiza aquí su Id en 01, 02 y 03 (lo comprueba B3_3_ScriptGuardTests). */
+IF OBJECT_ID(N'dbo.SchemaVersions', N'U') IS NOT NULL   -- anidado: en una BD nueva la tabla aún no existe
+BEGIN
+    IF EXISTS (SELECT 1 FROM dbo.SchemaVersions) AND NOT EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE Id = N'2026-12-16_012_F3-B3.3_agendar')
+    BEGIN
+        RAISERROR(N'Esta base de datos está en una versión anterior y los consolidados no la actualizan. No se ejecutó nada de este script; los errores que aparezcan después son solo de compilación. Aplica en orden los incrementales de scripts_db/historial/ que falten en dbo.SchemaVersions.', 16, 1);
+        SET NOEXEC ON;
+    END
+END
 GO
 
 /* ===== Esquemas (B1.1) ===== */
@@ -665,5 +681,15 @@ BEGIN
         CONSTRAINT UQ_Payments_Reference UNIQUE (Provider, ProviderReference)
     );
     CREATE INDEX IX_Payments_OrderId ON sales.Payments (OrderId);
+END
+GO
+
+-- Fin del script: apaga la protección de versión y, si se activó, repite el aviso al final (SSMS lo muestra como lo último).
+SET NOEXEC OFF;
+GO
+IF OBJECT_ID(N'dbo.SchemaVersions', N'U') IS NOT NULL
+BEGIN
+    IF EXISTS (SELECT 1 FROM dbo.SchemaVersions) AND NOT EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE Id = N'2026-12-16_012_F3-B3.3_agendar')
+        RAISERROR(N'No se aplicó nada: la base de datos está en una versión anterior. Aplica primero los incrementales que falten de scripts_db/historial/.', 16, 1);
 END
 GO

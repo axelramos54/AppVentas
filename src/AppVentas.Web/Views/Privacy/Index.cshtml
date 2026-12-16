@@ -1,0 +1,20 @@
+@model AppVentas.Web.Models.ViewModels.PrivacyViewModel
+@* Aviso de privacidad (F3/B3.3, 7A; A-009): el texto lo proporciona el usuario en el ajuste Legal.PrivacyNotice. *@
+
+<article class="av-legal">
+    <h1>Aviso de privacidad</h1>
+    @if (Model.IsPending)
+    {
+        <div class="av-empty">
+            <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+            <p>Aviso de privacidad en preparación.</p>
+        </div>
+    }
+    else
+    {
+        @foreach (var paragraph in Model.Paragraphs)
+        {
+            <p>@paragraph</p>
+        }
+    }
+</article>

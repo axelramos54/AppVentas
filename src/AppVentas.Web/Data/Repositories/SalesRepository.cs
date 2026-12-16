@@ -17,6 +17,7 @@ public interface ISalesRepository
     Task<Result<int>> AddReceiptAsync(int orderId, ReceiptInput receipt, int? userId, CancellationToken ct);
     Task<Result<int>> SaveDeliveryAsync(int orderItemId, string deliveryType, string value, bool isProtected, string? fileName, int? userId, CancellationToken ct);
     Task<Result> SetAccessTokenAsync(int orderId, byte[] accessTokenHash, int? userId, CancellationToken ct);
+    Task<Result<IReadOnlyList<RecentOrderDto>>> GetRecentAsync(IReadOnlyList<(string Code, byte[] Hash)> tickets, CancellationToken ct); // B3.3
 }
 
 public sealed class SalesRepository(ISqlConnectionFactory connectionFactory) : RepositoryBase(connectionFactory), ISalesRepository
@@ -103,4 +104,10 @@ public sealed class SalesRepository(ISqlConnectionFactory connectionFactory) : R
 
     public async Task<Result> SetAccessTokenAsync(int orderId, byte[] accessTokenHash, int? userId, CancellationToken ct) =>
         await QuerySingleOrDefaultAsync<int>("sales.usp_Orders_SetAccessToken", new { OrderId = orderId, AccessTokenHash = accessTokenHash, UserId = userId }, ct);
+
+    public Task<Result<IReadOnlyList<RecentOrderDto>>> GetRecentAsync(IReadOnlyList<(string Code, byte[] Hash)> tickets, CancellationToken ct) =>
+        QueryAsync<RecentOrderDto>("sales.usp_Orders_GetRecent", new
+        {
+            Tickets = JsonSerializer.Serialize(tickets.Select(t => new { code = t.Code, hash = Convert.ToHexString(t.Hash) })),
+        }, ct);
 }

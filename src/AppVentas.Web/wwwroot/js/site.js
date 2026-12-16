@@ -222,3 +222,75 @@ document.addEventListener('click', (event) => {
 
 setupReveal();
 setupShelves();
+
+// ===== B3.3 · Copiar, compartir, imprimir y envío único =====
+// [data-av-copy="texto"] copia al portapapeles (data-av-copy-done = mensaje del toast).
+// [data-av-share-link="url"] se muestra solo si el dispositivo puede compartir.
+// [data-av-print] abre la impresión. [data-av-once="Texto…"] desactiva el botón de su formulario al enviarlo.
+async function copyText(text) {
+    try {
+        await navigator.clipboard.writeText(text);
+        return true;
+    } catch {
+        const area = Object.assign(document.createElement('textarea'), { value: text, readOnly: true });
+        area.style.cssText = 'position:fixed;opacity:0';
+        document.body.append(area);
+        area.select();
+        const ok = document.execCommand('copy');
+        area.remove();
+        return ok;
+    }
+}
+
+for (const share of document.querySelectorAll('[data-av-share-link]')) {
+    if (navigator.share) share.hidden = false;
+}
+
+document.addEventListener('click', async (event) => {
+    const copy = event.target.closest('[data-av-copy]');
+    if (copy) {
+        const ok = await copyText(copy.dataset.avCopy);
+        toast(ok ? (copy.dataset.avCopyDone ?? 'Copiado') : 'No se pudo copiar', { icon: ok ? 'bi-check-circle' : 'bi-exclamation-circle' });
+        return;
+    }
+
+    const share = event.target.closest('[data-av-share-link]');
+    if (share) {
+        try {
+            await navigator.share({ title: share.dataset.avShareTitle, url: share.dataset.avShareLink });
+        } catch { /* cancelado */ }
+        return;
+    }
+
+    if (event.target.closest('[data-av-print]')) {
+        window.print();
+    }
+});
+
+document.addEventListener('submit', (event) => {
+    const button = event.target.querySelector('[data-av-once]');
+    if (!button || event.defaultPrevented) return;
+    if (event.target.dataset.avSubmitting) {
+        event.preventDefault(); // segundo clic: el primero ya va en camino
+        return;
+    }
+    event.target.dataset.avSubmitting = '1';
+    button.setAttribute('aria-disabled', 'true');
+    button.classList.add('is-busy');
+    button.dataset.avOnceText = button.textContent;
+    button.textContent = button.dataset.avOnce;
+});
+
+// Al volver con «Atrás» (bfcache), el formulario se puede enviar otra vez.
+window.addEventListener('pageshow', (event) => {
+    if (!event.persisted) return;
+    for (const form of document.querySelectorAll('form[data-av-submitting]')) {
+        delete form.dataset.avSubmitting;
+        const button = form.querySelector('[data-av-once]');
+        if (button?.dataset.avOnceText) {
+            button.textContent = button.dataset.avOnceText;
+            button.classList.remove('is-busy');
+            button.removeAttribute('aria-disabled');
+        }
+    }
+});

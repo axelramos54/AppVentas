@@ -1,10 +1,26 @@
-/* 02_procedimientos.sql · F0/B0.3 · 2026-12-06 · actualizado F3/B3.2 · 2026-12-16
+/* 02_procedimientos.sql · F0/B0.3 · 2026-12-06 · actualizado F3/B3.3 · 2026-12-16
    Estado consolidado más reciente de todos los procedimientos almacenados y funciones.
    Re-ejecutable: CREATE OR ALTER PROCEDURE. */
 
 SET NOCOUNT ON;
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;   -- sqlcmd lo deja en OFF; los índices filtrados y los SPs que escriben en sus tablas lo requieren (B1.3)
+GO
+
+/* ===== Protección de versión (F3/B3.3) =====
+   Los consolidados crean una BD desde cero (o vuelven a aplicarse sobre una que ya está al día). Sobre una BD que
+   ya existe en una versión anterior NO la actualizan (no agregan columnas a tablas existentes) y dejarían errores a medias.
+   Si dbo.SchemaVersions ya tiene registros pero le falta el último incremental, avisa y no ejecuta nada más del script:
+   SET NOEXEC ON compila sin ejecutar los lotes siguientes (funciona igual en SSMS y en sqlcmd); al final se apaga.
+   Al agregar un incremental nuevo, actualiza aquí su Id en 01, 02 y 03 (lo comprueba B3_3_ScriptGuardTests). */
+IF OBJECT_ID(N'dbo.SchemaVersions', N'U') IS NOT NULL   -- anidado: en una BD nueva la tabla aún no existe
+BEGIN
+    IF EXISTS (SELECT 1 FROM dbo.SchemaVersions) AND NOT EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE Id = N'2026-12-16_012_F3-B3.3_agendar')
+    BEGIN
+        RAISERROR(N'Esta base de datos está en una versión anterior y los consolidados no la actualizan. No se ejecutó nada de este script; los errores que aparezcan después son solo de compilación. Aplica en orden los incrementales de scripts_db/historial/ que falten en dbo.SchemaVersions.', 16, 1);
+        SET NOEXEC ON;
+    END
+END
 GO
 
 /* ===== dbo: sistema ===== */
@@ -2536,5 +2552,59 @@ BEGIN
     END
 
     SELECT COUNT(*) AS Lines FROM sales.CartItems ci JOIN sales.Carts c ON c.Id = ci.CartId WHERE c.UserId = @UserId;
+END
+GO
+
+
+/* ===== sales: agendar pedido (F3/B3.3) ===== */
+
+/* sales.usp_Cart_RemoveLines · F3/B3.3 · 2026-12-16
+   Quita del carrito las líneas indicadas (JSON [1,2,3]) que sigan en él; lo agregado después se conserva. Devuelve las líneas restantes. */
+CREATE OR ALTER PROCEDURE sales.usp_Cart_RemoveLines
+    @AnonymousId UNIQUEIDENTIFIER = NULL,
+    @UserId      INT = NULL,
+    @CartItemIds NVARCHAR(MAX)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @CartItemIds IS NULL OR ISJSON(@CartItemIds) = 0 THROW 50002, N'Líneas no válidas.', 1;
+    DECLARE @Now DATETIME2(3) = SYSUTCDATETIME();
+    DECLARE @CartId INT = (SELECT Id FROM sales.tvf_CartOf(@AnonymousId, @UserId, @Now));
+
+    DELETE FROM sales.CartItems
+    WHERE CartId = @CartId AND Id IN (SELECT TRY_CAST(value AS INT) FROM OPENJSON(@CartItemIds));
+    UPDATE sales.Carts SET UpdatedAt = @Now WHERE Id = @CartId;
+
+    SELECT COUNT(*) AS Lines FROM sales.CartItems WHERE CartId = @CartId;
+END
+GO
+
+/* sales.usp_Orders_GetRecent · F3/B3.3 · 2026-12-16
+   Pedidos recordados en un navegador (4A): JSON [{"code":"AV-2612-7K4Q","hash":"<64 hex>"}], hasta 5.
+   Solo devuelve los que coinciden en código y hash del token (sin el token no se ve nada). */
+CREATE OR ALTER PROCEDURE sales.usp_Orders_GetRecent
+    @Tickets NVARCHAR(MAX)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @Tickets IS NULL OR ISJSON(@Tickets) = 0 THROW 50002, N'Tickets no válidos.', 1;
+
+    SELECT o.Code, o.Status, s.Name AS StatusName, o.Total, o.CreatedAt
+    FROM (SELECT TOP (5) JSON_VALUE(value, N'$.code') AS Code,
+                 TRY_CONVERT(BINARY(32), JSON_VALUE(value, N'$.hash'), 2) AS TokenHash
+          FROM OPENJSON(@Tickets)) t
+    JOIN sales.Orders o ON o.Code = t.Code AND o.AccessTokenHash = t.TokenHash AND o.IsDeleted = 0
+    JOIN sales.OrderStatuses s ON s.Code = o.Status
+    ORDER BY o.CreatedAt DESC;
+END
+GO
+
+-- Fin del script: apaga la protección de versión y, si se activó, repite el aviso al final (SSMS lo muestra como lo último).
+SET NOEXEC OFF;
+GO
+IF OBJECT_ID(N'dbo.SchemaVersions', N'U') IS NOT NULL
+BEGIN
+    IF EXISTS (SELECT 1 FROM dbo.SchemaVersions) AND NOT EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE Id = N'2026-12-16_012_F3-B3.3_agendar')
+        RAISERROR(N'No se aplicó nada: la base de datos está en una versión anterior. Aplica primero los incrementales que falten de scripts_db/historial/.', 16, 1);
 END
 GO

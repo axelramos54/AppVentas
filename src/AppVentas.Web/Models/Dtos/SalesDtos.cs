@@ -116,3 +116,13 @@ public sealed class DeliveryDto
     public DateTime CreatedAt { get; init; }
     public DateTime? UpdatedAt { get; init; }
 }
+
+/// <summary>Pedido recordado en el navegador (sales.usp_Orders_GetRecent). F3/B3.3.</summary>
+public sealed class RecentOrderDto
+{
+    public string Code { get; init; } = "";
+    public string Status { get; init; } = "";
+    public string StatusName { get; init; } = "";
+    public decimal Total { get; init; }
+    public DateTime CreatedAt { get; init; }
+}

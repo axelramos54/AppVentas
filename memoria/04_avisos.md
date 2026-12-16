@@ -89,6 +89,7 @@
 - **Detalle:** el sitio recopila datos personales (nombre, teléfono, correo). En México normalmente se requiere un aviso de privacidad. Claude Code **no redacta textos legales**: deja la página y el texto configurable.
 - **Revisar en:** B4.1.
 - **Acción requerida:** el **usuario** proporciona el texto.
+- **Nota (2026-12-16, B3.3):** ya existe `/privacidad` con el texto configurable `Legal.PrivacyNotice` (vacío = «Aviso de privacidad en preparación») y la nota breve bajo el formulario de agendar (decisión 7A). Sigue abierto hasta que el usuario capture el texto; se revisa en B4.1.
 
 ### A-010 · Scripts en la base de datos del hosting
 - **Estado:** Abierto
@@ -133,6 +134,8 @@
 - **Nota (2026-12-16, B2.7):** el usuario consultó `SchemaVersions` del hosting: tiene `001`–`007` (002–005 aplicados el 2026-12-16 01:13; 006 y 007 a las 04:58). Le faltan `2026-12-16_008_F2-B2.7_admin_catalogo.sql` y `2026-12-16_009_F2-B2.7_admin_elementos_ofertas.sql`, en ese orden.
 - **Nota (2026-12-16, B3.1):** se suma `2026-12-16_010_F3-B3.1_ventas.sql`. Faltan 008, 009 y 010, en ese orden.
 - **Nota (2026-12-16, B3.2):** se suma `2026-12-16_011_F3-B3.2_carrito.sql`. Faltan 008, 009, 010 y 011, en ese orden.
+- **Nota (2026-12-16, B3.3):** se suma `2026-12-16_012_F3-B3.3_agendar.sql`. Faltan 008, 009, 010, 011 y 012, en ese orden.
+- **Nota (2026-12-16, B3.3, incidente):** el usuario corrió el consolidado `02` sobre la BD del hosting (que está en 007) y salieron errores `Invalid column name 'RowVer'`: los consolidados crean una BD desde cero, no actualizan una existente. Los procedimientos que sí compilaron quedaron en su versión nueva. **Arreglo:** aplicar en orden 008–012 (verificado en una copia 001–007: queda igual que una BD nueva). Desde B3.3 los consolidados `01`–`03` traen una **protección de versión**: en una BD con versiones anteriores avisan y no ejecutan nada.
 
 ### A-018 · Editor de temas (paletas por temporada o promoción)
 - **Estado:** Abierto

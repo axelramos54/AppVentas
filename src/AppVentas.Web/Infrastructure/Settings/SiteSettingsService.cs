@@ -20,10 +20,18 @@ public static class SiteSettingKeys
     public const string AsideSupportHours = "Aside.SupportHours";
     public const string ServicesTitle = "Services.Title";             // B2.3
     public const string ServicesDescription = "Services.Description"; // B2.3
+    public const string TransferBank = "Payment.TransferBank";                 // B3.1 (8A)
+    public const string TransferBeneficiary = "Payment.TransferBeneficiary";
+    public const string TransferClabe = "Payment.TransferClabe";
+    public const string TransferCard = "Payment.TransferCard";
+    public const string TransferInstructions = "Payment.TransferInstructions";
+    public const string ReceiptInstructions = "Payment.ReceiptInstructions";   // B3.3 (5A)
+    public const string PrivacyNotice = "Legal.PrivacyNotice";                 // B3.3 (7A, A-009)
 
     public static readonly IReadOnlyList<string> All =
         [HeroEyebrow, HeroTitle, HeroDescription, HeroButton, ShelfMaxItems, AsideStepsTitle, AsideSteps, AsideSupportHours,
-         ServicesTitle, ServicesDescription];
+         ServicesTitle, ServicesDescription, TransferBank, TransferBeneficiary, TransferClabe, TransferCard, TransferInstructions,
+         ReceiptInstructions, PrivacyNotice];
 }
 
 /// <summary>Un paso del aside: texto en negritas + resto.</summary>
