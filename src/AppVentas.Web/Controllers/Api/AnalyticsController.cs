@@ -5,13 +5,19 @@ using Microsoft.AspNetCore.RateLimiting;
 
 namespace AppVentas.Web.Controllers.Api;
 
-/// <summary>Clic enviado desde el navegador con navigator.sendBeacon (F2/B2.2 5A; CategoryClick en B2.3 7A).</summary>
+/// <summary>Clic enviado desde el navegador con navigator.sendBeacon (F2/B2.2 5A; CategoryClick B2.3 7A; ActionClick B2.4 8A).</summary>
 public sealed class ClientAnalyticsEvent
 {
     public string? Type { get; set; }
     public string? Category { get; set; }
     public string? Item { get; set; }
+
+    /// <summary>Tipo de botón de categoría (catalog.ActionTypes.Code) en ActionClick.</summary>
+    public string? Action { get; set; }
 }
+
+/// <summary>Qué datos lleva cada tipo de clic además de la categoría.</summary>
+public enum ClientEventShape { CategoryOnly, WithItem, WithAction }
 
 /// <summary>
 /// POST /api/analitica: solo acepta los tipos de la lista (clics del Inicio) con slugs válidos; sin IP.
@@ -24,20 +30,22 @@ public sealed class AnalyticsController(IAnalyticsTracker tracker) : ControllerB
     public const string RateLimitPolicy = "analytics";
     public const int MaxBodyBytes = 1024;
 
-    /// <summary>Tipos aceptados y si llevan elemento.</summary>
-    public static readonly IReadOnlyDictionary<string, bool> AllowedTypes = new Dictionary<string, bool>(StringComparer.Ordinal)
+    /// <summary>Tipos aceptados y qué datos llevan.</summary>
+    public static readonly IReadOnlyDictionary<string, ClientEventShape> AllowedTypes = new Dictionary<string, ClientEventShape>(StringComparer.Ordinal)
     {
-        [AnalyticsEventTypes.ShelfItemClick] = true,
-        [AnalyticsEventTypes.ShelfViewAll] = false,
-        [AnalyticsEventTypes.CategoryClick] = false,
+        [AnalyticsEventTypes.ShelfItemClick] = ClientEventShape.WithItem,
+        [AnalyticsEventTypes.ShelfViewAll] = ClientEventShape.CategoryOnly,
+        [AnalyticsEventTypes.CategoryClick] = ClientEventShape.CategoryOnly,
+        [AnalyticsEventTypes.ActionClick] = ClientEventShape.WithAction,
     };
 
-    /// <summary>Valida el evento: tipo permitido, categoría y (si aplica) elemento con formato de slug.</summary>
+    /// <summary>Valida el evento: tipo permitido, categoría con formato de slug y solo los datos de su forma.</summary>
     public static bool IsValid(ClientAnalyticsEvent? e) =>
         e?.Type is { } type
-        && AllowedTypes.TryGetValue(type, out var needsItem)
+        && AllowedTypes.TryGetValue(type, out var shape)
         && Slug.IsValid(e.Category) && e.Category!.Length <= 100
-        && (needsItem ? Slug.IsValid(e.Item) : e.Item is null);
+        && (shape == ClientEventShape.WithItem ? Slug.IsValid(e.Item) : e.Item is null)
+        && (shape == ClientEventShape.WithAction ? CatalogCodes.ActionTypes.All.Contains(e.Action) : e.Action is null);
 
     [HttpPost("")]
     [EnableRateLimiting(RateLimitPolicy)]
@@ -58,7 +66,13 @@ public sealed class AnalyticsController(IAnalyticsTracker tracker) : ControllerB
         }
 
         if (!IsValid(e)) return BadRequest();
-        await tracker.TrackAsync(e!.Type!, e.Item is null ? new { category = e.Category } : new { category = e.Category, item = e.Item }, ct: ct);
+        object data = AllowedTypes[e!.Type!] switch
+        {
+            ClientEventShape.WithItem => new { category = e.Category, item = e.Item },
+            ClientEventShape.WithAction => new { category = e.Category, action = e.Action },
+            _ => new { category = e.Category },
+        };
+        await tracker.TrackAsync(e.Type!, data, ct: ct);
         return NoContent();
     }
 }

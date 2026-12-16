@@ -1,0 +1,209 @@
+@model AppVentas.Web.Models.ViewModels.CategoryPageViewModel
+@using AppVentas.Web.Infrastructure.Catalog
+@using AppVentas.Web.Models.ViewModels
+@* Página de categoría (F2/B2.4): buscador fijo, barra de botones activos, grid con carga por partes.
+   El estado vive en la dirección (decisión 2A); catalog.js lo aplica sin recargar y restaura la posición al volver. *@
+@{
+    var c = Model.Category;
+    var slug = c.Slug;
+    string Count(int total) => total == 0 ? "Sin resultados" : CategoryCardModel.CountLabel(total);
+    var menuActions = Model.Toolbar.Where(t => t.Type is CatalogCodes.ActionTypes.Creator or CatalogCodes.ActionTypes.Genre && t.AttributeKey is not null).ToList();
+    var filterKeys = CatalogState.FilterKeys(Model.Toolbar.Select(t => t.Action).ToList());
+}
+
+<div class="av-catalog" data-av-catalog data-category="@slug"
+     data-endpoint="/api/catalogo/@slug/elementos" data-recommend-endpoint="/api/catalogo/@slug/recomendados"
+     data-page="@Model.Page" data-has-more="@(Model.HasMore ? "true" : "false")" data-total="@Model.TotalCount"
+     data-filter-keys="@string.Join(",", filterKeys)">
+
+    <header class="av-catalog-head">
+        <h1>@c.Name</h1>
+        @if (!string.IsNullOrWhiteSpace(c.Description))
+        {
+            <p>@c.Description</p>
+        }
+    </header>
+
+    <div class="av-catalog-bar" data-av-catalog-bar>
+        <form class="av-search" role="search" action="/servicios/@slug" method="get" data-av-search>
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <label class="visually-hidden" for="buscar-@slug">Buscar en @c.Name</label>
+            <input id="buscar-@slug" type="search" name="q" value="@Model.State.Search" placeholder="Buscar en @c.Name"
+                   maxlength="@ItemQuery.MaxSearchLength" autocomplete="off" enterkeyhint="search" />
+            <button type="button" class="av-search-clear" data-av-search-clear aria-label="Limpiar búsqueda" @(Model.State.Search is null ? "hidden" : null)>
+                <i class="bi bi-x-circle-fill" aria-hidden="true"></i>
+            </button>
+        </form>
+
+        @if (Model.Toolbar.Count > 0)
+        {
+            <div class="av-actions-wrap" data-av-actions-wrap>
+                <div class="av-actions" role="toolbar" aria-label="Filtros de @c.Name" data-av-actions>
+                    @foreach (var t in Model.Toolbar)
+                    {
+                        var icon = string.IsNullOrWhiteSpace(t.Action.Icon) ? null : t.Action.Icon;
+                        switch (t.Type)
+                        {
+                            case CatalogCodes.ActionTypes.Creator:
+                            case CatalogCodes.ActionTypes.Genre:
+                                if (t.AttributeKey is null || t.Values.Count == 0) break;
+                                <button type="button" class="av-chip @(t.IsActive ? "is-active" : null)" id="@t.DomId"
+                                        data-av-menu-toggle="@t.DomId-menu" data-av-key="@t.AttributeKey"
+                                        aria-haspopup="dialog" aria-expanded="false" aria-controls="@t.DomId-menu"
+                                        data-av-track="ActionClick" data-av-track-category="@slug" data-av-track-action="@t.Type">
+                                    @if (icon is not null) { <i class="bi @icon" aria-hidden="true"></i> }
+                                    <span>@t.Action.Label</span>
+                                    <span class="av-chip-count" data-av-chip-count @(t.Selected.Count == 0 ? "hidden" : null)>@t.Selected.Count</span>
+                                    <i class="bi bi-chevron-down av-chip-caret" aria-hidden="true"></i>
+                                </button>
+                                break;
+
+                            case CatalogCodes.ActionTypes.Collections:
+                            case CatalogCodes.ActionTypes.New:
+                            case CatalogCodes.ActionTypes.Popular:
+                                var toggle = t.Type switch
+                                {
+                                    CatalogCodes.ActionTypes.Collections => CatalogState.CollectionsParam,
+                                    CatalogCodes.ActionTypes.New => CatalogState.SortNewest,
+                                    _ => CatalogState.SortPopular,
+                                };
+                                <button type="button" class="av-chip @(t.IsActive ? "is-active" : null)" data-av-toggle="@toggle"
+                                        aria-pressed="@(t.IsActive ? "true" : "false")"
+                                        data-av-track="ActionClick" data-av-track-category="@slug" data-av-track-action="@t.Type">
+                                    @if (icon is not null) { <i class="bi @icon" aria-hidden="true"></i> }
+                                    <span>@t.Action.Label</span>
+                                    <i class="bi bi-x av-chip-x" aria-hidden="true"></i>
+                                </button>
+                                break;
+
+                            case CatalogCodes.ActionTypes.Format:
+                                if (t.AttributeKey is null || t.Values.Count == 0) break;
+                                var current = t.Selected.FirstOrDefault();
+                                <div class="av-segmented" role="radiogroup" aria-label="@t.Action.Label" data-av-segment="@t.AttributeKey"
+                                     data-av-track="ActionClick" data-av-track-category="@slug" data-av-track-action="@t.Type">
+                                    <input type="radio" id="@t.DomId-todos" name="@t.DomId" value="" @(current is null ? "checked" : null) />
+                                    <label for="@t.DomId-todos">@(icon is not null ? Html.Raw($"<i class=\"bi {icon}\" aria-hidden=\"true\"></i>") : null)Todos</label>
+                                    @for (var i = 0; i < t.Values.Count; i++)
+                                    {
+                                        var v = t.Values[i].Value;
+                                        <input type="radio" id="@t.DomId-@i" name="@t.DomId" value="@v" @(string.Equals(current, v, StringComparison.OrdinalIgnoreCase) ? "checked" : null) />
+                                        <label for="@t.DomId-@i">@v</label>
+                                    }
+                                </div>
+                                break;
+
+                            case CatalogCodes.ActionTypes.Recommend:
+                                <button type="button" class="av-btn-recommend" data-av-recommend-open aria-controls="sugerencias-@slug" aria-expanded="false"
+                                        data-av-track="ActionClick" data-av-track-category="@slug" data-av-track-action="@t.Type">
+                                    <i class="bi @(icon ?? "bi-magic")" aria-hidden="true"></i>
+                                    <span>@t.Action.Label</span>
+                                </button>
+                                break;
+                        }
+                    }
+                </div>
+            </div>
+        }
+
+        @foreach (var t in menuActions)
+        {
+            <div class="av-menu" id="@t.DomId-menu" role="dialog" aria-label="@t.Action.Label" data-av-menu="@t.AttributeKey" hidden>
+                <div class="av-menu-head">
+                    <span class="av-menu-title">@t.Action.Label</span>
+                    <button type="button" class="av-btn-icon" data-av-menu-close aria-label="Cerrar"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                </div>
+                @if (t.HasMenuSearch)
+                {
+                    <div class="av-menu-search">
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                        <input type="search" placeholder="Buscar @t.Action.Label.ToLowerInvariant()" aria-label="Buscar en @t.Action.Label" data-av-menu-filter autocomplete="off" />
+                    </div>
+                }
+                <ul class="av-menu-list">
+                    @foreach (var v in t.Values)
+                    {
+                        <li data-av-menu-option="@v.Value">
+                            <label class="av-check">
+                                <input type="checkbox" value="@v.Value" @(t.Selected.Contains(v.Value, StringComparer.OrdinalIgnoreCase) ? "checked" : null) />
+                                <span class="av-check-label">@v.Value</span>
+                                <span class="av-check-count">@v.ItemCount</span>
+                            </label>
+                        </li>
+                    }
+                </ul>
+                <p class="av-menu-empty" data-av-menu-empty hidden>Sin coincidencias.</p>
+                <div class="av-menu-foot">
+                    <button type="button" class="av-link" data-av-menu-clear>Quitar selección</button>
+                    <button type="button" class="btn btn-primary btn-sm" data-av-menu-close>Listo</button>
+                </div>
+            </div>
+        }
+    </div>
+    <div class="av-menu-backdrop" data-av-menu-backdrop hidden></div>
+
+    @* Filtros elegidos en menús: chips coral con × (se reconstruyen en catalog.js). *@
+    <div class="av-active-filters" data-av-active-filters aria-label="Filtros aplicados" @(menuActions.Any(t => t.Selected.Count > 0) ? null : "hidden")>
+        @foreach (var t in menuActions)
+        {
+            foreach (var v in t.Selected)
+            {
+                <button type="button" class="av-chip is-active" data-av-remove="@t.AttributeKey" data-av-value="@v" aria-label="Quitar @v">
+                    <span>@v</span><i class="bi bi-x" aria-hidden="true"></i>
+                </button>
+            }
+        }
+    </div>
+
+    <section class="av-recommend" id="sugerencias-@slug" aria-label="Sugerencias" data-av-recommend hidden>
+        <div class="av-recommend-head">
+            <h2 class="av-recommend-title"><i class="bi bi-magic" aria-hidden="true"></i> Te sugerimos</h2>
+            <div class="av-recommend-actions">
+                <button type="button" class="av-link" data-av-recommend-again><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Otra sugerencia</button>
+                <button type="button" class="av-btn-icon" data-av-recommend-close aria-label="Cerrar sugerencias"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+            </div>
+        </div>
+        <ul class="av-item-grid" style="--av-card-min: @Model.CardMinVar" data-av-recommend-list></ul>
+    </section>
+
+    <div class="av-results-bar">
+        <p class="av-results-count" aria-live="polite" data-av-count>@Count(Model.TotalCount)</p>
+        @if (!Model.IsEmptyCategory)
+        {
+            <div class="form-check form-switch av-compact-switch">
+                <input class="form-check-input" type="checkbox" role="switch" id="compacta-@slug" data-av-compact />
+                <label class="form-check-label" for="compacta-@slug">Vista compacta</label>
+            </div>
+        }
+    </div>
+
+    @if (Model.IsEmptyCategory)
+    {
+        <div class="av-empty" data-av-empty-category>
+            <i class="bi bi-inbox" aria-hidden="true"></i>
+            <p>Todavía no hay servicios en @c.Name. Vuelve pronto.</p>
+            <a class="btn btn-outline-primary" href="/servicios">Ver otras categorías</a>
+        </div>
+    }
+    else
+    {
+        <div class="av-empty" data-av-no-results @(Model.TotalCount == 0 ? null : "hidden")>
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <p data-av-no-results-text>@(Model.State.Search is { } q ? $"No encontramos resultados para «{q}»." : "No hay servicios con estos filtros.")</p>
+            <button type="button" class="btn btn-outline-primary" data-av-clear-all>Quitar búsqueda y filtros</button>
+        </div>
+
+        <ul class="av-item-grid" style="--av-card-min: @Model.CardMinVar" data-av-grid data-grid-size="@c.GridSize">
+            @await Html.PartialAsync("_ItemGridItems", new ItemGridFragment(slug, Model.Items))
+        </ul>
+
+        <div class="av-grid-foot">
+            <div class="av-grid-sentinel" data-av-sentinel aria-hidden="true"></div>
+            <button type="button" class="btn btn-outline-primary" data-av-more @(Model.HasMore ? null : "hidden")>Cargar más</button>
+            <p class="av-grid-end" data-av-end @(!Model.HasMore && Model.TotalCount > 0 ? null : "hidden")>No hay más elementos</p>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script type="module" src="~/js/catalog.js" asp-append-version="true"></script>
+}

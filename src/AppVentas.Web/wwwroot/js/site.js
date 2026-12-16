@@ -185,6 +185,7 @@ function track(element) {
         type,
         category: element.dataset.avTrackCategory || null,
         item: element.dataset.avTrackItem || null,
+        action: element.dataset.avTrackAction || null,
     });
     try {
         const blob = new Blob([payload], { type: 'application/json' });

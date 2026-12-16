@@ -12,6 +12,7 @@ public static class SettingsServiceCollectionExtensions
         services.AddScoped<ISiteSettingsService, SiteSettingsService>();
         services.AddScoped<Services.IHomePageService, Services.HomePageService>();
         services.AddScoped<Services.IServicesPageService, Services.ServicesPageService>(); // B2.3
+        services.AddScoped<Services.ICategoryPageService, Services.CategoryPageService>(); // B2.4
         return services;
     }
 }

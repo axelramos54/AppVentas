@@ -7,11 +7,11 @@ using Microsoft.AspNetCore.Mvc;
 namespace AppVentas.Web.Controllers;
 
 /// <summary>
-/// /servicios (F2/B2.3) y sus direcciones hijas. La categoría (B2.4) y el detalle (B2.5) muestran
-/// «En construcción» mientras tanto; una categoría inexistente o inactiva responde 404 (decisión B2.3 6A).
+/// /servicios (F2/B2.3), /servicios/{categoria} (F2/B2.4) y el detalle (B2.5, «En construcción» mientras tanto).
+/// Una categoría inexistente o inactiva responde 404; si el catálogo no responde, 503.
 /// </summary>
 [Route("servicios")]
-public sealed class ServicesController(ICatalogService catalog, IAnalyticsTracker analytics) : Controller
+public sealed class ServicesController(ICategoryPageService categories, IAnalyticsTracker analytics) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index([FromServices] IServicesPageService page, CancellationToken ct)
@@ -25,34 +25,32 @@ public sealed class ServicesController(ICatalogService catalog, IAnalyticsTracke
     [HttpGet("{categoria}")]
     public async Task<IActionResult> Category(string categoria, CancellationToken ct)
     {
-        var category = await FindCategoryAsync(categoria, ct);
-        if (category.Result is { } fail) return fail;
-        return Soon(category.Name!, $"Pronto podrás explorar {category.Name} con buscador y filtros.", "B2.4");
+        var (lookup, view) = await categories.FindAsync(categoria, ct);
+        if (lookup != CategoryLookup.Found) return LookupFailure(lookup);
+
+        var model = await categories.BuildAsync(view!, Request.Query, ct);
+        if (model.IsFailure) return StatusCode(StatusCodes.Status503ServiceUnavailable);
+
+        await analytics.TrackAsync(AnalyticsEventTypes.PageView, new { page = "category", category = view!.Category.Slug }, ct: ct);
+        await categories.TrackSearchAsync(view, model.Value.State, model.Value.TotalCount, ct);
+        ViewData["Title"] = view.Category.Name;
+        ViewData["HideAside"] = true; // decisión B2.4 7A
+        return View(model.Value);
     }
 
     [HttpGet("{categoria}/{elemento}")]
     public async Task<IActionResult> Item(string categoria, string elemento, CancellationToken ct)
     {
         if (!Slug.IsValid(elemento)) return NotFound();
-        var category = await FindCategoryAsync(categoria, ct);
-        if (category.Result is { } fail) return fail;
-        return Soon("Detalle", "Pronto podrás ver aquí el detalle de este servicio.", "B2.5");
-    }
+        var (lookup, _) = await categories.FindAsync(categoria, ct);
+        if (lookup != CategoryLookup.Found) return LookupFailure(lookup);
 
-    /// <summary>Categoría activa por slug; 404 si no existe, 503 si el catálogo no responde.</summary>
-    private async Task<(string? Name, IActionResult? Result)> FindCategoryAsync(string slug, CancellationToken ct)
-    {
-        if (!Slug.IsValid(slug)) return (null, NotFound());
-        var found = await catalog.GetCategoryAsync(slug, ct);
-        if (found.IsFailure) return (null, StatusCode(StatusCodes.Status503ServiceUnavailable));
-        return found.Value is { } view ? (view.Category.Name, null) : (null, NotFound());
-    }
-
-    private ViewResult Soon(string title, string message, string block)
-    {
-        ViewData["Title"] = title;
+        ViewData["Title"] = "Detalle";
         ViewData["HideAside"] = true;
         Response.Headers["X-Robots-Tag"] = "noindex";
-        return View("UnderConstruction", new UnderConstructionViewModel(title, message, block));
+        return View("UnderConstruction", new UnderConstructionViewModel("Detalle", "Pronto podrás ver aquí el detalle de este servicio.", "B2.5"));
     }
+
+    private IActionResult LookupFailure(CategoryLookup lookup) =>
+        lookup == CategoryLookup.NotFound ? NotFound() : StatusCode(StatusCodes.Status503ServiceUnavailable);
 }

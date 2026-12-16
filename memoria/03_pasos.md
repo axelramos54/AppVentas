@@ -11,8 +11,8 @@
 
 ## Estado actual
 
-- **Último bloque cerrado:** B2.3 — Servicios (categorías) (2026-12-15)
-- **Bloque en curso / siguiente:** B2.4 — Página de categoría
+- **Último bloque cerrado:** B2.4 — Página de categoría (2026-12-15)
+- **Bloque en curso / siguiente:** B2.5 — Panel de detalle (80 %)
 - **Fecha de inicio del proyecto:** 2026-12-05
 
 ---
@@ -130,15 +130,15 @@
 - [x] T2.3.3 *Checks*. ✅ 2026-12-15
 
 ### B2.4 — Página de categoría
-- [ ] T2.4.1 Buscador fijo con espera de 300 ms entre teclas.
-- [ ] T2.4.2 Barra de botones de acción: diseño por tipo, etiqueta por categoría, solo los activos.
-- [ ] T2.4.3 Comportamiento de cada tipo de acción.
-- [ ] T2.4.4 Grid con tamaño por categoría, adaptado a la resolución, y vista compacta del usuario.
-- [ ] T2.4.5 Carga dinámica (IntersectionObserver + *skeletons*), orden ascendente por nombre.
-- [ ] T2.4.6 Estados vacíos y "sin resultados".
-- [ ] T2.4.7 Restaurar la posición y los elementos cargados al volver.
-- [ ] T2.4.8 Analítica: búsquedas, búsquedas sin resultados y clics en botones.
-- [ ] T2.4.9 Pruebas, *checks* y lista responsiva.
+- [x] T2.4.1 Buscador fijo con espera de 300 ms entre teclas. ✅ 2026-12-15
+- [x] T2.4.2 Barra de botones de acción: diseño por tipo, etiqueta por categoría, solo los activos. ✅ 2026-12-15
+- [x] T2.4.3 Comportamiento de cada tipo de acción. ✅ 2026-12-15
+- [x] T2.4.4 Grid con tamaño por categoría, adaptado a la resolución, y vista compacta del usuario. ✅ 2026-12-15
+- [x] T2.4.5 Carga dinámica (IntersectionObserver + *skeletons*), orden ascendente por nombre. ✅ 2026-12-15
+- [x] T2.4.6 Estados vacíos y "sin resultados". ✅ 2026-12-15
+- [x] T2.4.7 Restaurar la posición y los elementos cargados al volver. ✅ 2026-12-15
+- [x] T2.4.8 Analítica: búsquedas, búsquedas sin resultados y clics en botones. ✅ 2026-12-15
+- [x] T2.4.9 Pruebas, *checks* y lista responsiva. ✅ 2026-12-15
 
 ### B2.5 — Panel de detalle (80 %)
 - [ ] T2.5.1 Hoja al 80 % con URL propia (`pushState`); Atrás la cierra.

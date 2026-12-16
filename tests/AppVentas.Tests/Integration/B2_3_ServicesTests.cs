@@ -96,15 +96,16 @@ public partial class B2_3_ServicesTests(TestDatabaseFixture db)
     }
 
     [Fact]
-    public async Task Categoria_Existente_EnConstruccionConSuNombre()
+    public async Task Categoria_Existente_MuestraSuPagina()
     {
+        // Desde B2.4 la dirección muestra la página real de la categoría.
         await using var factory = new AppFactory();
         var response = await factory.CreateClient().GetAsync("/servicios/programas");
         var html = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("data-av-under-construction=\"B2.4\"", html);
-        Assert.Contains("Pronto podrás explorar Programas", html);
+        Assert.Contains("<h1>Programas</h1>", html);
+        Assert.DoesNotContain("data-av-under-construction", html);
     }
 
     [Theory]

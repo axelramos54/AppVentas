@@ -798,3 +798,44 @@
 - **Qué:** el usuario confirmó el cierre de B2.3. Pasos T2.3.1–T2.3.3 marcados ✅; siguiente bloque: B2.4.
 - **Pendiente:** revisión manual en 360/768/1024, teclado y «reducir movimiento» a cargo del usuario; la tarjeta «Próximamente» solo se comprobó en pruebas. Base del hosting sin los incrementales 002–006; A-019 abierto.
 - **Commit:** `[F2/B2.3] Servicios`
+
+### 2026-12-15 21:00 · F2 · B2.4 · T2.4.1–T2.4.9 · Decisión
+- **Qué:** decisiones de B2.4 (el usuario eligió A en todas):
+  1. **A** — página 1 renderizada en el servidor; las siguientes como fragmentos HTML desde `/api/catalogo/{categoria}/elementos` (misma tarjeta `_ItemCard`).
+  2. **A** — búsqueda, filtros y orden en la dirección (`?q=…&genre=…&orden=…`, sin recargar); `sessionStorage` guarda páginas cargadas y scroll para el regreso.
+  3. **A** — Creador y Género: menú (escritorio) / hoja (móvil) con conteo por valor, buscador interno con más de 10 valores, selección múltiple.
+  4. **A** — «Estrenos» y «Más pedidos» son órdenes excluyentes; sin ninguno, por nombre.
+  5. **A** — «Recomiéndame algo»: franja sobre el grid con N destacados al azar, «Otra sugerencia» y «×».
+  6. **A** — Promociones y Paquete ocultos hasta B2.6 aunque estén activos (un check avisa).
+  7. **A** — página de categoría sin aside.
+  8. **A** — búsqueda registrada en el servidor (página 1, ≥ 2 caracteres, normalizada, ≤ 100) + `SearchNoResults`; `ActionClick {category, action}` por `/api/analitica`.
+- **Archivos:** `memoria/02_cambios.md`.
+- **BD:** —
+- **Por qué:** regla de oro 3.
+- **Cómo revertir:** —
+- **Commit:** — (con B2.4)
+
+### 2026-12-15 22:30 · F2 · B2.4 · T2.4.1–T2.4.9 · Implementación
+- **Qué:** página de categoría según las decisiones 1A–8A. Sin cambios de BD (usa los SPs de B2.1).
+  - **Estado en la dirección** (`CatalogState`): `q`, un parámetro por atributo de los botones activos (Creator/Genre/Format), `colecciones=1`, `orden=nuevos|populares`. Lo que no pertenece a un botón activo se ignora; máximo 20 valores por clave y 100 caracteres de búsqueda.
+  - **Servidor:** `CategoryPageService` (página 1, barra de botones con valores y conteo, recarga de varias páginas); `ServicesController.Category` (sin aside, `PageView {page:"category"}`); `CatalogApiController`: `GET /api/catalogo/{categoria}/elementos?…&pagina=n[&paginas=m]` devuelve el fragmento HTML (`_ItemGridItems` con `_ItemCard`) y las cabeceras `X-Av-Total/Page/Has-More`; `GET …/recomendados`.
+  - **Barra:** Creador/Género → menú con conteo por valor, buscador interno con más de 10 valores, selección múltiple; en móvil es una hoja desde abajo (se mueve a `<body>` porque la barra fija usa `backdrop-filter`). Colecciones/Estrenos/Más pedidos → chips que se vuelven coral con ×; Estrenos y Más pedidos se excluyen. Formato → control segmentado «Todos | …». Recomiéndame → franja con N destacados al azar, «Otra sugerencia» y ×. Promociones y Paquete no se muestran (B2.6).
+  - **Buscador fijo** bajo la barra de navegación con espera de 300 ms, mínimo 2 caracteres, botón para limpiar y conteo con `aria-live`; funciona también sin JavaScript (formulario GET).
+  - **Grid:** `--av-card-min` según `GridSize`; vista compacta al 75 % (`localStorage`); al menos 2 columnas en móvil; carga por partes de 24 con `IntersectionObserver`, 8 skeletons, «Cargar más» y «No hay más elementos». Estados: categoría vacía y «sin resultados» con «Quitar búsqueda y filtros».
+  - **Volver:** `sessionStorage` guarda páginas cargadas y scroll; al regresar con Atrás se recargan las páginas de una vez (`paginas=m`) y se recupera la posición.
+  - **Analítica:** `Search {category, q, results}` y `SearchNoResults` en el servidor (página 1 sin `paginas`, texto normalizado ≥ 2); `ActionClick {category, action}` en `/api/analitica` (se generalizó la validación por forma de evento).
+  - **Detalles internos:** `.av-link` no existía (lo usaba B2.2): se definió como enlace-botón coral. En escritorio los botones se acomodan en varias filas; en móvil se desplazan con degradado indicador. `scrollTo` usa `behavior: 'instant'` porque Bootstrap pone `scroll-behavior: smooth` y la restauración quedaba en 0. Los radios del segmentado ensanchaban la página en móvil (se contuvieron con `position: relative`).
+  - **Checks B2.4 (3):** grid por páginas (1/2/3 sin repetidos, orden por nombre, recarga de 2 páginas), búsqueda (MAYÚSCULAS sin acentos + dirección) y botones de acción (cada botón activo de cada categoría; avisa si Promociones/Paquete están activos).
+  - **Ajustes en pruebas de B2.2/B2.3 provocados por este bloque:** `/servicios/{categoria}` ya no es «En construcción».
+  - **Pruebas:** unitarias B2.4 (13) e integración B2.4 (13). Total **351/351**. App real: 33/33 checks.
+  - **Navegador:** 1280 claro (barra, menú Género, Drama → 8, órdenes excluyentes, sin resultados, quitar todo, scroll infinito 48, ir al detalle y volver = mismas 48 y mismo scroll); 375 oscuro (hoja de Artista, sin desbordes, Recomiéndame, vista compacta); teclado: Enter abre el menú, foco dentro, Espacio marca, Esc cierra y regresa el foco.
+- **Archivos:** `Infrastructure/Catalog/CatalogBrowse.cs`, `Services/CategoryPageService.cs`, `Controllers/ServicesController.cs`, `Controllers/Api/CatalogApiController.cs`, `Controllers/Api/AnalyticsController.cs`, `Models/ViewModels/HomeViewModels.cs`, `Views/Services/Category.cshtml`, `Views/Shared/_ItemGridItems.cshtml`, `wwwroot/js/catalog.js`, `wwwroot/js/site.js`, `wwwroot/css/site.css`, `Infrastructure/Settings/SettingsServiceCollectionExtensions.cs`, `Infrastructure/DevChecks/B2_4_CategoryPageChecks.cs`, `DevCatalog.cs`, pruebas.
+- **BD:** —
+- **Por qué:** B2.4 del plan.
+- **Cómo revertir:** revertir el commit.
+- **Commit:** `[F2/B2.4] Página de categoría`
+
+### 2026-12-15 22:45 · F2 · B2.4 · Cierre
+- **Qué:** el usuario confirmó el cierre de B2.4. Pasos T2.4.1–T2.4.9 marcados ✅; siguiente bloque: B2.5.
+- **Pendiente:** lista manual (búsqueda + filtro + scroll profundo + carrito + volver), 360/768/1024/1920 y «reducir movimiento» a cargo del usuario. Base del hosting sin los incrementales 002–006; A-019 abierto.
+- **Commit:** `[F2/B2.4] Página de categoría`
