@@ -1063,3 +1063,10 @@
 - **Archivos:** `memoria/03_pasos.md`, `memoria/02_cambios.md`.
 - **BD:** —
 - **Commit:** `[F2/B2.7] Administración del catálogo`
+
+### 2026-12-16 07:40 · F1/F2 · Etiquetas de fase
+- **Qué:** con aprobación del usuario se crearon y subieron las etiquetas anotadas `fase-1` (en `87fae1b`, `[F1/B1.6]`; faltaba desde el cierre de F1) y `fase-2` (en `9f6cec7`, `[F2/B2.7]`).
+- **Archivos:** `memoria/02_cambios.md`.
+- **BD:** —
+- **Cómo revertir:** `git tag -d fase-N` y `git push origin :refs/tags/fase-N`.
+- **Commit:** `[F2] Registro de etiquetas de fase`
