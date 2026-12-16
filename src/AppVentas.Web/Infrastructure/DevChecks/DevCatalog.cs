@@ -49,7 +49,7 @@ public static class DevCatalog
             B("B3.1", "Modelo de ventas", L("JSON de checks", "/dev/api/checks?bloque=B3.1")),
             B("B3.2", "Carrito", L("Ver el carrito", "/carrito"), L("JSON de checks", "/dev/api/checks?bloque=B3.2")),
             B("B3.3", "Agendar pedido y ticket", L("Agendar (con algo en el carrito)", "/carrito/agendar"), L("Aviso de privacidad", "/privacidad"), L("JSON de checks", "/dev/api/checks?bloque=B3.3")),
-            B("B3.4", "Gestión de pedidos (admin)"),
+            B("B3.4", "Gestión de pedidos (admin)", L("Pedidos", "/admin/pedidos"), L("Por atender", "/admin/pedidos?vista=por-atender"), L("JSON de checks", "/dev/api/checks?bloque=B3.4")),
             B("B3.5", "Notificaciones en tiempo real"),
             B("B3.6", "Entrega al cliente"),
         ]),

@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.RateLimiting;
 
 namespace AppVentas.Web.Infrastructure.Sales;
 
-/// <summary>Registro de ventas: repositorio, servicio de pedidos, cifrado de entregas y pasarela desactivada (F3/B3.1); carrito (B3.2).</summary>
+/// <summary>Registro de ventas: repositorio, servicio de pedidos, cifrado de entregas y pasarela desactivada (F3/B3.1); carrito (B3.2); agendar (B3.3); gestión en el admin (B3.4).</summary>
 public static class SalesServiceCollectionExtensions
 {
     /// <summary>Límite por IP de las acciones que modifican el carrito (B3.2): 60 por minuto.</summary>
@@ -29,6 +29,9 @@ public static class SalesServiceCollectionExtensions
         services.AddSingleton<RecentTickets>();
         services.AddSingleton<IOrderNotifier, NullOrderNotifier>(); // B3.5: SignalR
         services.AddScoped<ICheckoutService, CheckoutService>();
+        services.Configure<OrderFileOptions>(configuration.GetSection(OrderFileOptions.SectionName)); // B3.4
+        services.AddSingleton<IOrderFileStore, OrderFileStore>();
+        services.AddScoped<IOrderAdminService, OrderAdminService>();
         services.Configure<RateLimiterOptions>(options =>
             options.AddPolicy(CartRateLimitPolicy, context =>
                 RateLimitPartition.GetFixedWindowLimiter(

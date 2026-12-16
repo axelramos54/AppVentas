@@ -1,0 +1,194 @@
+@model AdminOrderListViewModel
+@using AppVentas.Web.Infrastructure.Sales
+@using AppVentas.Web.Infrastructure.Catalog
+@* Pedidos (F3/B3.4, 3A): pestañas por etapa con su conteo; búsqueda y filtros dentro de la pestaña; marca de 48 h sin pagar. *@
+@{
+    var f = Model.Filters;
+    var pg = Model.Page;
+    var now = DateTime.UtcNow;
+    var tabIcons = new Dictionary<string, string>
+    {
+        [OrderTabs.Attend] = "bi-inbox", [OrderTabs.Waiting] = "bi-hourglass-split", [OrderTabs.Sent] = "bi-send",
+        [OrderTabs.Closed] = "bi-archive", [OrderTabs.All] = "bi-list-ul",
+    };
+}
+<header class="av-admin-head">
+    <div class="av-admin-head-text">
+        <h1 class="h2 mb-1">Pedidos</h1>
+        <p class="av-muted mb-0">
+            @if (pg.Counts.Attend > 0)
+            {
+                <span>@pg.Counts.Attend @(pg.Counts.Attend == 1 ? "pedido espera" : "pedidos esperan") tu atención</span>
+            }
+            else
+            {
+                <span>No hay pedidos por atender.</span>
+            }
+            @if (pg.Counts.Overdue > 0)
+            {
+                <span class="av-dot-sep">@pg.Counts.Overdue sin pagar desde hace más de 48&nbsp;h</span>
+            }
+        </p>
+    </div>
+</header>
+
+<nav class="av-tabs" aria-label="Etapas">
+    @foreach (var t in OrderTabs.Items)
+    {
+        var count = pg.CountOf(t.Key);
+        <a class="av-tab @(t.Key == f.Tab ? "is-active" : null)" href="@f.Url(t.Key)" aria-current="@(t.Key == f.Tab ? "page" : null)">
+            <i class="bi @tabIcons[t.Key]" aria-hidden="true"></i> @t.Label
+            <span class="av-count @(t.Key == OrderTabs.Attend && count > 0 ? "is-hot" : null)">@count</span>
+        </a>
+    }
+</nav>
+
+<form class="av-list-tools av-order-tools" method="get" action="/admin/pedidos" role="search" data-av-list-filters>
+    <input type="hidden" name="vista" value="@OrderTabs.SlugOf(f.Tab)" />
+    <div class="av-search">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <input class="form-control" type="search" name="q" value="@f.Search" placeholder="Código, teléfono o nombre"
+               aria-label="Buscar pedido" maxlength="100" autocomplete="off" />
+    </div>
+    @if (Model.TabStatuses.Count > 1)
+    {
+        <select class="form-select av-filter-select" name="estado" aria-label="Estado" data-av-autosubmit>
+            <option value="">Todos los estados</option>
+            @foreach (var s in Model.TabStatuses)
+            {
+                <option value="@s" selected="@(f.Status == s)">@Model.Machine.NameOf(s)</option>
+            }
+        </select>
+    }
+    <select class="form-select av-filter-select" name="canal" aria-label="Canal" data-av-autosubmit>
+        <option value="">Todos los canales</option>
+        @foreach (var (value, label) in AdminOrderListViewModel.Channels)
+        {
+            <option value="@value" selected="@(f.Channel == value)">@label</option>
+        }
+    </select>
+    <div class="av-date-range" role="group" aria-label="Fecha del pedido">
+        <input class="form-control" type="date" name="desde" value="@f.From?.ToString("yyyy-MM-dd")" aria-label="Desde" data-av-autosubmit />
+        <span class="av-muted" aria-hidden="true">–</span>
+        <input class="form-control" type="date" name="hasta" value="@f.To?.ToString("yyyy-MM-dd")" aria-label="Hasta" data-av-autosubmit />
+    </div>
+    <noscript><button type="submit" class="btn av-btn-secondary">Filtrar</button></noscript>
+    @if (f.IsFiltered)
+    {
+        <a class="btn btn-sm av-btn-secondary" href="@(new AdminOrderFilters(f.Tab, null, null, null, null, null, 1).Url())"><i class="bi bi-x-lg" aria-hidden="true"></i> Quitar filtros</a>
+    }
+</form>
+
+@if (pg.Items.Count == 0)
+{
+    <div class="av-empty">
+        <i class="bi @tabIcons[f.Tab]" aria-hidden="true"></i>
+        <p class="mb-0">
+            @if (f.IsFiltered)
+            {
+                @:Ningún pedido de esta pestaña coincide con la búsqueda o los filtros.
+            }
+            else if (f.Tab == OrderTabs.Attend)
+            {
+                @:Todo al día: no hay comprobantes por revisar ni pedidos por realizar.
+            }
+            else
+            {
+                @:No hay pedidos aquí.
+            }
+        </p>
+    </div>
+}
+else
+{
+    <div class="av-table-wrap">
+        <table class="table av-table av-order-table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th scope="col">Pedido</th>
+                    <th scope="col">Cliente</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col" class="text-end">Total</th>
+                    <th scope="col" class="d-none d-lg-table-cell">Fecha</th>
+                    <th scope="col"><span class="visually-hidden">Abrir</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var o in pg.Items)
+                {
+                    var local = Model.ToLocal(o.CreatedAt);
+                    <tr class="@(o.IsOverdue ? "is-overdue" : null)" data-av-order-row="@o.Code">
+                        <td>
+                            <a class="av-row-link" href="/admin/pedidos/@o.Code">
+                                <span>
+                                    <span class="av-row-title av-order-code">@o.Code</span>
+                                    <span class="av-row-sub">@o.LineCount @(o.LineCount == 1 ? "línea" : "líneas")@(o.Channel != "Web" ? $" · {AdminOrderListViewModel.ChannelLabel(o.Channel)}" : null)</span>
+                                </span>
+                            </a>
+                        </td>
+                        <td>
+                            <span class="av-row-title">@o.CustomerName</span>
+                            <span class="av-row-sub">@AdminOrderDetailViewModel.PhoneDisplay(o.Phone)</span>
+                        </td>
+                        <td>
+                            <partial name="_AvStatus" model="Model.Badge(o)" />
+                            <span class="av-row-sub">
+                                @AdminOrderListViewModel.Ago(o.StatusChangedAt, now)
+                                @if (o.IsOverdue)
+                                {
+                                    <span class="av-tag av-tag--warn" title="Más de 48 h sin pagar"><i class="bi bi-clock-history" aria-hidden="true"></i> +48 h</span>
+                                }
+                            </span>
+                        </td>
+                        <td class="text-end av-num">@ItemCard.Money(o.Total)</td>
+                        <td class="d-none d-lg-table-cell av-muted text-nowrap">@local.ToString("d MMM, HH:mm", System.Globalization.CultureInfo.GetCultureInfo("es-MX"))</td>
+                        <td class="text-end">
+                            <a class="av-btn-icon" href="/admin/pedidos/@o.Code" aria-label="Abrir el pedido @o.Code"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="av-list-foot">
+        <p class="av-muted small mb-0">
+            @if (pg.PageCount > 1)
+            {
+                @($"{(pg.Page - 1) * pg.PageSize + 1}–{(pg.Page - 1) * pg.PageSize + pg.Items.Count} de {pg.TotalCount} pedidos")
+            }
+            else
+            {
+                @($"{pg.TotalCount} {(pg.TotalCount == 1 ? "pedido" : "pedidos")}")
+            }
+        </p>
+        @if (pg.PageCount > 1)
+        {
+            <nav aria-label="Páginas">
+                <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item @(pg.Page == 1 ? "disabled" : null)">
+                        <a class="page-link" href="@f.Url(page: pg.Page - 1)" aria-label="Anterior"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+                    </li>
+                    @for (var p = 1; p <= pg.PageCount; p++)
+                    {
+                        if (p == 1 || p == pg.PageCount || Math.Abs(p - pg.Page) <= 2)
+                        {
+                            <li class="page-item @(p == pg.Page ? "active" : null)"><a class="page-link" href="@f.Url(page: p)" aria-current="@(p == pg.Page ? "page" : null)">@p</a></li>
+                        }
+                        else if (Math.Abs(p - pg.Page) == 3)
+                        {
+                            <li class="page-item disabled"><span class="page-link">…</span></li>
+                        }
+                    }
+                    <li class="page-item @(pg.Page == pg.PageCount ? "disabled" : null)">
+                        <a class="page-link" href="@f.Url(page: pg.Page + 1)" aria-label="Siguiente"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+                    </li>
+                </ul>
+            </nav>
+        }
+    </div>
+}
+
+@section Scripts {
+    <script type="module" src="~/js/admin-orders.js" asp-append-version="true"></script>
+}

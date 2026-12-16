@@ -1308,3 +1308,95 @@
 - **BD:** —
 - **Pruebas:** 512/512; checks de B3.3 en Ok, salvo «Datos para el cliente», en aviso esperado.
 - **Commit:** `[F3/B3.3] Agendar pedido y ticket`
+
+### 2026-12-16 14:10 · F3 · B3.4 · Aviso A-019 resuelto (NU1903)
+- **Qué:** con la aprobación del usuario («fijar el aviso NU1903»), `AppVentas.Web.csproj` referencia directamente `Microsoft.Bcl.Cryptography` 10.0.16, la versión corregida de GHSA-jhxf-6qff-p2jg. Llegaba como 10.0.15 por `Microsoft.Data.SqlClient` 8.0.0. A-019 pasó a «Avisos resueltos» y B2.1 queda en Pasos con ☑️ A-019. La referencia se quita cuando SqlClient traiga 10.0.16 o superior.
+- **Archivos:** `src/AppVentas.Web/AppVentas.Web.csproj`, `memoria/04_avisos.md`, `memoria/03_pasos.md`.
+- **BD:** —
+- **Pruebas:** `dotnet list package --vulnerable` ya no reporta paquetes vulnerables; la compilación sale sin NU1903; 512/512.
+- **Commit:** `[F3/B3.4] Gestión de pedidos (admin)`
+
+### 2026-12-16 14:30 · F3 · B3.4 · Decisión
+- **Qué:** reglas de la gestión de pedidos en el admin. El usuario eligió:
+  1. **A** — comprobante en imagen (JPG, PNG o WebP; se vuelve a guardar como WebP, sin metadatos) o PDF validado, hasta 5 MB.
+  2. **A + enlace** — entrega «Archivo» subida al servidor (hasta 25 MB, escrita directo a disco en `almacen/entregas`). **También** se permite registrarla como un enlace externo que contenga los archivos (Drive, etc.), sin subir nada.
+  3. **A** — listado con pestañas por etapa («Por atender», «Esperando pago» con marca de 48 h, «Enviados», «Cerrados» y «Todos»), cada una con su conteo; filtros y búsqueda dentro de la pestaña.
+  4. **A** — confirmar un pago sin comprobante registrado está permitido, con una nota obligatoria.
+  5. **A** — contacto desde el detalle: teléfono completo con «Copiar» y «Abrir en WhatsApp» (`wa.me` con mensaje prellenado con el código), y el correo si lo dio.
+  6. **A** — en el admin, las claves entregadas están ocultas con «Mostrar»; cada revelación se registra con quién y cuándo.
+  7. **A** — regenerar el enlace del ticket desde el detalle, con confirmación; el nuevo se muestra una vez con «Copiar» y «Enviar por WhatsApp».
+- **Archivos:** `memoria/02_cambios.md`.
+- **BD:** —
+- **Commit:** `[F3/B3.4] Gestión de pedidos (admin)`
+
+### 2026-12-16 16:30 · F3 · B3.4 · Gestión de pedidos (admin)
+- **Qué:** `/admin/pedidos` con las decisiones 1A–7A.
+  - **Listado:** pestañas por etapa con su conteo, filtros por estado (los de la pestaña), canal y fechas, y búsqueda por código, teléfono (4 o más dígitos) o nombre. Un código completo abre el pedido. Los pedidos con más de 48 h sin pagar llevan marca. Se pagina de 25 en 25 desde la BD.
+  - **Detalle:** acciones según el estado y los permisos. Cada una abre un diálogo de confirmación, con motivos rápidos para rechazar, cancelar o confirmar sin comprobante. Muestra:
+    - comprobantes con vista previa;
+    - elementos y entregas por línea (archivo subido o enlace externo para las de tipo archivo; clave; enlace), con su avance («2 de 3 entregas»);
+    - el total;
+    - la línea de tiempo con quién hizo cada cambio;
+    - el contacto (teléfono con «Copiar» y «Abrir en WhatsApp» con el código; correo; notas; otros pedidos del mismo teléfono);
+    - «Generar enlace nuevo».
+  - **Cambios de estado:** usan la versión del pedido. Si otra persona lo cambió, se avisa del conflicto.
+  - **Archivos:** quedan en `almacen/pedidos/{comprobantes|entregas}/AAAAMM/{aleatorio}`.
+    - El comprobante en imagen se vuelve a guardar como WebP, de 2000 px de ancho como máximo y sin metadatos. El PDF se valida por su cabecera y `%%EOF`.
+    - Las entregas se copian por partes a disco.
+    - Solo se sirven a quien tiene `Orders.View`, con `nosniff` y `CSP: sandbox`. Las entregas siempre se sirven como descarga.
+    - Si la BD rechaza el registro, el archivo se borra. Al reemplazar una entrega de archivo, se borra la anterior.
+  - **Claves:** la página nunca trae una clave. «Mostrar» la pide por POST y no se muestra si no se pudo registrar `Sales.DeliveryKeyRevealed`, con quién y cuándo. El detalle lista quién la reveló.
+  - **Enlace nuevo:** se muestra solo en la respuesta del POST, que no se guarda en caché ni se redirige (el token no pasa por TempData).
+  - El menú «Pedidos» ya no dice «Próximamente».
+- **Permisos:**
+  - `Orders.View` para ver.
+  - `Orders.Confirm` para comprobantes, confirmar, rechazar y el enlace nuevo.
+  - `Orders.Deliver` para entregas, revelar claves, enviada y terminada.
+  - `Orders.Cancel` para cancelar.
+  - La BD vuelve a revisar el permiso de cada cambio de estado.
+- **Decidido por Claude:**
+  - límites de 5 MB (comprobante) y 25 MB (entrega) en `OrderFiles`;
+  - pestaña «Esperando pago» = Pendiente de pago + Rechazada;
+  - orden: «Por atender» y «Enviados», el que lleva más tiempo en su estado primero; «Esperando pago», el más antiguo primero; «Cerrados» y «Todos», el más nuevo primero;
+  - las personas del equipo se identifican por su teléfono (las cuentas no tienen nombre);
+  - `CatalogImageService.Orient` pasa a `internal` para reutilizarlo.
+- **Archivos:**
+  - **Datos:** `scripts_db/historial/2026-12-16_013_F3-B3.4_pedidos_admin.sql`; consolidados `01`–`03` (protección de versión → 013); `Data/Repositories/SalesRepository.cs`; `Models/Dtos/SalesDtos.cs`.
+  - **Servicios:** `Infrastructure/Sales/OrderFileStore.cs` y `OrderAdminService.cs` (nuevos); `SalesServiceCollectionExtensions.cs`; `Infrastructure/Catalog/CatalogImageService.cs`; `Infrastructure/Admin/AdminMenu.cs`.
+  - **Admin:** `Areas/Admin/Controllers/OrdersAdminController.cs`; `Areas/Admin/Views/OrdersAdmin/Index.cshtml` y `Detail.cshtml`; `Models/ViewModels/AdminOrderViewModels.cs`; `wwwroot/js/admin-orders.js`; `wwwroot/css/admin.css`.
+  - **Checks:** `Infrastructure/DevChecks/B3_4_OrdersAdminChecks.cs`; `DevCatalog.cs`.
+  - **Pruebas:** `tests/.../Integration/B3_4_OrdersAdminTests.cs`; `tests/.../Unit/B3_4_OrdersAdminUnitTests.cs`.
+- **BD:** script 013, aplicado en AppVentas y AppVentas_Test y verificado con `recrear-bd.ps1`:
+  - `sales.usp_Orders_Search` (página, total y conteo por pestaña con los mismos filtros; los comodines de LIKE se buscan como texto);
+  - `sales.usp_Orders_FindByCode`;
+  - `sales.usp_Orders_GetAdminExtras` (teléfono de las personas, claves reveladas y otros pedidos del mismo teléfono);
+  - la transición «Pendiente de pago → Por realizar» ahora pide comentario (4A; nota en A-014 para la pasarela).
+- **Pruebas:** 551/551 (39 nuevas). Checks de B3.4: «Archivos de pedidos» y «Recorrido desde el admin» en Ok; los de B3.1 siguen en Ok.
+- **Commit:** `[F3/B3.4] Gestión de pedidos (admin)`
+
+### 2026-12-16 17:30 · F3 · B3.4 · Revisión en el navegador y ajustes
+- **Qué:** recorrido completo en `AppVentas_Test`, con sesión de administrador (el usuario inició sesión en el navegador de la app):
+  - escritorio 1280 en claro: listado por pestañas, marca de 48 h, comprobante JPG → WebP, confirmar pago, entregas (clave, enlace externo en una línea de archivo, enlace), «Mostrar»/«Copiar» clave con «Revelada 1 vez», enviada → terminada, línea de tiempo y enlace nuevo con «Copiar» y WhatsApp;
+  - móvil 375 en oscuro: detalle, diálogo de cancelar con motivo rápido y listado.
+- **Ajustes:**
+  - los diálogos ya no repiten el título en la pregunta;
+  - «Abrir en WhatsApp» pasa a botón secundario (coral con mesura);
+  - el código del pedido no se parte en dos líneas, y el título de la barra superior se corta con «…»;
+  - las anclas (#comprobantes, #linea-N) ya no quedan tapadas por la barra superior;
+  - tras «Generar enlace nuevo», la dirección vuelve a la del pedido para que recargar no falle;
+  - en móvil, el detalle muestra primero el cliente, luego las acciones, y el enlace del ticket al final;
+  - en móvil, cada pedido del listado es una tarjeta (código y total, cliente, estado) y las fechas ocupan el ancho.
+- **Incidente:** el primer administrador de prueba no se creó porque guardé sus credenciales en el archivo temporal sin comillas; se generaron otras. Al terminar se recreó `AppVentas_Test` y se borró el archivo de credenciales.
+- **Archivos:** `Models/ViewModels/AdminOrderViewModels.cs`, `Areas/Admin/Views/OrdersAdmin/Index.cshtml`, `Areas/Admin/Views/OrdersAdmin/Detail.cshtml`, `wwwroot/css/admin.css`, `wwwroot/js/admin-orders.js`, `tests/.../Unit/B3_4_OrdersAdminUnitTests.cs`.
+- **Pruebas:** 551/551.
+- **Commit:** `[F3/B3.4] Gestión de pedidos (admin)`
+
+### 2026-12-16 17:45 · F3 · B3.4 · Cierre
+- **Qué:** el usuario confirmó el cierre de B3.4 («Sí, cierra B3.4»). T3.4.1–T3.4.7 marcadas en Pasos; «Estado actual» → B3.5 (Notificaciones en tiempo real, ⚠️ A-003).
+- **Pendientes que siguen:**
+  - aplicar en el hosting los incrementales 008–013 (A-017);
+  - capturar los datos de transferencia y el aviso de privacidad (A-009).
+- **Archivos:** `memoria/03_pasos.md`, `memoria/02_cambios.md`.
+- **BD:** —
+- **Pruebas:** 551/551; checks de B3.4 en Ok.
+- **Commit:** `[F3/B3.4] Gestión de pedidos (admin)`

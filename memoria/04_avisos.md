@@ -114,6 +114,7 @@
 - **Detalle:** la pasarela se implementará cuando el usuario elija plataforma. Por ahora solo se prepara la estructura (interfaz, tabla, opción "Próximamente").
 - **Revisar en:** cuando el usuario lo indique.
 - **Acción requerida:** el **usuario** elige la plataforma.
+- **Nota (2026-12-16, B3.4):** desde B3.4 (decisión 4A), «Pendiente de pago → Por realizar» pide un comentario también al sistema. La pasarela (F8) debe mandar uno, por ejemplo la referencia del cobro.
 
 ### A-015 · La carpeta de scripts se llama `scripts_db`, no `scripts bd`
 - **Estado:** Abierto
@@ -153,19 +154,20 @@
 - **Revisar en:** B7.1 (ruta de almacenamiento) y en cada publicación.
 - **Acción requerida:** Claude Code verifica en B7.1 que la publicación no borre `almacen/`; el **usuario** respalda la carpeta del hosting.
 
-### A-019 · Vulnerabilidad NU1903 en Microsoft.Bcl.Cryptography (vía Microsoft.Data.SqlClient)
-- **Estado:** Abierto
-- **Origen:** F2/B2.1 (advertencia de `dotnet build`, 2026-12-15)
-- **Afecta a:** todo el proyecto (dependencia transitiva de `Microsoft.Data.SqlClient` 8.0.0); F7
-- **Detalle:** NuGet marca `Microsoft.Bcl.Cryptography` 10.0.15 con una vulnerabilidad alta (GHSA-jhxf-6qff-p2jg). No la trae SkiaSharp: llega por `Microsoft.Data.SqlClient`. Se corrige actualizando SqlClient o fijando una versión corregida de `Microsoft.Bcl.Cryptography`; cualquiera de las dos cambia paquetes y requiere aprobación (regla 7).
-- **Revisar en:** al cerrar B2.1 o antes de F7.
-- **Acción requerida:** Claude Code propone la versión corregida y prueba; el usuario aprueba el cambio de paquete.
-
 ---
 
 ## Avisos resueltos
 
 *(Los avisos resueltos se mueven aquí con su fecha de resolución.)*
+
+### A-019 · Vulnerabilidad NU1903 en Microsoft.Bcl.Cryptography (vía Microsoft.Data.SqlClient)
+- **Estado:** Resuelto (2026-12-16, F3/B3.4)
+- **Origen:** F2/B2.1 (advertencia de `dotnet build`, 2026-12-15)
+- **Afecta a:** todo el proyecto (dependencia transitiva de `Microsoft.Data.SqlClient` 8.0.0); F7
+- **Detalle:** NuGet marca `Microsoft.Bcl.Cryptography` 10.0.15 con una vulnerabilidad alta (GHSA-jhxf-6qff-p2jg). No la trae SkiaSharp: llega por `Microsoft.Data.SqlClient`. Se corrige actualizando SqlClient o fijando una versión corregida de `Microsoft.Bcl.Cryptography`; cualquiera de las dos cambia paquetes y requiere aprobación (regla 7).
+- **Revisar en:** al cerrar B2.1 o antes de F7.
+- **Acción requerida:** Claude Code propone la versión corregida y prueba; el usuario aprueba el cambio de paquete.
+- **Resolución:** el usuario aprobó fijar la versión corregida («fijar el aviso NU1903»). `AppVentas.Web.csproj` referencia directamente `Microsoft.Bcl.Cryptography` 10.0.16; `dotnet list package --vulnerable` ya no reporta nada y las 512 pruebas pasan. Quitar la referencia cuando `Microsoft.Data.SqlClient` traiga 10.0.16 o superior.
 
 ### A-013 · Licencia de la fuente Inter
 - **Estado:** Resuelto (2026-12-09)

@@ -1,4 +1,4 @@
-/* 03_datos_iniciales.sql · F0/B0.3 · 2026-12-06 · actualizado F3/B3.3 · 2026-12-16
+/* 03_datos_iniciales.sql · F0/B0.3 · 2026-12-06 · actualizado F3/B3.4 · 2026-12-16
    Datos iniciales: roles, permisos, tipos de acción y configuración.
    Se ejecuta también en producción. Re-ejecutable (MERGE / IF NOT EXISTS).
    Al final registra en dbo.SchemaVersions los incrementales que ya incluyen los consolidados 01–03. */
@@ -16,7 +16,7 @@ GO
    Al agregar un incremental nuevo, actualiza aquí su Id en 01, 02 y 03 (lo comprueba B3_3_ScriptGuardTests). */
 IF OBJECT_ID(N'dbo.SchemaVersions', N'U') IS NOT NULL   -- anidado: en una BD nueva la tabla aún no existe
 BEGIN
-    IF EXISTS (SELECT 1 FROM dbo.SchemaVersions) AND NOT EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE Id = N'2026-12-16_012_F3-B3.3_agendar')
+    IF EXISTS (SELECT 1 FROM dbo.SchemaVersions) AND NOT EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE Id = N'2026-12-16_013_F3-B3.4_pedidos_admin')
     BEGIN
         RAISERROR(N'Esta base de datos está en una versión anterior y los consolidados no la actualizan. No se ejecutó nada de este script; los errores que aparezcan después son solo de compilación. Aplica en orden los incrementales de scripts_db/historial/ que falten en dbo.SchemaVersions.', 16, 1);
         SET NOEXEC ON;
@@ -137,7 +137,7 @@ GO
 MERGE sales.OrderStatusTransitions AS t
 USING (VALUES
     (N'PendingPayment',  N'ReceiptReceived', N'Orders.Confirm', 1, 0, N'Registrar comprobante'),
-    (N'PendingPayment',  N'ToFulfill',       N'Orders.Confirm', 1, 0, N'Confirmar pago'),
+    (N'PendingPayment',  N'ToFulfill',       N'Orders.Confirm', 1, 1, N'Confirmar pago'),   -- B3.4 (4A): sin comprobante, con nota
     (N'PendingPayment',  N'Cancelled',       N'Orders.Cancel',  0, 1, N'Cancelar pedido'),
     (N'ReceiptReceived', N'ToFulfill',       N'Orders.Confirm', 1, 0, N'Confirmar pago'),
     (N'ReceiptReceived', N'Rejected',        N'Orders.Confirm', 0, 1, N'Rechazar comprobante'),
@@ -185,7 +185,8 @@ USING (VALUES
     (N'2026-12-16_009_F2-B2.7_admin_elementos_ofertas', N'B2.7', N'Administración del catálogo (2): elementos, promociones y paquetes.'),
     (N'2026-12-16_010_F3-B3.1_ventas', N'B3.1', N'Modelo de ventas: carritos, pedidos, estados, comprobantes, entregas y pagos.'),
     (N'2026-12-16_011_F3-B3.2_carrito', N'B3.2', N'Carrito: precios vigentes, paquetes, combinación al iniciar sesión y limpieza de vencidos.'),
-    (N'2026-12-16_012_F3-B3.3_agendar', N'B3.3', N'Agendar pedido: vaciar lo pedido del carrito, pedidos recientes, comprobante y aviso de privacidad.')
+    (N'2026-12-16_012_F3-B3.3_agendar', N'B3.3', N'Agendar pedido: vaciar lo pedido del carrito, pedidos recientes, comprobante y aviso de privacidad.'),
+    (N'2026-12-16_013_F3-B3.4_pedidos_admin', N'B3.4', N'Gestión de pedidos (admin): listado por pestañas, datos del detalle y nota al confirmar sin comprobante.')
 ) AS s (Id, Block, Description)
 ON t.Id = s.Id
 WHEN NOT MATCHED THEN
@@ -197,7 +198,7 @@ SET NOEXEC OFF;
 GO
 IF OBJECT_ID(N'dbo.SchemaVersions', N'U') IS NOT NULL
 BEGIN
-    IF EXISTS (SELECT 1 FROM dbo.SchemaVersions) AND NOT EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE Id = N'2026-12-16_012_F3-B3.3_agendar')
+    IF EXISTS (SELECT 1 FROM dbo.SchemaVersions) AND NOT EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE Id = N'2026-12-16_013_F3-B3.4_pedidos_admin')
         RAISERROR(N'No se aplicó nada: la base de datos está en una versión anterior. Aplica primero los incrementales que falten de scripts_db/historial/.', 16, 1);
 END
 GO

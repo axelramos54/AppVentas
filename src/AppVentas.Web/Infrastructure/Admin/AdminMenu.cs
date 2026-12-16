@@ -36,7 +36,7 @@ public static class AdminMenu
     [
         new(PanelKey, "Panel", "bi-grid-1x2", Permissions.Admin.Access, "/admin", null, "Resumen del sitio."),
         new("catalogo", "Catálogo", "bi-collection", Permissions.Catalog.View, "/admin/catalogo", null, "Categorías, elementos, acciones y promociones."),
-        new("pedidos", "Pedidos", "bi-receipt", Permissions.Orders.View, null, "F3", "Pedidos, comprobantes y entregas."),
+        new("pedidos", "Pedidos", "bi-receipt", Permissions.Orders.View, "/admin/pedidos", null, "Pedidos, comprobantes y entregas."),
         new("usuarios", "Usuarios", "bi-people", Permissions.Users.Manage, null, "F5", "Cuentas de clientes y administradores."),
         new("roles", "Roles", "bi-shield-lock", Permissions.Users.ManageRoles, null, "F5", "Roles y sus permisos: qué puede hacer cada uno."),
         new("configuracion", "Configuración", "bi-sliders", Permissions.Settings.Manage, null, "F5", "Datos del sitio, pagos y herramientas."),

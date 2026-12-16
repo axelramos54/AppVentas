@@ -11,8 +11,8 @@
 
 ## Estado actual
 
-- **Último bloque cerrado:** B3.3 — Agendar pedido y ticket (2026-12-16)
-- **Bloque en curso / siguiente:** B3.4 — Gestión de pedidos (admin)
+- **Último bloque cerrado:** B3.4 — Gestión de pedidos (admin) (2026-12-16)
+- **Bloque en curso / siguiente:** B3.5 — Notificaciones en tiempo real (⚠️ A-003)
 - **Fecha de inicio del proyecto:** 2026-12-05
 
 ---
@@ -108,7 +108,7 @@
 
 ## F2 — Catálogo
 
-### B2.1 — Modelo del catálogo ⚠️ A-019
+### B2.1 — Modelo del catálogo ☑️ A-019
 - [x] T2.1.1 Proponer el modelo (categorías, elementos, atributos por categoría, tipos de acción, acciones por categoría, tipo de entrega) y obtener aprobación. ✅ 2026-12-15
 - [x] T2.1.2 Tablas, índices y SPs: CRUD, paginado por nombre, búsqueda y filtros por acción. ✅ 2026-12-15
 - [x] T2.1.3 Almacenamiento de imágenes (carpeta, validación de tipo y tamaño). ✅ 2026-12-15
@@ -190,13 +190,13 @@
 - [x] T3.3.6 Pruebas, *checks* y lista responsiva. ✅ 2026-12-16
 
 ### B3.4 — Gestión de pedidos (admin)
-- [ ] T3.4.1 Listado con filtros por estado, fecha y canal.
-- [ ] T3.4.2 Detalle con línea de tiempo del pedido.
-- [ ] T3.4.3 Registrar un comprobante manualmente (imagen) mientras no hay bots.
-- [ ] T3.4.4 Confirmar o rechazar el pago; cancelar.
-- [ ] T3.4.5 Registrar la entrega por línea (archivo, clave o enlace); marcar Enviada y Terminada.
-- [ ] T3.4.6 Permisos `Orders.*` y registro en `logs.EventLogs`.
-- [ ] T3.4.7 Pruebas y *checks*.
+- [x] T3.4.1 Listado con filtros por estado, fecha y canal. ✅ 2026-12-16
+- [x] T3.4.2 Detalle con línea de tiempo del pedido. ✅ 2026-12-16
+- [x] T3.4.3 Registrar un comprobante manualmente (imagen) mientras no hay bots. ✅ 2026-12-16
+- [x] T3.4.4 Confirmar o rechazar el pago; cancelar. ✅ 2026-12-16
+- [x] T3.4.5 Registrar la entrega por línea (archivo, clave o enlace); marcar Enviada y Terminada. ✅ 2026-12-16
+- [x] T3.4.6 Permisos `Orders.*` y registro en `logs.EventLogs`. ✅ 2026-12-16
+- [x] T3.4.7 Pruebas y *checks*. ✅ 2026-12-16
 
 ### B3.5 — Notificaciones en tiempo real ⚠️ A-003
 - [ ] T3.5.1 Hub de SignalR del admin: pedido nuevo y comprobante recibido.

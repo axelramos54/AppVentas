@@ -126,3 +126,46 @@ public sealed class RecentOrderDto
     public decimal Total { get; init; }
     public DateTime CreatedAt { get; init; }
 }
+
+/// <summary>Fila del listado del admin (sales.usp_Orders_Search). F3/B3.4.</summary>
+public sealed class AdminOrderRowDto
+{
+    public int Id { get; init; }
+    public string Code { get; init; } = "";
+    public string CustomerName { get; init; } = "";
+    public string Phone { get; init; } = "";
+    public string Status { get; init; } = "";
+    public string StatusName { get; init; } = "";
+    public decimal Total { get; init; }
+    public string Channel { get; init; } = "";
+    public DateTime CreatedAt { get; init; }
+    public DateTime StatusChangedAt { get; init; }
+    public int LineCount { get; init; }
+    public bool IsOverdue { get; init; }
+}
+
+/// <summary>Conteo de cada pestaña con los mismos filtros (3A) y los pedidos de más de 48 h sin pagar.</summary>
+public sealed class AdminOrderTabCountsDto
+{
+    public int Attend { get; init; }
+    public int Waiting { get; init; }
+    public int Sent { get; init; }
+    public int Closed { get; init; }
+    public int All { get; init; }
+    public int Overdue { get; init; }
+}
+
+/// <summary>Persona del equipo que aparece en el detalle (se identifica por su teléfono).</summary>
+public sealed class OrderActorDto
+{
+    public int Id { get; init; }
+    public string Phone { get; init; } = "";
+}
+
+/// <summary>Una clave revelada en el admin (6A).</summary>
+public sealed class KeyRevealDto
+{
+    public DateTime OccurredAt { get; init; }
+    public int? UserId { get; init; }
+    public int? DeliveryId { get; init; }
+}

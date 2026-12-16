@@ -214,8 +214,8 @@ public sealed partial class CatalogImageService(
     [GeneratedRegex("^(elementos|categorias)/[0-9]{1,10}-[0-9a-f]{8}$")]
     public static partial Regex ImagePathRegex();
 
-    /// <summary>Aplica la orientación EXIF para que la imagen quede derecha.</summary>
-    private static SKBitmap Orient(SKBitmap source, SKEncodedOrigin origin)
+    /// <summary>Aplica la orientación EXIF para que la imagen quede derecha. También la usan los comprobantes (B3.4).</summary>
+    internal static SKBitmap Orient(SKBitmap source, SKEncodedOrigin origin)
     {
         if (origin == SKEncodedOrigin.TopLeft) return source.Copy();
 

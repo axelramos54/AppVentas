@@ -18,6 +18,11 @@ public interface ISalesRepository
     Task<Result<int>> SaveDeliveryAsync(int orderItemId, string deliveryType, string value, bool isProtected, string? fileName, int? userId, CancellationToken ct);
     Task<Result> SetAccessTokenAsync(int orderId, byte[] accessTokenHash, int? userId, CancellationToken ct);
     Task<Result<IReadOnlyList<RecentOrderDto>>> GetRecentAsync(IReadOnlyList<(string Code, byte[] Hash)> tickets, CancellationToken ct); // B3.3
+
+    // B3.4: admin
+    Task<Result<OrderSearchPage>> SearchAsync(OrderSearchQuery query, DateTime overdueUtc, CancellationToken ct);
+    Task<Result<int?>> FindIdByCodeAsync(string code, CancellationToken ct);
+    Task<Result<OrderAdminExtras>> GetAdminExtrasAsync(int orderId, CancellationToken ct);
 }
 
 public sealed class SalesRepository(ISqlConnectionFactory connectionFactory) : RepositoryBase(connectionFactory), ISalesRepository
@@ -110,4 +115,35 @@ public sealed class SalesRepository(ISqlConnectionFactory connectionFactory) : R
         {
             Tickets = JsonSerializer.Serialize(tickets.Select(t => new { code = t.Code, hash = Convert.ToHexString(t.Hash) })),
         }, ct);
+
+    /* ===== Admin (B3.4) ===== */
+
+    public Task<Result<OrderSearchPage>> SearchAsync(OrderSearchQuery query, DateTime overdueUtc, CancellationToken ct) =>
+        QueryMultipleAsync("sales.usp_Orders_Search", new
+        {
+            query.Tab,
+            query.Search,
+            PhoneDigits = query.PhoneDigits,
+            query.Status,
+            query.Channel,
+            query.FromUtc,
+            query.ToUtc,
+            OverdueUtc = overdueUtc,
+            query.Page,
+            query.PageSize,
+        }, async grid => new OrderSearchPage(
+            (await grid.ReadAsync<AdminOrderRowDto>()).AsList(),
+            await grid.ReadSingleAsync<int>(),
+            await grid.ReadSingleAsync<AdminOrderTabCountsDto>(),
+            query.Page,
+            query.PageSize), ct);
+
+    public Task<Result<int?>> FindIdByCodeAsync(string code, CancellationToken ct) =>
+        QuerySingleOrDefaultAsync<int?>("sales.usp_Orders_FindByCode", new { Code = code }, ct);
+
+    public Task<Result<OrderAdminExtras>> GetAdminExtrasAsync(int orderId, CancellationToken ct) =>
+        QueryMultipleAsync("sales.usp_Orders_GetAdminExtras", new { OrderId = orderId }, async grid => new OrderAdminExtras(
+            (await grid.ReadAsync<OrderActorDto>()).AsList(),
+            (await grid.ReadAsync<KeyRevealDto>()).AsList(),
+            await grid.ReadSingleAsync<int>()), ct);
 }

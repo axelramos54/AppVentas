@@ -1,0 +1,394 @@
+@model AdminOrderDetailViewModel
+@using AppVentas.Web.Infrastructure.Auth
+@using AppVentas.Web.Infrastructure.Sales
+@using AppVentas.Web.Infrastructure.Catalog
+@inject Microsoft.Extensions.Options.IOptions<OrderFileOptions> FileSettings
+@* Detalle de un pedido (F3/B3.4): acciones según el estado y los permisos (las irreversibles piden confirmación), comprobantes (1A),
+   entregas por línea (2A), contacto (5A), claves ocultas con registro (6A), nuevo enlace del ticket (7A) y línea de tiempo. *@
+@{
+    var o = Model.Order;
+    var d = Model.Detail;
+    var actions = Model.Actions;
+    var deliverables = d.Deliverables;
+    var receiptMb = OrderFileStore.Megabytes(FileSettings.Value.ReceiptMaxBytes);
+    var deliveryMb = OrderFileStore.Megabytes(FileSettings.Value.DeliveryMaxBytes);
+}
+<nav aria-label="Ruta" class="av-crumbs">
+    <ol>
+        <li><a href="@Model.BackUrl">Pedidos</a></li>
+        <li aria-current="page">@o.Code</li>
+    </ol>
+</nav>
+
+<header class="av-admin-head av-order-head">
+    <div class="av-admin-head-text">
+        <h1 class="h2 mb-1 av-order-code">@o.Code</h1>
+        <p class="av-muted mb-0 d-flex flex-wrap align-items-center gap-2">
+            <partial name="_AvStatus" model="Model.Badge" />
+            <span>@Model.Local(o.CreatedAt)</span>
+            @if (Model.IsOverdue)
+            {
+                <span class="av-tag av-tag--warn"><i class="bi bi-clock-history" aria-hidden="true"></i> Más de 48 h sin pagar</span>
+            }
+        </p>
+    </div>
+    <div class="av-admin-head-actions">
+        <button type="button" class="btn btn-sm av-btn-secondary" data-av-copy="@o.Code" data-av-copy-done="Código copiado">
+            <i class="bi bi-copy" aria-hidden="true"></i> Copiar código
+        </button>
+    </div>
+</header>
+
+@if (Model.NewTicketUrl is { } newUrl)
+{
+    <section class="av-admin-card av-new-link" aria-labelledby="titulo-enlace-nuevo" data-av-new-link>
+        <h2 id="titulo-enlace-nuevo" class="h6 mb-1"><i class="bi bi-link-45deg" aria-hidden="true"></i> Enlace nuevo del ticket</h2>
+        <p class="av-muted small mb-3">Solo se muestra esta vez. El anterior ya no funciona: compártelo con el cliente ahora.</p>
+        <p class="av-new-link-url" data-av-new-link-url>@newUrl</p>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-primary btn-sm" data-av-copy="@newUrl" data-av-copy-done="Enlace copiado"><i class="bi bi-copy" aria-hidden="true"></i> Copiar</button>
+            <a class="btn av-btn-secondary btn-sm" href="@Model.NewTicketWhatsAppUrl" target="_blank" rel="noopener noreferrer"><i class="bi bi-whatsapp" aria-hidden="true"></i> Enviar por WhatsApp</a>
+        </div>
+    </section>
+}
+
+<div class="av-order-layout">
+    <div class="av-order-main">
+        @* ===== Siguiente paso ===== *@
+        @if (actions.Count > 0)
+        {
+            <section class="av-admin-card av-order-next" aria-labelledby="titulo-acciones">
+                <h2 id="titulo-acciones" class="h6 av-form-section-title">Acciones</h2>
+                @if (o.Status == OrderStatuses.ToFulfill && deliverables.Count > 0)
+                {
+                    <p class="av-muted small mb-3" data-av-delivery-progress>
+                        @Model.DeliveredCount de @deliverables.Count @(deliverables.Count == 1 ? "entrega registrada" : "entregas registradas").
+                        @if (Model.DeliveredCount < deliverables.Count)
+                        {
+                            @: Registra todas para marcar como enviada.
+                        }
+                    </p>
+                }
+                <div class="av-order-actions">
+                    @foreach (var a in actions)
+                    {
+                        var blocked = a.ToStatus == OrderStatuses.Sent && Model.DeliveredCount < deliverables.Count;
+                        var primary = !a.IsDestructive && a.Transition.FromStatus != OrderStatuses.Sent || a.ToStatus == OrderStatuses.Completed;
+                        <button type="button" class="btn @(primary ? "btn-primary" : "av-btn-secondary")"
+                                data-av-open-dialog="accion-@a.ToStatus" disabled="@(!a.Allowed || blocked)"
+                                title="@(!a.Allowed ? "Tu rol no tiene el permiso para esta acción." : blocked ? "Falta registrar alguna entrega." : null)">
+                            <i class="bi @a.Icon" aria-hidden="true"></i> @a.Transition.ActionLabel
+                        </button>
+                    }
+                </div>
+            </section>
+
+            @foreach (var a in actions.Where(a => a.Allowed))
+            {
+                var required = a.Transition.RequiresComment;
+                <dialog class="av-dialog av-order-dialog" id="accion-@a.ToStatus" aria-labelledby="accion-@a.ToStatus-titulo">
+                    <form method="post" asp-antiforgery="true" action="/admin/pedidos/@o.Code/estado" class="av-dialog-inner">
+                        <input type="hidden" name="a" value="@a.ToStatus" />
+                        <input type="hidden" name="version" value="@Model.RowVersion" />
+                        <h2 id="accion-@a.ToStatus-titulo" class="h5 mb-2">@a.Transition.ActionLabel</h2>
+                        <p class="mb-3">@a.ConfirmText</p>
+                        <label class="form-label" for="comentario-@a.ToStatus">@(required ? "Motivo" : "Nota (opcional)")</label>
+                        @if (a.QuickReasons.Count > 0)
+                        {
+                            <div class="av-quick-reasons mb-2" role="group" aria-label="Motivos rápidos">
+                                @foreach (var r in a.QuickReasons)
+                                {
+                                    <button type="button" class="av-chip" data-av-reason="@r">@r</button>
+                                }
+                            </div>
+                        }
+                        <textarea class="form-control" id="comentario-@a.ToStatus" name="comentario" rows="3" maxlength="500" required="@required"
+                                  placeholder="@(a.ToStatus == OrderStatuses.ToFulfill && a.Transition.FromStatus == OrderStatuses.PendingPayment ? "Por ejemplo: Verificado en el banco, ref. 123" : null)"></textarea>
+                        @if (a.ToStatus == OrderStatuses.Rejected || a.ToStatus == OrderStatuses.Cancelled)
+                        {
+                            <p class="form-text mb-0">El cliente verá este motivo en su ticket.</p>
+                        }
+                        <div class="av-dialog-actions mt-4">
+                            <button type="button" class="btn av-btn-secondary" data-av-close-dialog>Volver</button>
+                            <button type="submit" class="btn btn-primary" data-av-once="Guardando…">@a.Transition.ActionLabel</button>
+                        </div>
+                    </form>
+                </dialog>
+            }
+        }
+
+        @* ===== Comprobantes (1A) ===== *@
+        @if (d.Receipts.Count > 0 || Model.AwaitsReceipt)
+        {
+            <section class="av-admin-card" id="comprobantes" aria-labelledby="titulo-comprobantes">
+                <h2 id="titulo-comprobantes" class="h6 av-form-section-title">Comprobantes</h2>
+                @if (d.Receipts.Count == 0)
+                {
+                    <p class="av-muted small">Todavía no hay comprobante. Cuando el cliente te lo mande, regístralo aquí.</p>
+                }
+                <ul class="av-receipts">
+                    @foreach (var r in d.Receipts.OrderByDescending(r => r.Id))
+                    {
+                        var url = $"/admin/pedidos/{o.Code}/comprobantes/{r.Id}";
+                        var isPdf = r.ContentType == "application/pdf";
+                        <li class="av-receipt" data-av-receipt="@r.Id">
+                            <a class="av-receipt-thumb" href="@url" target="_blank" rel="noopener" aria-label="Abrir el comprobante del @Model.Local(r.CreatedAt)">
+                                @if (isPdf)
+                                {
+                                    <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
+                                }
+                                else
+                                {
+                                    <img src="@url" alt="" loading="lazy" />
+                                }
+                            </a>
+                            <div class="av-receipt-info">
+                                <p class="mb-1">
+                                    <span class="av-tag @(r.Status == "Accepted" ? "av-tag--ok" : r.Status == "Rejected" ? "av-tag--warn" : "av-tag--cold")">@AdminOrderDetailViewModel.ReceiptStatus(r.Status)</span>
+                                    <span class="av-muted small">@(isPdf ? "PDF" : "Imagen") · @AdminOrderDetailViewModel.Size(r.SizeBytes)</span>
+                                </p>
+                                <p class="av-muted small mb-0">@Model.Local(r.CreatedAt) · @Model.Who(r.CreatedBy, r.Source)</p>
+                                @if (!string.IsNullOrEmpty(r.ReviewComment))
+                                {
+                                    <p class="small mb-0 mt-1"><i class="bi bi-chat-left-text" aria-hidden="true"></i> @r.ReviewComment</p>
+                                }
+                                <a class="small" href="@url" target="_blank" rel="noopener">@(isPdf ? "Abrir PDF" : "Ver completo")</a>
+                            </div>
+                        </li>
+                    }
+                </ul>
+                @if (Model.AwaitsReceipt && Model.CanConfirm)
+                {
+                    <form method="post" asp-antiforgery="true" action="/admin/pedidos/@o.Code/comprobante" enctype="multipart/form-data"
+                          class="av-upload" data-av-max-bytes="@FileSettings.Value.ReceiptMaxBytes">
+                        <label class="form-label" for="comprobante-archivo">Registrar comprobante</label>
+                        <div class="d-flex flex-wrap gap-2">
+                            <input class="form-control" type="file" id="comprobante-archivo" name="archivo" required
+                                   accept="image/jpeg,image/png,image/webp,application/pdf" aria-describedby="comprobante-ayuda" />
+                            <button type="submit" class="btn btn-primary" data-av-once="Subiendo…"><i class="bi bi-upload" aria-hidden="true"></i> Registrar</button>
+                        </div>
+                        <p id="comprobante-ayuda" class="form-text mb-0">Imagen (JPG, PNG o WebP) o PDF de hasta @receiptMb. El pedido pasa a «Comprobante recibido».</p>
+                    </form>
+                }
+            </section>
+        }
+
+        @* ===== Líneas y entregas (2A, 6A) ===== *@
+        <section class="av-admin-card" id="entregas" aria-labelledby="titulo-entregas">
+            <h2 id="titulo-entregas" class="h6 av-form-section-title">@(deliverables.Count == 1 ? "Elemento y entrega" : "Elementos y entregas")</h2>
+            @if (o.Status is OrderStatuses.PendingPayment or OrderStatuses.ReceiptReceived or OrderStatuses.Rejected)
+            {
+                <p class="av-muted small">Las entregas se registran cuando confirmes el pago.</p>
+            }
+            else if (o.Status == OrderStatuses.ToFulfill && !Model.CanDeliver)
+            {
+                <p class="av-readonly-note"><i class="bi bi-lock" aria-hidden="true"></i> Tu rol no tiene el permiso para registrar entregas.</p>
+            }
+            <ul class="av-deliveries">
+                @foreach (var line in deliverables)
+                {
+                    var delivery = Model.DeliveryOf(line.Id);
+                    var bundle = Model.BundleOf(line);
+                    var type = line.DeliveryType;
+                    var modes = type switch
+                    {
+                        "File" => new[] { (DeliveryInput.Upload, "Subir archivo", "bi-upload"), (DeliveryInput.Link, "Enlace externo", "bi-link-45deg") },
+                        "Key" => new[] { (DeliveryInput.Key, "Clave", "bi-key") },
+                        "Link" => new[] { (DeliveryInput.Link, "Enlace", "bi-link-45deg") },
+                        _ => new[] { (DeliveryInput.Upload, "Archivo", "bi-upload"), (DeliveryInput.Key, "Clave", "bi-key"), (DeliveryInput.Link, "Enlace", "bi-link-45deg") },
+                    };
+                    var current = delivery?.DeliveryType == "File" ? DeliveryInput.Upload : delivery?.DeliveryType ?? modes[0].Item1;
+                    if (!modes.Any(m => m.Item1 == current)) { current = modes[0].Item1; }
+                    <li class="av-delivery @(delivery is null ? null : "is-done")" id="linea-@line.Id" data-av-delivery-line="@line.Id">
+                        <div class="av-delivery-head">
+                            <span class="av-delivery-check" aria-hidden="true"><i class="bi @(delivery is null ? "bi-circle" : "bi-check-circle-fill")"></i></span>
+                            <div class="flex-grow-1">
+                                <p class="av-row-title mb-0">@line.Name</p>
+                                <p class="av-row-sub mb-0">@line.CategoryName@(bundle is null ? null : $" · en «{bundle}»")</p>
+                            </div>
+                            <span class="av-num text-nowrap">@(line.IsComponent ? "Incluido" : ItemCard.Money(line.UnitPrice))</span>
+                        </div>
+
+                        @if (delivery is not null)
+                        {
+                            <div class="av-delivery-value">
+                                @switch (delivery.DeliveryType)
+                                {
+                                    case "File":
+                                        <i class="bi bi-file-earmark-arrow-down" aria-hidden="true"></i>
+                                        <a href="/admin/pedidos/@o.Code/entregas/@delivery.Id/archivo">@(delivery.FileName ?? "Archivo")</a>
+                                        break;
+                                    case "Link":
+                                        <i class="bi bi-link-45deg" aria-hidden="true"></i>
+                                        <a href="@delivery.Value" target="_blank" rel="noopener noreferrer" class="av-break">@delivery.Value</a>
+                                        break;
+                                    case "Key":
+                                        <i class="bi bi-key" aria-hidden="true"></i>
+                                        <span class="av-key" data-av-key="@delivery.Id">
+                                            <span class="av-key-mask" data-av-key-value aria-label="Clave oculta">••••••••••</span>
+                                            @if (Model.CanDeliver)
+                                            {
+                                                <button type="button" class="btn btn-sm av-btn-secondary" data-av-reveal="/admin/pedidos/@o.Code/entregas/@delivery.Id/revelar">
+                                                    <i class="bi bi-eye" aria-hidden="true"></i> Mostrar
+                                                </button>
+                                                <button type="button" class="btn btn-sm av-btn-secondary" data-av-key-copy hidden><i class="bi bi-copy" aria-hidden="true"></i> Copiar</button>
+                                            }
+                                        </span>
+                                        break;
+                                }
+                                <span class="av-muted small ms-auto">@Model.Local(delivery.UpdatedAt ?? delivery.CreatedAt)</span>
+                            </div>
+                            @if (delivery.DeliveryType == "Key" && Model.RevealsOf(delivery.Id).Any())
+                            {
+                                <details class="av-reveals">
+                                    <summary class="small av-muted">Revelada @Model.RevealsOf(delivery.Id).Count() @(Model.RevealsOf(delivery.Id).Count() == 1 ? "vez" : "veces")</summary>
+                                    <ul class="small av-muted mb-0">
+                                        @foreach (var rv in Model.RevealsOf(delivery.Id))
+                                        {
+                                            <li>@Model.Local(rv.OccurredAt) · @Model.Who(rv.UserId, "Admin")</li>
+                                        }
+                                    </ul>
+                                </details>
+                            }
+                        }
+
+                        @if (Model.CanEditDeliveries)
+                        {
+                            <details class="av-delivery-edit" open="@(delivery is null)">
+                                <summary class="btn btn-sm av-btn-secondary">@(delivery is null ? "Registrar entrega" : "Cambiar entrega")</summary>
+                                <form method="post" asp-antiforgery="true" action="/admin/pedidos/@o.Code/entregas/@line.Id" enctype="multipart/form-data"
+                                      class="av-delivery-form" data-av-delivery-form data-av-max-bytes="@FileSettings.Value.DeliveryMaxBytes">
+                                    @if (modes.Length > 1)
+                                    {
+                                        <div class="av-segmented" role="radiogroup" aria-label="Cómo se entrega">
+                                            @foreach (var (value, label, icon) in modes)
+                                            {
+                                                <input type="radio" id="modo-@line.Id-@value" name="modo" value="@value" checked="@(value == current)" data-av-delivery-mode />
+                                                <label for="modo-@line.Id-@value"><i class="bi @icon" aria-hidden="true"></i> @label</label>
+                                            }
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <input type="hidden" name="modo" value="@modes[0].Item1" />
+                                    }
+                                    @if (modes.Any(m => m.Item1 == DeliveryInput.Upload))
+                                    {
+                                        <div class="av-delivery-field" data-av-mode-field="@DeliveryInput.Upload" hidden="@(current != DeliveryInput.Upload)">
+                                            <input class="form-control" type="file" name="archivo" aria-label="Archivo para @line.Name" />
+                                            <p class="form-text mb-0">Hasta @deliveryMb. Para algo más grande usa un enlace externo (Drive, Dropbox…).</p>
+                                        </div>
+                                    }
+                                    @if (modes.Any(m => m.Item1 == DeliveryInput.Key))
+                                    {
+                                        <div class="av-delivery-field" data-av-mode-field="@DeliveryInput.Key" hidden="@(current != DeliveryInput.Key)">
+                                            <textarea class="form-control av-mono" name="valor" rows="2" maxlength="1000" autocomplete="off" spellcheck="false"
+                                                      aria-label="Clave para @line.Name" placeholder="Clave, código o licencia" disabled="@(current != DeliveryInput.Key)"></textarea>
+                                            <p class="form-text mb-0">Se guarda cifrada. Aquí queda oculta y cada vez que alguien la muestra se registra.</p>
+                                        </div>
+                                    }
+                                    @if (modes.Any(m => m.Item1 == DeliveryInput.Link))
+                                    {
+                                        <div class="av-delivery-field" data-av-mode-field="@DeliveryInput.Link" hidden="@(current != DeliveryInput.Link)">
+                                            <input class="form-control" type="url" name="valor" maxlength="1000" inputmode="url" autocomplete="off"
+                                                   aria-label="Enlace para @line.Name" placeholder="https://"
+                                                   value="@(delivery?.DeliveryType == "Link" ? delivery.Value : null)" disabled="@(current != DeliveryInput.Link)" />
+                                            <p class="form-text mb-0">@(type == "File" ? "Un enlace a la carpeta o archivo (Drive, Dropbox…). Revisa que se pueda abrir sin pedir permiso." : "Debe empezar con https://.")</p>
+                                        </div>
+                                    }
+                                    <div>
+                                        <button type="submit" class="btn btn-primary btn-sm" data-av-once="Guardando…"><i class="bi bi-check2" aria-hidden="true"></i> Guardar entrega</button>
+                                    </div>
+                                </form>
+                            </details>
+                        }
+                    </li>
+                }
+            </ul>
+            <dl class="av-order-totals">
+                @if (o.Discount > 0)
+                {
+                    <div><dt>Subtotal</dt><dd class="av-num">@ItemCard.Money(o.Subtotal)</dd></div>
+                    <div><dt>Descuento</dt><dd class="av-num">−@ItemCard.Money(o.Discount)</dd></div>
+                }
+                <div class="is-total"><dt>Total</dt><dd class="av-num">@ItemCard.Money(o.Total)</dd></div>
+            </dl>
+        </section>
+
+        @* ===== Línea de tiempo ===== *@
+        <section class="av-admin-card" aria-labelledby="titulo-historial">
+            <h2 id="titulo-historial" class="h6 av-form-section-title">Línea de tiempo</h2>
+            <ol class="av-timeline">
+                @foreach (var e in Model.Timeline)
+                {
+                    <li>
+                        <span class="av-timeline-icon" aria-hidden="true"><i class="bi @e.Icon"></i></span>
+                        <div>
+                            <p class="mb-0"><strong>@e.Title</strong>@(e.Detail is null ? null : $" · {e.Detail}")</p>
+                            <p class="av-muted small mb-0">@Model.Local(e.AtUtc)@(e.Who is null ? null : $" · {e.Who}")</p>
+                            @if (!string.IsNullOrEmpty(e.Comment))
+                            {
+                                <p class="small mb-0 mt-1"><i class="bi bi-chat-left-text" aria-hidden="true"></i> @e.Comment</p>
+                            }
+                        </div>
+                    </li>
+                }
+            </ol>
+        </section>
+    </div>
+
+    <aside class="av-order-side">
+        @* ===== Cliente (5A) ===== *@
+        <section class="av-admin-card" aria-labelledby="titulo-cliente" data-av-side="cliente">
+            <h2 id="titulo-cliente" class="h6 av-form-section-title">Cliente</h2>
+            <p class="av-row-title mb-1">@o.CustomerName</p>
+            <p class="av-muted small mb-3">
+                @(o.UserId is null ? "Invitado" : "Con cuenta") · @AdminOrderListViewModel.ChannelLabel(o.Channel)
+                @if (Model.View.Extras.OtherOrdersWithPhone > 0)
+                {
+                    <span class="av-dot-sep"><a href="/admin/pedidos?vista=todos&q=@Uri.EscapeDataString(o.Phone.TrimStart('+'))">@Model.View.Extras.OtherOrdersWithPhone @(Model.View.Extras.OtherOrdersWithPhone == 1 ? "pedido más" : "pedidos más")</a></span>
+                }
+            </p>
+            <div class="av-contact">
+                <i class="bi bi-telephone" aria-hidden="true"></i>
+                <span class="av-num">@AdminOrderDetailViewModel.PhoneDisplay(o.Phone)</span>
+                <button type="button" class="av-btn-icon ms-auto" data-av-copy="@o.Phone" data-av-copy-done="Teléfono copiado" aria-label="Copiar teléfono"><i class="bi bi-copy" aria-hidden="true"></i></button>
+            </div>
+            <a class="btn av-btn-secondary btn-sm w-100 mb-3" href="@Model.WhatsAppUrl()" target="_blank" rel="noopener noreferrer"><i class="bi bi-whatsapp" aria-hidden="true"></i> Abrir en WhatsApp</a>
+            @if (!string.IsNullOrEmpty(o.Email))
+            {
+                <div class="av-contact">
+                    <i class="bi bi-envelope" aria-hidden="true"></i>
+                    <a class="av-break" href="mailto:@o.Email?subject=@Uri.EscapeDataString($"Tu pedido {o.Code}")">@o.Email</a>
+                    <button type="button" class="av-btn-icon ms-auto" data-av-copy="@o.Email" data-av-copy-done="Correo copiado" aria-label="Copiar correo"><i class="bi bi-copy" aria-hidden="true"></i></button>
+                </div>
+            }
+            @if (!string.IsNullOrEmpty(o.Notes))
+            {
+                <p class="av-order-notes small mb-0"><i class="bi bi-chat-left-quote" aria-hidden="true"></i> @o.Notes</p>
+            }
+        </section>
+
+        @* ===== Enlace del ticket (7A) ===== *@
+        @if (Model.CanConfirm && o.Status != OrderStatuses.Cancelled)
+        {
+            <section class="av-admin-card" aria-labelledby="titulo-ticket" data-av-side="ticket">
+                <h2 id="titulo-ticket" class="h6 av-form-section-title">Enlace del ticket</h2>
+                <p class="av-muted small">Por seguridad no se guarda. Si el cliente lo perdió, genera uno nuevo: el anterior deja de funcionar.</p>
+                <form method="post" asp-antiforgery="true" action="/admin/pedidos/@o.Code/enlace"
+                      data-av-confirm="¿Generar un enlace nuevo? El que tiene el cliente dejará de funcionar." data-av-confirm-ok="Generar enlace">
+                    <button type="submit" class="btn btn-sm av-btn-secondary w-100"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Generar enlace nuevo</button>
+                </form>
+            </section>
+        }
+    </aside>
+</div>
+
+@if (Model.CanDeliver)
+{
+    <form hidden data-av-reveal-token>@Html.AntiForgeryToken()</form>
+}
+
+@section Scripts {
+    <script type="module" src="~/js/admin-orders.js" asp-append-version="true"></script>
+}

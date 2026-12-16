@@ -11,6 +11,9 @@
     <PackageReference Include="Dapper" Version="2.1.100" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
     <PackageReference Include="SkiaSharp" Version="4.159.0" />
+    <!-- Fija la versión corregida de esta dependencia de Microsoft.Data.SqlClient 8.0.0 (NU1903, GHSA-jhxf-6qff-p2jg).
+         Se quita cuando SqlClient traiga 10.0.16 o superior por sí mismo (B3.4). -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 
   <!-- almacen/ guarda datos en ejecución (logs, llaves, imágenes): dotnet watch no debe reaccionar a sus cambios (B3.3). -->
