@@ -11,8 +11,8 @@
 
 ## Estado actual
 
-- **Último bloque cerrado:** B3.1 — Modelo de ventas (2026-12-16)
-- **Bloque en curso / siguiente:** B3.2 — Carrito
+- **Último bloque cerrado:** B3.2 — Carrito (2026-12-16)
+- **Bloque en curso / siguiente:** B3.3 — Agendar pedido y ticket
 - **Fecha de inicio del proyecto:** 2026-12-05
 
 ---
@@ -176,10 +176,10 @@
 - [x] T3.1.5 Pruebas de la máquina de estados y *checks*. ✅ 2026-12-16
 
 ### B3.2 — Carrito
-- [ ] T3.2.1 Carrito de invitado (cookie anónima) y de usuario.
-- [ ] T3.2.2 Agregar, quitar, resumen y total en MXN.
-- [ ] T3.2.3 Indicador animado en la barra de navegación.
-- [ ] T3.2.4 Pruebas y *checks*.
+- [x] T3.2.1 Carrito de invitado (cookie anónima) y de usuario. ✅ 2026-12-16
+- [x] T3.2.2 Agregar, quitar, resumen y total en MXN. ✅ 2026-12-16
+- [x] T3.2.3 Indicador animado en la barra de navegación. ✅ 2026-12-16
+- [x] T3.2.4 Pruebas y *checks*. ✅ 2026-12-16
 
 ### B3.3 — Agendar pedido y ticket
 - [ ] T3.3.1 Formulario: nombre, teléfono (+52), correo opcional y notas, con validación.

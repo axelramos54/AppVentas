@@ -1,4 +1,4 @@
-/* 03_datos_iniciales.sql · F0/B0.3 · 2026-12-06 · actualizado F3/B3.1 · 2026-12-16
+/* 03_datos_iniciales.sql · F0/B0.3 · 2026-12-06 · actualizado F3/B3.2 · 2026-12-16
    Datos iniciales: roles, permisos, tipos de acción y configuración.
    Se ejecuta también en producción. Re-ejecutable (MERGE / IF NOT EXISTS).
    Al final registra en dbo.SchemaVersions los incrementales que ya incluyen los consolidados 01–03. */
@@ -153,7 +153,8 @@ USING (VALUES
     (N'2026-12-16_007_F2-B2.6_promociones', N'B2.6', N'Promociones y paquetes (tablas, precio vigente y SPs).'),
     (N'2026-12-16_008_F2-B2.7_admin_catalogo', N'B2.7', N'Administración del catálogo (1): versión de fila, mover y activar.'),
     (N'2026-12-16_009_F2-B2.7_admin_elementos_ofertas', N'B2.7', N'Administración del catálogo (2): elementos, promociones y paquetes.'),
-    (N'2026-12-16_010_F3-B3.1_ventas', N'B3.1', N'Modelo de ventas: carritos, pedidos, estados, comprobantes, entregas y pagos.')
+    (N'2026-12-16_010_F3-B3.1_ventas', N'B3.1', N'Modelo de ventas: carritos, pedidos, estados, comprobantes, entregas y pagos.'),
+    (N'2026-12-16_011_F3-B3.2_carrito', N'B3.2', N'Carrito: precios vigentes, paquetes, combinación al iniciar sesión y limpieza de vencidos.')
 ) AS s (Id, Block, Description)
 ON t.Id = s.Id
 WHEN NOT MATCHED THEN

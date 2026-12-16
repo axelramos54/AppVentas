@@ -618,6 +618,7 @@ function setupDetailSheet(root, applyFilter) {
                 throw new Error(String(response.status));
             }
             body.innerHTML = await response.text();
+            window.av?.cart?.sync?.(body); // B3.2: «En tu carrito» si ya está
             body.scrollTop = 0;
             setTitle();
         } catch {
@@ -778,7 +779,8 @@ function setupDetailSheet(root, applyFilter) {
 // ===== B2.6 · Modo armado de un paquete =====
 // «Elige N por $X»: botón + en cada elegible, barra inferior con progreso («2 de 5 elegidos»), los elegidos y el ahorro
 // sobre los precios normales (decisión 7A). La selección vive en sessionStorage para ir al detalle o a otra página y volver.
-// «Agregar paquete al carrito» valida en el servidor (…/paquetes/{slug}/cotizar) y avisa «Disponible pronto» hasta B3.2.
+// «Agregar paquete al carrito» (B3.2) lo valida y guarda el servidor (/api/carrito/paquetes, vía cart.js).
+// «Cambiar selección» desde /carrito (7A) llega con la selección cargada y el Id de la línea en sessionStorage: se reemplaza esa línea.
 function setupBundle(root, grid) {
     const category = root.dataset.category;
     const bundle = root.dataset.bundle;
@@ -795,6 +797,12 @@ function setupBundle(root, grid) {
     const chosenList = bar.querySelector('[data-av-bundle-chosen]');
     const addBtn = bar.querySelector('[data-av-bundle-add]');
     const storeKey = `av-paquete:${category}:${bundle}`;
+    const replaceKey = `av-paquete-cambiar:${category}:${bundle}`;
+    const replaceId = Number(readStorage(sessionStorage, replaceKey)) || null;
+    if (replaceId) {
+        const label = addBtn.querySelector('[data-av-bundle-add-label]');
+        if (label) label.textContent = 'Actualizar paquete en el carrito';
+    }
     const money = (n) => n.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
 
     let chosen = [];
@@ -902,20 +910,17 @@ function setupBundle(root, grid) {
 
     addBtn.addEventListener('click', async () => {
         addBtn.disabled = true;
-        try {
-            const query = encodeURIComponent(chosen.map((c) => c.slug).join(','));
-            const response = await fetch(`/api/catalogo/${category}/paquetes/${bundle}/cotizar?elementos=${query}`, { headers: { Accept: 'application/json' } });
-            const data = await response.json().catch(() => ({}));
-            if (response.ok) {
-                window.av?.toast?.(`Paquete listo: ahorras ${data.savingsText}. Disponible pronto.`, { icon: 'bi-bag-check' });
-            } else {
-                window.av?.toast?.(data.message || 'No se pudo revisar el paquete. Intenta de nuevo.', { icon: 'bi-exclamation-circle' });
+        const result = await window.av?.cart?.addBundle?.({ category, bundle, items: chosen.map((c) => c.slug), replace: replaceId });
+        if (result?.ok) {
+            chosen = [];
+            save();
+            try { sessionStorage.removeItem(replaceKey); } catch { /* sin almacenamiento */ }
+            if (replaceId) {
+                location.href = '/carrito';
+                return;
             }
-        } catch {
-            window.av?.toast?.('No se pudo revisar el paquete. Intenta de nuevo.', { icon: 'bi-wifi-off' });
-        } finally {
-            render();
         }
+        render();
     });
 
     // Las páginas nuevas del grid (carga por partes o filtros) llegan sin estado: se sincronizan al entrar.

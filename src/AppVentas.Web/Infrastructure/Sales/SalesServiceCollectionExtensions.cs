@@ -1,10 +1,16 @@
+using System.Threading.RateLimiting;
 using AppVentas.Web.Data.Repositories;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace AppVentas.Web.Infrastructure.Sales;
 
-/// <summary>Registro de ventas: repositorio, servicio de pedidos, cifrado de entregas y pasarela desactivada. F3/B3.1.</summary>
+/// <summary>Registro de ventas: repositorio, servicio de pedidos, cifrado de entregas y pasarela desactivada (F3/B3.1); carrito (B3.2).</summary>
 public static class SalesServiceCollectionExtensions
 {
+    /// <summary>Límite por IP de las acciones que modifican el carrito (B3.2): 60 por minuto.</summary>
+    public const string CartRateLimitPolicy = "cart";
+    public const int CartRateLimitPerMinute = 60;
+
     public static IServiceCollection AddSales(this IServiceCollection services, IConfiguration configuration, IWebHostEnvironment environment)
     {
         services.AddAppDataProtection(configuration, environment);
@@ -13,6 +19,15 @@ public static class SalesServiceCollectionExtensions
         services.AddMemoryCache();
         services.AddScoped<ISalesRepository, SalesRepository>();
         services.AddScoped<IOrderService, OrderService>();
+
+        services.AddSingleton<CartIdentity>();
+        services.AddScoped<ICartRepository, CartRepository>();
+        services.AddScoped<ICartService, CartService>();
+        services.Configure<RateLimiterOptions>(options =>
+            options.AddPolicy(CartRateLimitPolicy, context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    context.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
+                    _ => new FixedWindowRateLimiterOptions { PermitLimit = CartRateLimitPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 })));
         return services;
     }
 }

@@ -82,7 +82,8 @@ window.addEventListener('storage', (event) => {
 });
 
 /** Muestra un toast breve (éxito o aviso). Texto corto, sin signos de exclamación (§1.6). */
-export function toast(message, { icon = 'bi-check-circle', delay = 3500 } = {}) {
+/** action: { text, href } añade un enlace al final (B3.2: «Ver carrito»). */
+export function toast(message, { icon = 'bi-check-circle', delay = 3500, action = null } = {}) {
     const region = document.querySelector('[data-av-toasts]');
     if (!region || !message || !window.bootstrap) {
         return;
@@ -100,6 +101,13 @@ export function toast(message, { icon = 'bi-check-circle', delay = 3500 } = {}) 
     const text = document.createElement('span');
     text.textContent = message;
     body.append(iconElement, text);
+    if (action?.href && action?.text) {
+        const link = document.createElement('a');
+        link.className = 'av-toast-action';
+        link.href = action.href;
+        link.textContent = action.text;
+        body.append(link);
+    }
     element.append(body);
     region.append(element);
 

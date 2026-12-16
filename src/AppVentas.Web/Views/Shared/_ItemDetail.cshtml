@@ -49,11 +49,19 @@
         <p class="av-detail-delivery"><i class="bi @delivery.Icon" aria-hidden="true"></i> @delivery.Text</p>
 
         <div class="av-detail-actions">
-            @* El carrito llega en B3.2 y «Preguntar» con los bots (decisión B2.5 4A): por ahora, aviso. *@
-            <button type="button" class="btn btn-primary btn-lg" data-av-toast="Disponible pronto" data-av-cart="@item.Slug">
-                <i class="bi @(Model.CanAddToCart ? "bi-bag-plus" : "bi-chat-dots")" aria-hidden="true"></i>
-                @(Model.CanAddToCart ? "Agregar al carrito" : "Preguntar")
-            </button>
+            @* B3.2: «Agregar al carrito» (cart.js lo cambia a «En tu carrito» si ya está, 4A). «Preguntar» llega con los bots (B2.5 4A). *@
+            @if (Model.CanAddToCart)
+            {
+                <button type="button" class="btn btn-primary btn-lg av-cart-add" data-av-cart-add="@item.Id" data-name="@item.Name">
+                    <i class="bi bi-bag-plus" aria-hidden="true"></i> <span>Agregar al carrito</span>
+                </button>
+            }
+            else
+            {
+                <button type="button" class="btn btn-primary btn-lg" data-av-toast="Disponible pronto">
+                    <i class="bi bi-chat-dots" aria-hidden="true"></i> Preguntar
+                </button>
+            }
             <button type="button" class="btn av-btn-secondary btn-lg" data-av-share
                     data-av-share-url="@Model.Url" data-av-share-title="@item.Name" data-av-share-text="@Model.Summary">
                 <i class="bi bi-share" aria-hidden="true"></i> Compartir

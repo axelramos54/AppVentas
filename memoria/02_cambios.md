@@ -1126,3 +1126,55 @@
 - **Archivos:** `memoria/03_pasos.md`, `memoria/02_cambios.md`.
 - **BD:** —
 - **Commit:** `[F3/B3.1] Modelo de ventas`
+
+### 2026-12-16 09:05 · F3 · B3.2 · Decisión
+- **Qué:** reglas del carrito. El usuario eligió A en todas:
+  1. **A** — el carrito de invitado dura 30 días sin actividad; los vencidos se borran al crear uno nuevo (sin tareas programadas).
+  2. **A** — solo la página `/carrito` (resumen fijo en escritorio, barra inferior en móvil); sin minicarrito.
+  3. **A** — se agrega desde el detalle y el armador de paquetes; la tarjeta del grid sigue siendo un enlace.
+  4. **A** — el detalle muestra «En tu carrito ✓ · Ver carrito»; un paquete absorbe al elemento suelto que incluye (con aviso); un elemento que ya está en un paquete no se agrega suelto.
+  5. **A** — lo que deja de estar disponible queda marcado «Ya no disponible», no cuenta en el total y bloquea agendar hasta quitarlo.
+  6. **A** — al iniciar sesión, el carrito de invitado se suma al de la cuenta sin repetidos.
+  7. **A** — «Cambiar selección» abre el armador con el paquete marcado y reemplaza la línea.
+- **Archivos:** `memoria/02_cambios.md`.
+- **BD:** —
+- **Commit:** `[F3/B3.2] Carrito`
+
+### 2026-12-16 09:50 · F3 · B3.2 · Carrito
+- **Qué:** carrito de invitado (cookie `av_cart`) y de usuario sobre las tablas de B3.1:
+  - **BD:** `sales.tvf_CartOf`, `sales.tvf_CartLines` (precio vigente y disponibilidad con las reglas de `usp_Orders_Create`) y los SPs `usp_Cart_Ensure`, `_Get`, `_GetSummary`, `_AddItem`, `_AddBundle` (con reemplazo de línea, 7A), `_RemoveLine` y `_Merge` (6A). Límite de 50 líneas.
+  - **App:** `ICartService` / `CartIdentity`, API `/api/carrito` (resumen, elementos, paquetes, quitar), página `/carrito`, indicador de la barra (`CartIndicatorViewComponent`), combinación al iniciar sesión y `cart.js`.
+  - **Interfaz:** «Agregar al carrito» del detalle y «Agregar paquete al carrito» del armador ya funcionan; toast con «Ver carrito»; el ícono rebota al agregar (sin rebote con «reducir movimiento»); `/carrito` con resumen fijo (escritorio) o barra inferior (móvil); «Agendar pedido» avisa «Disponible pronto» hasta B3.3 y «Pagar en línea» queda desactivado.
+- **Decisiones de detalle:**
+  - la cookie `av_cart` es funcional (Guid aleatorio, HttpOnly, SameSite=Lax, Secure fuera de Development, 30 días que se renuevan al modificar); leer el carrito no la crea;
+  - con sesión siempre se usa el carrito de la cuenta; al iniciar sesión se suma el de invitado y se borra su cookie; un fallo al combinar se registra y nunca impide entrar;
+  - el subtotal suma precios normales y el total lo que se paga, igual que `sales.Orders` (un check compara el carrito con un pedido creado con sus líneas);
+  - un paquete exige ahorro también en el servidor (antes solo lo validaba el navegador);
+  - las acciones que modifican piden el token antifalsificación (cabecera `RequestVerificationToken`) y tienen límite de 60 por minuto por IP;
+  - el indicador solo consulta la BD si hay sesión o cookie; si la BD falla se muestra vacío y el aviso va solo a la consola (no duplica el error de la página en el log);
+  - `Carts.UserId` pasa a `ON DELETE CASCADE` (el carrito es desechable y no debe impedir borrar un usuario);
+  - el evento `AddToCart` se registra al agregar; `BundleComplete` (B2.6) se registra ahora al agregar el paquete al carrito (ya no se llama a la cotización);
+  - el texto del tipo de entrega pasa a `ItemCard.DeliveryOf` para usarlo en el detalle y en el carrito (sin cambio visible);
+  - `toast()` acepta un enlace de acción (`action: { text, href }`).
+- **Archivos:** `Infrastructure/Sales/{CartService,SalesServiceCollectionExtensions,OrderService}.cs`, `Data/Repositories/CartRepository.cs`, `Models/Dtos/CartDtos.cs`, `Controllers/{CartController,AccountController}.cs`, `Controllers/Api/CartApiController.cs`, `ViewComponents/CartIndicatorViewComponent.cs`, `Views/Cart/Index.cshtml`, `Views/Shared/{_Layout,_ItemDetail}.cshtml`, `Views/Shared/Components/CartIndicator/Default.cshtml`, `Views/Services/Category.cshtml`, `Infrastructure/Catalog/ItemCard.cs`, `Models/ViewModels/HomeViewModels.cs`, `wwwroot/js/{cart,catalog,site}.js`, `wwwroot/css/site.css`, `Infrastructure/DevChecks/{B3_2_CartChecks,DevCatalog}.cs`, pruebas `Unit/B3_2_CartUnitTests.cs` e `Integration/B3_2_CartTests.cs`.
+- **BD:** `scripts_db/historial/2026-12-16_011_F3-B3.2_carrito.sql` (re-ejecutable). Consolidados 01–03 actualizados. Aplicado en AppVentas y AppVentas_Test; `recrear-bd.ps1` OK (11 versiones, 9 objetos del carrito, FK en cascada). **Hosting:** faltan 008–011 (A-017).
+- **Checks:** 2 nuevos (invitado nuevo, flujo del carrito). 48/48 Ok.
+- **Pruebas:** 16 nuevas de B3.2 en verde. Revisión en el navegador: detalle, armador, «Cambiar selección», quitar sin recargar, «Ya no disponible», móvil y oscuro.
+  `dotnet test` 485/488 al primer intento: (1) B1.3 `Provocar_BdNoDisponible…` contaba un aviso extra del indicador → corregido en el indicador; (2) B2.5 `Fragmento_ContenidoCompleto` buscaba el marcador «Disponible pronto» del botón que B3.2 reemplaza; (3) B1.1 `GetLatestSchemaVersionsAsync_BdRecreada_IncluyeScriptBaseInicial` pide las 10 últimas versiones y con la 011 la 001 queda fuera. (2) y (3) ajustadas con aprobación (entrada siguiente); 488/488.
+- **Por qué:** B3.2, decisiones 1A–7A.
+- **Cómo revertir:** revertir el commit de B3.2; en la BD, borrar las funciones `sales.tvf_Cart*` y los SPs `sales.usp_Cart_*` y devolver `FK_Carts_Users` a sin acción.
+- **Commit:** `[F3/B3.2] Carrito`
+
+### 2026-12-16 10:05 · F1/F2 · B1.1 y B2.5 · Ajuste de pruebas por B3.2 (bloques cerrados)
+- **Qué:** `B1_1_DatabaseTests.GetLatestSchemaVersionsAsync_BdRecreada_IncluyeScriptBaseInicial` pide ahora las 100 últimas versiones (con 11, la 001 quedaba fuera de las 10). `B2_5_ItemDetailTests.Fragmento_ContenidoCompleto` busca el botón real del carrito (`data-av-cart-add`) y «Disponible pronto» solo en «Preguntar».
+- **Archivos:** `tests/AppVentas.Tests/Integration/{B1_1_DatabaseTests,B2_5_ItemDetailTests}.cs`.
+- **BD:** —
+- **Por qué:** regla de oro 8; el usuario aprobó el ajuste.
+- **Pruebas:** `dotnet test` 488/488.
+- **Commit:** `[F3/B3.2] Carrito`
+
+### 2026-12-16 10:10 · F3 · B3.2 · Cierre
+- **Qué:** el usuario confirmó el cierre de B3.2. T3.2.1–T3.2.4 marcadas en Pasos; «Estado actual» apunta a B3.3. El hosting sigue sin 008–011 (A-017).
+- **Archivos:** `memoria/03_pasos.md`, `memoria/02_cambios.md`.
+- **BD:** —
+- **Commit:** `[F3/B3.2] Carrito`

@@ -47,7 +47,7 @@ public static class DevCatalog
         new("F3", "Carrito y pedidos",
         [
             B("B3.1", "Modelo de ventas", L("JSON de checks", "/dev/api/checks?bloque=B3.1")),
-            B("B3.2", "Carrito"),
+            B("B3.2", "Carrito", L("Ver el carrito", "/carrito"), L("JSON de checks", "/dev/api/checks?bloque=B3.2")),
             B("B3.3", "Agendar pedido y ticket"),
             B("B3.4", "Gestión de pedidos (admin)"),
             B("B3.5", "Notificaciones en tiempo real"),

@@ -1,0 +1,162 @@
+@model AppVentas.Web.Infrastructure.Sales.CartView
+@using System.Text.Json
+@using AppVentas.Web.Infrastructure.Catalog
+@using AppVentas.Web.Infrastructure.Sales
+@* Carrito (F3/B3.2, decisión 2A): lista a la izquierda y resumen fijo a la derecha; en móvil, barra inferior con el total.
+   Coral solo en lo interactivo (Agendar pedido, Quitar, Cambiar selección, enlaces); precios e insignias en colores fríos.
+   Lo que ya no está disponible queda marcado, no suma y bloquea «Agendar pedido» hasta quitarlo (5A).
+   Quitar es un formulario normal (funciona sin JavaScript); cart.js lo hace sin recargar. *@
+@{
+    string Services(int n) => n == 1 ? "1 servicio" : $"{n} servicios";
+}
+
+<section class="av-cart" data-av-cart-page>
+    <header class="av-cart-head">
+        <h1>Tu carrito</h1>
+        @if (!Model.IsEmpty)
+        {
+            <p>@Services(Model.Count)</p>
+        }
+    </header>
+
+    @if (Model.IsEmpty)
+    {
+        <div class="av-empty av-cart-empty">
+            <i class="bi bi-bag" aria-hidden="true"></i>
+            <p>Tu carrito está vacío.</p>
+            <a class="btn btn-primary" href="/servicios">Explorar servicios</a>
+        </div>
+    }
+    else
+    {
+        <div class="av-cart-layout">
+            <ul class="av-cart-lines" aria-label="Servicios en tu carrito">
+                @foreach (var view in Model.Lines)
+                {
+                    var line = view.Line;
+                    var pricing = view.Pricing;
+                    <li class="av-cart-line @(line.IsAvailable ? null : "is-unavailable")" data-av-cart-line="@line.CartItemId">
+                        <a class="av-cart-media" href="@view.Url" tabindex="-1" aria-hidden="true">
+                            @if (line.IsBundle)
+                            {
+                                <span class="av-ph av-ph-@ItemCard.Tone(line.Slug)"><i class="bi bi-box-seam"></i></span>
+                            }
+                            else if (line.ImagePath is { } path)
+                            {
+                                <img src="@CatalogImageService.Url(path, 480)" alt="" loading="lazy" decoding="async" />
+                            }
+                            else
+                            {
+                                <span class="av-ph av-ph-@ItemCard.Tone(line.Slug)">@ItemCard.Initials(line.Name)</span>
+                            }
+                        </a>
+
+                        <div class="av-cart-info">
+                            <p class="av-eyebrow">@line.CategoryName@(line.IsBundle ? $" · Paquete de {line.ItemCount}" : null)</p>
+                            <h2 class="av-cart-name"><a href="@view.Url">@line.Name</a></h2>
+
+                            @if (!line.IsAvailable)
+                            {
+                                <p class="av-cart-unavailable"><i class="bi bi-slash-circle" aria-hidden="true"></i> Ya no disponible</p>
+                            }
+                            else if (line.IsBundle)
+                            {
+                                @if (view.BundleSavings is { } saving)
+                                {
+                                    <p class="av-cart-note">Ahorras @ItemCard.Money(saving)</p>
+                                }
+                            }
+                            else
+                            {
+                                var delivery = ItemCard.DeliveryOf(line.DeliveryType);
+                                <p class="av-cart-note"><i class="bi @delivery.Icon" aria-hidden="true"></i> @delivery.Text</p>
+                            }
+
+                            @if (line.IsBundle)
+                            {
+                                <ul class="av-cart-components" aria-label="Incluye">
+                                    @foreach (var c in view.Components)
+                                    {
+                                        <li class="@(c.IsAvailable ? null : "is-unavailable")">
+                                            @c.Name@(c.IsAvailable ? null : " · ya no disponible")
+                                        </li>
+                                    }
+                                </ul>
+                            }
+
+                            <div class="av-cart-actions">
+                                @if (line.IsBundle)
+                                {
+                                    var chosen = JsonSerializer.Serialize(view.Components.Where(c => c.IsAvailable && c.Price is not null)
+                                        .Select(c => new { slug = c.Slug, name = c.Name, price = c.Price }));
+                                    <a class="av-link-action" href="@view.Url" data-av-cart-change="@line.CartItemId"
+                                       data-category="@line.CategorySlug" data-bundle="@line.Slug" data-components="@chosen">
+                                        <i class="bi bi-pencil" aria-hidden="true"></i> Cambiar selección
+                                    </a>
+                                }
+                                <form method="post" action="/carrito/quitar/@line.CartItemId" data-av-cart-remove="@line.CartItemId">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="av-link-action" aria-label="Quitar «@line.Name» del carrito">
+                                        <i class="bi bi-trash3" aria-hidden="true"></i> Quitar
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+
+                        <p class="av-cart-price">
+                            @if (line.IsAvailable)
+                            {
+                                @if (pricing.OriginalText is { } original)
+                                {
+                                    <span class="visually-hidden">Precio con promoción: </span>@pricing.Text
+                                    <del class="av-price-was"><span class="visually-hidden">antes </span>@original</del>
+                                    <span class="av-promo-pill">@pricing.BadgeText</span>
+                                }
+                                else if (line.IsBundle && line.NormalPrice is { } normal && line.UnitPrice is { } price && normal > price)
+                                {
+                                    @ItemCard.Money(price)
+                                    <del class="av-price-was"><span class="visually-hidden">antes </span>@ItemCard.Money(normal)</del>
+                                }
+                                else
+                                {
+                                    @pricing.Text
+                                }
+                            }
+                            else
+                            {
+                                <span class="av-cart-price-off">No cuenta</span>
+                            }
+                        </p>
+                    </li>
+                }
+            </ul>
+
+            <aside class="av-cart-summary" aria-labelledby="resumen-titulo">
+                <h2 id="resumen-titulo" class="av-cart-summary-title">Resumen</h2>
+                <dl class="av-cart-totals">
+                    <div><dt>Subtotal (@Services(Model.AvailableCount))</dt><dd>@ItemCard.Money(Model.Subtotal)</dd></div>
+                    @if (Model.Discount > 0)
+                    {
+                        <div class="is-discount"><dt>Descuentos</dt><dd>−@ItemCard.Money(Model.Discount)</dd></div>
+                    }
+                    <div class="is-total"><dt>Total</dt><dd data-av-cart-total>@ItemCard.Money(Model.Total)</dd></div>
+                </dl>
+
+                @if (Model.HasUnavailable)
+                {
+                    <p class="av-cart-warning" role="status"><i class="bi bi-info-circle" aria-hidden="true"></i> Quita lo que ya no está disponible para continuar.</p>
+                }
+
+                @* «Agendar pedido» llega en B3.3. *@
+                <button type="button" class="btn btn-primary btn-lg av-cart-checkout" data-av-toast="Disponible pronto"
+                        @(Model.CanCheckout ? null : "disabled")>
+                    Agendar pedido
+                </button>
+                <button type="button" class="btn av-btn-secondary av-cart-gateway" disabled aria-describedby="pasarela-nota">
+                    <i class="bi bi-credit-card" aria-hidden="true"></i> Pagar en línea
+                </button>
+                <p class="av-cart-fineprint" id="pasarela-nota">El pago en línea llegará próximamente. Por ahora pagas por transferencia: te damos los datos al agendar.</p>
+            </aside>
+        </div>
+    }
+</section>

@@ -1,0 +1,11 @@
+@model AppVentas.Web.Infrastructure.Sales.CartSummary
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@* Indicador del carrito (F3/B3.2): el contador se oculta en 0 y rebota al agregar (cart.js; sin rebote con «reducir movimiento»).
+   data-av-cart-items / -bundled: elementos sueltos y dentro de paquetes, para el botón del detalle (4A).
+   El token antifalsificación acompaña a las peticiones del carrito (cabecera RequestVerificationToken). *@
+<a class="av-btn-icon av-cart-link" href="/carrito" aria-label="@Model.Label" data-av-cart
+   data-av-cart-items="@string.Join(",", Model.ItemIds)" data-av-cart-bundled="@string.Join(",", Model.BundledItemIds)"
+   data-av-csrf="@Antiforgery.GetAndStoreTokens(Context).RequestToken">
+    <i class="bi bi-bag" aria-hidden="true"></i>
+    <span class="av-cart-count" data-av-cart-count @(Model.Count == 0 ? "hidden" : null)>@Model.Count</span>
+</a>

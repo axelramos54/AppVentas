@@ -53,6 +53,15 @@ public static class ItemCard
 
     public static string CategoryUrl(string categorySlug) => $"/servicios/{categorySlug}";
 
+    /// <summary>Tipo de entrega con ícono y frase («Recibes una clave»). B2.5; también el carrito (B3.2).</summary>
+    public static (string Icon, string Text) DeliveryOf(string? deliveryType) => deliveryType switch
+    {
+        "File" => ("bi-file-earmark-arrow-down", "Recibes un archivo"),
+        "Key" => ("bi-key", "Recibes una clave"),
+        "Link" => ("bi-link-45deg", "Recibes un enlace"),
+        _ => ("bi-box", "Entrega digital"),
+    };
+
     /// <summary>Hasta dos iniciales de las palabras con contenido («Sombras de Ámbar» → «SÁ»).</summary>
     public static string Initials(string? name)
     {

@@ -32,7 +32,7 @@ public class B1_1_DatabaseTests(TestDatabaseFixture db)
     [Fact]
     public async Task GetLatestSchemaVersionsAsync_BdRecreada_IncluyeScriptBaseInicial()
     {
-        var result = await db.CreateSystemRepository().GetLatestSchemaVersionsAsync(10, CancellationToken.None);
+        var result = await db.CreateSystemRepository().GetLatestSchemaVersionsAsync(100, CancellationToken.None); // B3.2: con más de 10 versiones, la 001 quedaba fuera
 
         Assert.True(result.IsSuccess);
         var row = Assert.Single(result.Value, r => r.Id == "2026-12-06_001_F1-B1.1_base_inicial");

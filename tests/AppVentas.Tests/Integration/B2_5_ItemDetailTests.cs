@@ -66,7 +66,8 @@ public class B2_5_ItemDetailTests(TestDatabaseFixture db)
         Assert.Contains(detail.Delivery.Text, html);
         Assert.Contains("data-av-share", html);
         Assert.Contains(detail.CanAddToCart ? "Agregar al carrito" : "Preguntar", html);
-        Assert.Contains("data-av-toast=\"Disponible pronto\"", html);
+        // B3.2: «Agregar al carrito» ya funciona; «Disponible pronto» solo queda en «Preguntar» (bots, F6).
+        Assert.Contains(detail.CanAddToCart ? $"data-av-cart-add=\"{detail.Item.Id}\"" : "data-av-toast=\"Disponible pronto\"", html);
         Assert.Contains("data-av-apply-filter data-av-key=\"genre\"", html);  // atributo con botón: enlace
         Assert.Contains("href=\"/servicios/peliculas?director=", html);     // «Más de {director}»
         Assert.Contains("Más de ", html);

@@ -1,4 +1,4 @@
-/* 01_base_de_datos.sql · F0/B0.3 · 2026-12-06 · actualizado F3/B3.1 · 2026-12-16
+/* 01_base_de_datos.sql · F0/B0.3 · 2026-12-06 · actualizado F3/B3.2 · 2026-12-16
    Estado consolidado más reciente de esquemas, tablas e índices.
    Se ejecuta conectado a la BD de destino (sqlcmd -d). No menciona el nombre de la BD.
    Re-ejecutable: IF OBJECT_ID(...) IS NULL / IF NOT EXISTS. */
@@ -479,7 +479,7 @@ BEGIN
     (
         Id          INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Carts PRIMARY KEY,
         AnonymousId UNIQUEIDENTIFIER  NULL,
-        UserId      INT               NULL CONSTRAINT FK_Carts_Users REFERENCES auth.Users (Id),
+        UserId      INT               NULL CONSTRAINT FK_Carts_Users REFERENCES auth.Users (Id) ON DELETE CASCADE, -- B3.2
         CreatedAt   DATETIME2(3)      NOT NULL CONSTRAINT DF_Carts_CreatedAt DEFAULT SYSUTCDATETIME(),
         UpdatedAt   DATETIME2(3)      NOT NULL CONSTRAINT DF_Carts_UpdatedAt DEFAULT SYSUTCDATETIME(),
         CONSTRAINT CK_Carts_Owner CHECK (AnonymousId IS NOT NULL OR UserId IS NOT NULL)

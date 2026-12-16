@@ -83,13 +83,7 @@ public sealed record ItemDetailViewModel(
     public string Summary => string.IsNullOrWhiteSpace(Item.ShortDescription) ? $"{Item.Name} en {Category.Name}." : Item.ShortDescription!;
 
     /// <summary>Tipo de entrega con ícono y frase («Recibes una clave»).</summary>
-    public (string Icon, string Text) Delivery => Item.DeliveryType switch
-    {
-        "File" => ("bi-file-earmark-arrow-down", "Recibes un archivo"),
-        "Key" => ("bi-key", "Recibes una clave"),
-        "Link" => ("bi-link-45deg", "Recibes un enlace"),
-        _ => ("bi-box", "Entrega digital"),
-    };
+    public (string Icon, string Text) Delivery => AppVentas.Web.Infrastructure.Catalog.ItemCard.DeliveryOf(Item.DeliveryType);
 }
 
 /// <summary>Un atributo en el detalle: etiqueta y valores; con <see cref="FilterKey"/> los valores filtran la categoría.</summary>

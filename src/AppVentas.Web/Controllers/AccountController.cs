@@ -1,5 +1,6 @@
 using AppVentas.Web.Infrastructure.Auth;
 using AppVentas.Web.Infrastructure.Logging;
+using AppVentas.Web.Infrastructure.Sales;
 using AppVentas.Web.Models.ViewModels;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -13,7 +14,7 @@ namespace AppVentas.Web.Controllers;
 /// Inicio y cierre de sesión y cambio de contraseña de administración (F1/B1.5, provisional hasta B1.6/B4.1).
 /// </summary>
 [Route("admin")]
-public sealed class AccountController(IAccountService accounts, PasswordPolicy policy, IEventLogger events) : Controller
+public sealed class AccountController(IAccountService accounts, PasswordPolicy policy, IEventLogger events, ICartService carts) : Controller
 {
     [HttpGet("entrar")]
     [AllowAnonymous]
@@ -54,6 +55,13 @@ public sealed class AccountController(IAccountService accounts, PasswordPolicy p
 
         await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, result.Principal!,
             new AuthenticationProperties { IsPersistent = false, AllowRefresh = true }); // decisión 4A: sin «Recordarme»
+
+        // B3.2 (6A): el carrito de invitado se suma al de la cuenta; la cookie del invitado ya no hace falta.
+        if (CartIdentity.GuestId(HttpContext) is { } guest && AuthClaims.UserIdOf(result.Principal) is { } signedIn)
+        {
+            await carts.MergeAsync(guest, signedIn, ct);
+            CartIdentity.Forget(HttpContext);
+        }
 
         if (result.MustChangePassword)
         {

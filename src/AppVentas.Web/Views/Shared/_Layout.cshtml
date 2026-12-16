@@ -31,11 +31,7 @@
                 <div class="av-nav-actions order-md-last ms-auto ms-md-3">
                     <partial name="_ThemeMenu" />
                     <partial name="_AccountNav" />
-                    @* Indicador del carrito: el carrito llega en B3.2; el contador se oculta mientras esté en 0. *@
-                    <a class="av-btn-icon" href="/carrito" aria-label="Carrito, 0 servicios" data-av-cart>
-                        <i class="bi bi-bag" aria-hidden="true"></i>
-                        <span class="av-cart-count" data-av-cart-count hidden>0</span>
-                    </a>
+                    @await Component.InvokeAsync("CartIndicator")
                     <button class="navbar-toggler av-btn-icon d-md-none" type="button" data-bs-toggle="collapse" data-bs-target="#av-menu"
                             aria-controls="av-menu" aria-expanded="false" aria-label="Abrir menú">
                         <i class="bi bi-list" aria-hidden="true"></i>
@@ -82,6 +78,7 @@
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script type="module" src="~/js/site.js" asp-append-version="true"></script>
+    <script type="module" src="~/js/cart.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

@@ -15,6 +15,7 @@ public static class SalesEvents
     public const string ReceiptAdded = "Sales.ReceiptAdded";
     public const string DeliverySaved = "Sales.DeliverySaved";
     public const string AccessTokenRegenerated = "Sales.AccessTokenRegenerated";
+    public const string CartMergeFailed = "Sales.CartMergeFailed";   // B3.2
 }
 
 /// <summary>Pedidos: creación con código y token, consulta del ticket, máquina de estados, comprobantes y entregas. F3/B3.1.</summary>
