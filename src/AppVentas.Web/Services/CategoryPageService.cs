@@ -23,6 +23,12 @@ public interface ICategoryPageService
 
     /// <summary>Registra Search (y SearchNoResults si no hubo) cuando el texto normalizado tiene ≥ 2 caracteres.</summary>
     Task TrackSearchAsync(CategoryView view, CatalogState state, int total, CancellationToken ct);
+
+    /// <summary>Detalle de un elemento activo (B2.5); Found con null = no existe (404).</summary>
+    Task<(CategoryLookup Lookup, ItemDetailViewModel? Model)> GetDetailAsync(CategoryView view, string itemSlug, CancellationToken ct);
+
+    /// <summary>Registra ItemView {category, item, source} (decisión B2.5 7A). source: "hoja" o "directa".</summary>
+    Task TrackItemViewAsync(ItemDetailViewModel model, string source, CancellationToken ct);
 }
 
 public sealed class CategoryPageService(ICatalogService catalog, IAnalyticsTracker analytics) : ICategoryPageService
@@ -104,4 +110,47 @@ public sealed class CategoryPageService(ICatalogService catalog, IAnalyticsTrack
         await analytics.TrackAsync(AnalyticsEventTypes.Search, new { category, q, results = total }, ct: ct);
         if (total == 0) await analytics.TrackAsync(AnalyticsEventTypes.SearchNoResults, new { category, q }, ct: ct);
     }
+    /// <summary>Máximo de botones «Más de {creador}» (decisión B2.5 5A).</summary>
+    public const int MaxCreatorLinks = 2;
+
+    public const string SourceSheet = "hoja";
+    public const string SourceDirect = "directa";
+
+    public async Task<(CategoryLookup Lookup, ItemDetailViewModel? Model)> GetDetailAsync(CategoryView view, string itemSlug, CancellationToken ct)
+    {
+        if (!Slug.IsValid(itemSlug)) return (CategoryLookup.Found, null);
+        var found = await catalog.GetItemAsync(view.Category.Slug, itemSlug, ct);
+        if (found.IsFailure) return (CategoryLookup.Unavailable, null);
+        if (found.Value is not { } detail) return (CategoryLookup.Found, null);
+
+        // Solo filtran los atributos que tienen un botón activo en la categoría (6A).
+        var visible = view.Actions.Where(a => !DeferredTypes.Contains(a.ActionTypeCode)).ToList();
+        var filterKeys = CatalogState.FilterKeys(visible).ToHashSet(StringComparer.Ordinal);
+        DetailFilterLink Link(string key, string value) =>
+            new(key, value, $"{ItemCard.CategoryUrl(view.Category.Slug)}?{Uri.EscapeDataString(key)}={Uri.EscapeDataString(value)}");
+
+        var attributes = detail.Attributes
+            .Select(g =>
+            {
+                var key = filterKeys.Contains(g.Key) ? g.Key : null;
+                return new DetailAttribute(g.Label, key, g.Values.Select(v => key is null ? new DetailFilterLink(g.Key, v, "") : Link(key, v)).ToList());
+            })
+            .ToList();
+
+        // «Más de {creador}»: primer botón Creador activo con valores en este elemento.
+        var creators = new List<DetailFilterLink>();
+        foreach (var action in visible.Where(a => a.ActionTypeCode == CatalogCodes.ActionTypes.Creator))
+        {
+            if (!ActionConfig.TryParse(action.Config, out var config) || config.Attribute is not { } key || !filterKeys.Contains(key)) continue;
+            var group = detail.Attributes.FirstOrDefault(g => g.Key == key);
+            if (group is null || group.Values.Count == 0) continue;
+            creators.AddRange(group.Values.Take(MaxCreatorLinks).Select(v => Link(key, v)));
+            break;
+        }
+
+        return (CategoryLookup.Found, new ItemDetailViewModel(detail, view.Category, attributes, creators));
+    }
+
+    public Task TrackItemViewAsync(ItemDetailViewModel model, string source, CancellationToken ct) =>
+        analytics.TrackAsync(AnalyticsEventTypes.ItemView, new { category = model.Category.Slug, item = model.Item.Slug, source }, ct: ct);
 }

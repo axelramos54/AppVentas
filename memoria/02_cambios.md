@@ -839,3 +839,63 @@
 - **Qué:** el usuario confirmó el cierre de B2.4. Pasos T2.4.1–T2.4.9 marcados ✅; siguiente bloque: B2.5.
 - **Pendiente:** lista manual (búsqueda + filtro + scroll profundo + carrito + volver), 360/768/1024/1920 y «reducir movimiento» a cargo del usuario. Base del hosting sin los incrementales 002–006; A-019 abierto.
 - **Commit:** `[F2/B2.4] Página de categoría`
+
+### 2026-12-15 23:00 · F2 · B2.5 · T2.5.1–T2.5.7 · Decisión
+- **Qué:** decisiones de B2.5 (el usuario eligió A en todas):
+  1. **A** — móvil: hoja desde abajo al 92 % con asa; se cierra con ×, Atrás, Esc o deslizando hacia abajo. 80 % en tableta y escritorio.
+  2. **A** — contenido como fragmento HTML desde `/api/catalogo/{categoria}/…` (misma vista parcial que la entrada directa).
+  3. **A** — entrada directa: categoría (página 1) con la hoja abierta; título y descripción del elemento; al cerrar, la dirección pasa a la categoría sin entrada extra en el historial.
+  4. **A** — «Agregar al carrito» activo con aviso «Disponible pronto»; sin precio: «Preguntar» con el mismo aviso.
+  5. **A** — «Más de {creador}»: primer botón Creador activo, un botón por valor (máximo 2); cierra la hoja y filtra.
+  6. **A** — atributos «Etiqueta: valores»; los valores con botón de filtro en la categoría son enlaces que filtran.
+  7. **A** — `ItemView {category, item, source}` registrado en el servidor (hoja/directa).
+- **Archivos:** `memoria/02_cambios.md`.
+- **BD:** —
+- **Por qué:** regla de oro 3.
+- **Cómo revertir:** —
+- **Commit:** — (con B2.5)
+
+### 2026-12-15 23:55 · F2 · B2.5 · T2.5.1–T2.5.7 · Panel de detalle
+- **Qué:**
+  - **Hoja de detalle:** 80 % en tableta y escritorio; en móvil sube desde abajo al 92 % con asa. Al abrir una tarjeta del grid o de las sugerencias se usa `pushState` a `/servicios/{categoria}/{elemento}` y se trae el fragmento `/api/catalogo/{categoria}/detalle/{elemento}`.
+  - **Cierre:** ×, Esc, fondo o deslizar hacia abajo regresan con `history.back()`; Atrás la cierra y Adelante la vuelve a abrir. Se conserva la lista, con su desplazamiento y su filtro. El foco regresa a la tarjeta. Ctrl/⌘ + clic abre una pestaña normal.
+  - **Entrada directa:** la categoría (página 1) llega con la hoja abierta. El título y `<meta name="description">` son del elemento. Al cerrar se hace `replaceState` a la categoría. Un elemento inexistente o de otra categoría da el 404 amable.
+  - **Contenido:**
+    - imagen a la izquierda (40 %, fija al desplazar), o arriba en móvil;
+    - categoría, nombre, «Colección completa», precio o «Consultar precio»;
+    - entrega con ícono («Recibes un archivo / una clave / un enlace»);
+    - descripción por párrafos;
+    - atributos «Etiqueta: valores».
+  - **Botones:**
+    - «Agregar al carrito» o «Preguntar», con el aviso «Disponible pronto»;
+    - «Compartir» (Web Share API; sin ella, copia el enlace y avisa);
+    - «Más de {creador}» (primer botón Creador, máximo 2);
+    - valores de atributos con botón de filtro activo como enlaces. Cierran la hoja y filtran (también funcionan sin JavaScript).
+  - **Analítica:** `ItemView {category, item, source: hoja|directa}` desde el servidor.
+  - **Checks B2.5:** direcciones del detalle, datos del detalle por categoría (iguales a la tarjeta, claves válidas) y elemento inexistente o de otra categoría → 404. Enlaces en `/dev/bloque/B2.5`.
+  - **Detalles internos:** se usa `detalle/{elemento}` en la API para no chocar con `elementos` y `recomendados`. `meta description` es opcional en `_Layout` (`ViewData["Description"]`). Se quitó la prueba B2.2 de «En construcción» del detalle, porque ya no aplica.
+- **Archivos:**
+  - `Controllers/ServicesController.cs`, `Controllers/Api/CatalogApiController.cs`
+  - `Services/CategoryPageService.cs`
+  - `Models/ViewModels/HomeViewModels.cs`
+  - `Views/Shared/_ItemDetail.cshtml` (nuevo), `Views/Services/Category.cshtml`, `Views/Shared/_Layout.cshtml`
+  - `wwwroot/css/site.css`, `wwwroot/js/catalog.js`
+  - `Infrastructure/DevChecks/B2_5_ItemDetailChecks.cs` (nuevo), `DevCatalog.cs`
+  - pruebas `B2_5_*` (nuevas), `B2_2_HomeTests.cs`
+- **BD:** — (usa `usp_Items_GetBySlug` de B2.1).
+- **Pruebas:**
+  - `dotnet test` 365/365; checks en la app real 36/36 Ok («4 detalles correctos»).
+  - Navegador:
+    - 1280 claro: abrir, Esc con el foco de regreso, Atrás/Adelante, filtro desde atributo → `?genre=Documental` (8);
+    - 375 claro: entrada directa con título y descripción, deslizar → `/servicios/musica` sin entrada extra;
+    - 768 oscuro: hoja al 80 % sin desbordar.
+  - `AppVentas_Test` se recreó al final.
+- **Por qué:** B2.5, decisiones 1A–7A.
+- **Cómo revertir:** revertir el commit del bloque.
+- **Commit:** `[F2/B2.5] Panel de detalle`
+
+### 2026-12-16 00:05 · F2 · B2.5 · Cierre
+- **Qué:** el usuario confirmó el cierre de B2.5. T2.5.1–T2.5.7 marcadas en Pasos; «Estado actual» apunta al siguiente bloque.
+- **Archivos:** `memoria/03_pasos.md`, `memoria/02_cambios.md`.
+- **BD:** —
+- **Commit:** `[F2/B2.5] Panel de detalle`

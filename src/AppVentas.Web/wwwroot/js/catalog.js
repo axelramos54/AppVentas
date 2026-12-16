@@ -525,6 +525,15 @@ function setupCatalog(root) {
         }
     });
 
+    // ===== Hoja de detalle (B2.5): «Más de…» y los atributos filtran la lista =====
+    setupDetailSheet(root, (key, value) => {
+        input.value = '';
+        clearBtn.hidden = true;
+        const params = new URLSearchParams();
+        params.append(key, value);
+        apply(params);
+    });
+
     restore();
 }
 
@@ -549,3 +558,209 @@ function writeStorage(storage, key, value) {
     }
 }
 
+
+// ===== B2.5 · Hoja de detalle =====
+// Abrir desde una tarjeta: pushState a /servicios/{categoria}/{elemento} y fragmento de /api/catalogo/{categoria}/detalle/{elemento}.
+// Cerrar (×, Esc, fondo, deslizar): history.back() → la lista queda intacta. Atrás con la hoja abierta la cierra.
+// Entrada directa: la hoja ya viene pintada; al cerrar, replaceState a la categoría (sin paso extra en el historial).
+function setupDetailSheet(root, applyFilter) {
+    const sheet = document.querySelector('[data-av-detail-sheet]');
+    const body = sheet?.querySelector('[data-av-detail-body]');
+    if (!sheet || !body || !window.bootstrap?.Modal) {
+        return;
+    }
+
+    const modal = window.bootstrap.Modal.getOrCreateInstance(sheet);
+    const categoryPath = new URL(sheet.dataset.categoryUrl, location.href).pathname;
+    const endpoint = sheet.dataset.detailEndpoint;
+    const baseTitle = `${root.querySelector('.av-catalog-head h1')?.textContent?.trim() || 'Servicios'} · appventas`;
+    let trigger = null;          // tarjeta que abrió la hoja (regresa el foco)
+    let closingFromHistory = false;
+    let pendingFilter = null;    // «Más de…» o atributo: se aplica ya de vuelta en la categoría
+    let requestId = 0;
+
+    const itemSlugFrom = (path) => path.replace(/\/+$/, '').split('/').pop();
+    const isOpen = () => sheet.classList.contains('show');
+
+    const setTitle = () => {
+        const name = body.querySelector('[data-av-detail-title]')?.dataset.avDetailTitle;
+        if (name) document.title = `${name} · appventas`;
+    };
+
+    const skeleton = '<div class="av-detail-skeleton" aria-hidden="true"><span class="av-skeleton av-skeleton--media" style="aspect-ratio:16/10"></span>'
+        + '<span class="av-skeleton av-skeleton--text"></span><span class="av-skeleton av-skeleton--text"></span></div>';
+
+    async function loadDetail(path) {
+        const current = ++requestId;
+        body.innerHTML = skeleton;
+        body.setAttribute('aria-busy', 'true');
+        try {
+            const response = await fetch(`${endpoint}${encodeURIComponent(itemSlugFrom(path))}`, { headers: { Accept: 'text/html' } });
+            if (current !== requestId) {
+                return;
+            }
+            if (response.status === 404) {
+                window.av?.toast?.('Este servicio ya no está disponible.', { icon: 'bi-info-circle' });
+                modal.hide();
+                return;
+            }
+            if (!response.ok) {
+                throw new Error(String(response.status));
+            }
+            body.innerHTML = await response.text();
+            body.scrollTop = 0;
+            setTitle();
+        } catch {
+            if (current === requestId) {
+                window.av?.toast?.('No se pudo abrir el detalle. Intenta de nuevo.', { icon: 'bi-wifi-off' });
+                modal.hide();
+            }
+        } finally {
+            body.removeAttribute('aria-busy');
+        }
+    }
+
+    const open = (href, card) => {
+        trigger = card;
+        const path = new URL(href, location.href).pathname;
+        history.pushState({ avDetail: path }, '', path + location.search);
+        modal.show();
+        loadDetail(path);
+    };
+
+    // Tarjetas del grid y de las sugerencias (clic normal; Ctrl/⌘ o botón central abren pestaña como siempre).
+    root.addEventListener('click', (event) => {
+        const card = event.target.closest('a.av-card');
+        if (!card || sheet.contains(card) || event.defaultPrevented || event.button !== 0
+            || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+            return;
+        }
+        event.preventDefault();
+        open(card.getAttribute('href'), card);
+    });
+
+    // Al cerrar: si la hoja tiene su propia entrada en el historial se regresa; si fue entrada directa, se reemplaza.
+    sheet.addEventListener('hide.bs.modal', () => {
+        if (closingFromHistory) {
+            return;
+        }
+        const state = history.state;
+        if (state?.avDetail && !state.direct) {
+            history.back();
+        } else if (location.pathname !== categoryPath) {
+            history.replaceState(null, '', categoryPath + location.search);
+        }
+    });
+
+    sheet.addEventListener('hidden.bs.modal', () => {
+        closingFromHistory = false;
+        requestId += 1;
+        body.innerHTML = '';
+        document.title = baseTitle;
+        sheet.querySelector('.modal-dialog').style.transform = '';
+        const focusTarget = trigger;
+        trigger = null;
+        if (pendingFilter) {
+            const { key, value } = pendingFilter;
+            pendingFilter = null;
+            whenAtCategory(() => applyFilter(key, value));
+        } else {
+            focusTarget?.focus({ preventScroll: true });
+        }
+    });
+
+    sheet.addEventListener('shown.bs.modal', setTitle);
+
+    const whenAtCategory = (fn) => {
+        if (location.pathname === categoryPath) {
+            fn();
+            return;
+        }
+        window.addEventListener('popstate', () => setTimeout(fn, 0), { once: true });
+    };
+
+    window.addEventListener('popstate', (event) => {
+        const state = event.state;
+        if (state?.avDetail && !isOpen()) {
+            modal.show(); // Adelante: se vuelve a abrir
+            loadDetail(state.avDetail);
+        } else if (!state?.avDetail && isOpen()) {
+            closingFromHistory = true; // Atrás: cierra sin tocar el historial
+            modal.hide();
+        }
+    });
+
+    // «Más de {creador}» y valores de atributos: cierran la hoja y filtran la categoría.
+    sheet.addEventListener('click', async (event) => {
+        const filter = event.target.closest('[data-av-apply-filter]');
+        if (filter && event.button === 0 && !event.metaKey && !event.ctrlKey) {
+            event.preventDefault();
+            pendingFilter = { key: filter.dataset.avKey, value: filter.dataset.avValue };
+            modal.hide();
+            return;
+        }
+
+        const share = event.target.closest('[data-av-share]');
+        if (share) {
+            const url = new URL(share.dataset.avShareUrl, location.origin).href;
+            if (navigator.share) {
+                try {
+                    await navigator.share({ title: share.dataset.avShareTitle, text: share.dataset.avShareText, url });
+                } catch {
+                    // cancelado por la persona: nada que hacer
+                }
+                return;
+            }
+            try {
+                await navigator.clipboard.writeText(url);
+                window.av?.toast?.('Enlace copiado.', { icon: 'bi-link-45deg' });
+            } catch {
+                window.av?.toast?.('No se pudo copiar el enlace.', { icon: 'bi-exclamation-circle' });
+            }
+        }
+    });
+
+    // Deslizar hacia abajo para cerrar (móvil).
+    const grab = sheet.querySelector('[data-av-sheet-grab]');
+    const dialog = sheet.querySelector('.modal-dialog');
+    let startY = null;
+    let lastY = 0;
+    let startTime = 0;
+    grab?.addEventListener('pointerdown', (event) => {
+        startY = event.clientY;
+        lastY = event.clientY;
+        startTime = performance.now();
+        sheet.classList.add('is-dragging');
+        grab.setPointerCapture(event.pointerId);
+    });
+    grab?.addEventListener('pointermove', (event) => {
+        if (startY === null) {
+            return;
+        }
+        lastY = event.clientY;
+        dialog.style.transform = `translateY(${Math.max(0, lastY - startY)}px)`;
+    });
+    const release = () => {
+        if (startY === null) {
+            return;
+        }
+        const distance = lastY - startY;
+        const speed = distance / Math.max(1, performance.now() - startTime);
+        startY = null;
+        sheet.classList.remove('is-dragging');
+        if (distance > 120 || (distance > 40 && speed > 0.6)) {
+            dialog.style.transform = 'translateY(100%)';
+            modal.hide();
+        } else {
+            dialog.style.transform = '';
+        }
+    };
+    grab?.addEventListener('pointerup', release);
+    grab?.addEventListener('pointercancel', release);
+
+    // Entrada directa: la hoja viene pintada desde el servidor.
+    if (sheet.dataset.openOnLoad === 'true') {
+        history.replaceState({ avDetail: location.pathname, direct: true }, '', location.pathname + location.search);
+        modal.show();
+    }
+}

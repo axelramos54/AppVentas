@@ -202,6 +202,28 @@
             <p class="av-grid-end" data-av-end @(!Model.HasMore && Model.TotalCount > 0 ? null : "hidden")>No hay más elementos</p>
         </div>
     }
+
+    @* Hoja de detalle (B2.5): 80 % en escritorio y tableta, 92 % desde abajo en móvil. Atrás, Esc, × o deslizar la cierran. *@
+    <div class="modal fade av-sheet av-detail-sheet" id="detalle-@slug" tabindex="-1" aria-labelledby="detalle-titulo" aria-hidden="true"
+         data-av-detail-sheet data-category-url="/servicios/@slug" data-detail-endpoint="/api/catalogo/@slug/detalle/"
+         data-open-on-load="@(Model.OpenItem is null ? "false" : "true")">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="av-sheet-grab" data-av-sheet-grab>
+                    <div class="av-sheet-handle" aria-hidden="true"></div>
+                </div>
+                <button type="button" class="av-btn-icon av-detail-close" data-bs-dismiss="modal" aria-label="Cerrar detalle">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                </button>
+                <div class="modal-body av-detail-body" data-av-detail-body aria-live="polite">
+                    @if (Model.OpenItem is { } open)
+                    {
+                        @await Html.PartialAsync("_ItemDetail", open)
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 @section Scripts {

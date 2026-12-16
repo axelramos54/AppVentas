@@ -82,19 +82,7 @@ public partial class B2_2_HomeTests(TestDatabaseFixture db)
         Assert.Equal(before + 1, await CountEventsAsync("PageView", "\"page\":\"home\""));
     }
 
-    [Theory]
-    [InlineData("/servicios/peliculas/sombras-de-ambar", "B2.5")]
-    public async Task Servicios_EnConstruccion(string url, string block)
-    {
-        await using var factory = new AppFactory();
-        var response = await factory.CreateClient().GetAsync(url);
-        var html = await response.Content.ReadAsStringAsync();
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains($"data-av-under-construction=\"{block}\"", html);
-        Assert.Contains("noindex", response.Headers.GetValues("X-Robots-Tag"));
-        Assert.DoesNotContain("data-av-aside", html);
-    }
+    // Las páginas «En construcción» de /servicios/** se reemplazaron en B2.3 (Servicios), B2.4 (categoría) y B2.5 (detalle).
 
     [Theory]
     [InlineData("/servicios/Peliculas")]

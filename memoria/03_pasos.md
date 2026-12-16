@@ -11,8 +11,8 @@
 
 ## Estado actual
 
-- **Último bloque cerrado:** B2.4 — Página de categoría (2026-12-15)
-- **Bloque en curso / siguiente:** B2.5 — Panel de detalle (80 %)
+- **Último bloque cerrado:** B2.5 — Panel de detalle (80 %) (2026-12-15)
+- **Bloque en curso / siguiente:** B2.6 — Promociones y "Arma tu paquete" ⚠️ A-018
 - **Fecha de inicio del proyecto:** 2026-12-05
 
 ---
@@ -141,13 +141,13 @@
 - [x] T2.4.9 Pruebas, *checks* y lista responsiva. ✅ 2026-12-15
 
 ### B2.5 — Panel de detalle (80 %)
-- [ ] T2.5.1 Hoja al 80 % con URL propia (`pushState`); Atrás la cierra.
-- [ ] T2.5.2 Accesibilidad: foco dentro de la hoja, Esc para cerrar, foco de regreso.
-- [ ] T2.5.3 Contenido: imagen, descripción, atributos, precio o promoción y tipo de entrega.
-- [ ] T2.5.4 Botones útiles: agregar al carrito, compartir, más del mismo creador.
-- [ ] T2.5.5 Entrada directa por URL (categoría con la hoja abierta).
-- [ ] T2.5.6 Analítica de vistas de elementos.
-- [ ] T2.5.7 *Checks* y lista responsiva.
+- [x] T2.5.1 Hoja al 80 % con URL propia (`pushState`); Atrás la cierra. ✅ 2026-12-15
+- [x] T2.5.2 Accesibilidad: foco dentro de la hoja, Esc para cerrar, foco de regreso. ✅ 2026-12-15
+- [x] T2.5.3 Contenido: imagen, descripción, atributos, precio o promoción y tipo de entrega. ✅ 2026-12-15
+- [x] T2.5.4 Botones útiles: agregar al carrito, compartir, más del mismo creador. ✅ 2026-12-15
+- [x] T2.5.5 Entrada directa por URL (categoría con la hoja abierta). ✅ 2026-12-15
+- [x] T2.5.6 Analítica de vistas de elementos. ✅ 2026-12-15
+- [x] T2.5.7 *Checks* y lista responsiva. ✅ 2026-12-15
 
 ### B2.6 — Promociones y "Arma tu paquete" ⚠️ A-018
 - [ ] T2.6.1 Definir las reglas con el usuario.

@@ -1,0 +1,96 @@
+@model AppVentas.Web.Models.ViewModels.ItemDetailViewModel
+@using AppVentas.Web.Infrastructure.Catalog
+@* Contenido de la hoja de detalle (F2/B2.5). Lo usan la entrada directa y /api/catalogo/{categoria}/detalle/{elemento}.
+   Coral solo en lo interactivo: botones y enlaces que filtran. *@
+@{
+    var item = Model.Item;
+    var delivery = Model.Delivery;
+    var paragraphs = (item.Description ?? item.ShortDescription ?? "")
+        .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+}
+<article class="av-detail" data-av-detail-item="@item.Slug" data-av-detail-url="@Model.Url" data-av-detail-title="@item.Name">
+    <div class="av-detail-media">
+        @if (item.ImagePath is { } path)
+        {
+            <img src="@CatalogImageService.Url(path, 1200)" srcset="@CatalogImageService.Url(path, 480) 480w, @CatalogImageService.Url(path, 1200) 1200w"
+                 sizes="(min-width: 768px) 40vw, 100vw" alt="@item.Name" decoding="async" />
+        }
+        else
+        {
+            <span class="av-ph av-ph-@Model.PlaceholderTone" aria-hidden="true">@Model.Initials</span>
+        }
+    </div>
+
+    <div class="av-detail-info">
+        <p class="av-eyebrow mb-1">@Model.Category.Name</p>
+        <h2 class="av-detail-title" id="detalle-titulo">@item.Name</h2>
+        @if (item.IsCollection)
+        {
+            <span class="av-detail-badge"><i class="bi bi-collection" aria-hidden="true"></i> Colección completa</span>
+        }
+
+        <p class="av-detail-price @(Model.CanAddToCart ? null : "is-on-request")" data-av-detail-price>@Model.PriceText</p>
+        <p class="av-detail-delivery"><i class="bi @delivery.Icon" aria-hidden="true"></i> @delivery.Text</p>
+
+        <div class="av-detail-actions">
+            @* El carrito llega en B3.2 y «Preguntar» con los bots (decisión B2.5 4A): por ahora, aviso. *@
+            <button type="button" class="btn btn-primary btn-lg" data-av-toast="Disponible pronto" data-av-cart="@item.Slug">
+                <i class="bi @(Model.CanAddToCart ? "bi-bag-plus" : "bi-chat-dots")" aria-hidden="true"></i>
+                @(Model.CanAddToCart ? "Agregar al carrito" : "Preguntar")
+            </button>
+            <button type="button" class="btn av-btn-secondary btn-lg" data-av-share
+                    data-av-share-url="@Model.Url" data-av-share-title="@item.Name" data-av-share-text="@Model.Summary">
+                <i class="bi bi-share" aria-hidden="true"></i> Compartir
+            </button>
+        </div>
+
+        @if (Model.CreatorLinks.Count > 0)
+        {
+            <div class="av-detail-more">
+                @foreach (var link in Model.CreatorLinks)
+                {
+                    <a class="av-chip" href="@link.Url" data-av-apply-filter data-av-key="@link.Key" data-av-value="@link.Value">
+                        <i class="bi bi-person" aria-hidden="true"></i> Más de @link.Value
+                    </a>
+                }
+            </div>
+        }
+
+        @if (paragraphs.Length > 0)
+        {
+            <div class="av-detail-description">
+                @foreach (var p in paragraphs)
+                {
+                    <p>@p</p>
+                }
+            </div>
+        }
+
+        @if (Model.Attributes.Count > 0)
+        {
+            <dl class="av-detail-attrs">
+                @foreach (var attr in Model.Attributes)
+                {
+                    <div class="av-detail-attr">
+                        <dt>@attr.Label</dt>
+                        <dd>
+                            @for (var i = 0; i < attr.Values.Count; i++)
+                            {
+                                var v = attr.Values[i];
+                                var sep = i < attr.Values.Count - 1 ? ", " : null;
+                                if (attr.FilterKey is not null)
+                                {
+                                    <a class="av-link" href="@v.Url" data-av-apply-filter data-av-key="@v.Key" data-av-value="@v.Value">@v.Value</a>@sep
+                                }
+                                else
+                                {
+                                    <span>@v.Value</span>@sep
+                                }
+                            }
+                        </dd>
+                    </div>
+                }
+            </dl>
+        }
+    </div>
+</article>

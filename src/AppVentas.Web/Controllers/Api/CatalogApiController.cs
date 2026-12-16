@@ -49,6 +49,21 @@ public sealed class CatalogApiController(ICategoryPageService categories, ICatal
         return PartialView("_ItemGridItems", new ItemGridFragment(view.Category.Slug, items.Value));
     }
 
+    /// <summary>GET …/detalle/{elemento}: contenido de la hoja de detalle (B2.5 2A). Registra ItemView (7A).</summary>
+    [HttpGet("detalle/{elemento}")]
+    public async Task<IActionResult> Detail(string categoria, string elemento, CancellationToken ct)
+    {
+        var (lookup, view) = await categories.FindAsync(categoria, ct);
+        if (lookup != CategoryLookup.Found) return Failure(lookup);
+        var (detailLookup, detail) = await categories.GetDetailAsync(view!, elemento, ct);
+        if (detailLookup != CategoryLookup.Found) return Failure(detailLookup);
+        if (detail is null) return NotFound();
+
+        await categories.TrackItemViewAsync(detail, CategoryPageService.SourceSheet, ct);
+        Response.Headers.CacheControl = "no-store";
+        return PartialView("_ItemDetail", detail);
+    }
+
     private IActionResult Failure(CategoryLookup lookup) =>
         lookup == CategoryLookup.NotFound ? NotFound() : StatusCode(StatusCodes.Status503ServiceUnavailable);
 }

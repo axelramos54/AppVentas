@@ -29,6 +29,9 @@ public sealed record CategoryPageViewModel(
     bool HasMore,
     IReadOnlyList<string> HiddenActions)
 {
+    /// <summary>Detalle abierto al entrar directo por /servicios/{categoria}/{elemento} (B2.5 3A).</summary>
+    public ItemDetailViewModel? OpenItem { get; init; }
+
     /// <summary>Variable CSS del tamaño mínimo de tarjeta según GridSize (S/M/L).</summary>
     public string CardMinVar => Category.GridSize switch { "S" => "var(--av-card-s)", "L" => "var(--av-card-l)", _ => "var(--av-card-m)" };
 
@@ -38,3 +41,38 @@ public sealed record CategoryPageViewModel(
 
 /// <summary>Fragmento del grid devuelto por /api/catalogo/{categoria}/elementos.</summary>
 public sealed record ItemGridFragment(string CategorySlug, IReadOnlyList<ItemSummaryDto> Items);
+
+/// <summary>
+/// Panel de detalle (F2/B2.5): elemento con sus atributos, enlaces que filtran (6A) y «Más de {creador}» (5A).
+/// </summary>
+public sealed record ItemDetailViewModel(
+    AppVentas.Web.Infrastructure.Catalog.ItemDetail Detail,
+    CategoryDto Category,
+    IReadOnlyList<DetailAttribute> Attributes,
+    IReadOnlyList<DetailFilterLink> CreatorLinks)
+{
+    public ItemDetailDto Item => Detail.Item;
+    public string Url => AppVentas.Web.Infrastructure.Catalog.ItemCard.DetailUrl(Category.Slug, Item.Slug);
+    public string PriceText => AppVentas.Web.Infrastructure.Catalog.ItemCard.Price(Item.Price, Item.IsPriceOnRequest);
+    public bool CanAddToCart => !Item.IsPriceOnRequest && Item.Price is not null;
+    public string Initials => AppVentas.Web.Infrastructure.Catalog.ItemCard.Initials(Item.Name);
+    public int PlaceholderTone => AppVentas.Web.Infrastructure.Catalog.ItemCard.Tone(Item.Slug);
+
+    /// <summary>Texto corto para buscadores y para compartir.</summary>
+    public string Summary => string.IsNullOrWhiteSpace(Item.ShortDescription) ? $"{Item.Name} en {Category.Name}." : Item.ShortDescription!;
+
+    /// <summary>Tipo de entrega con ícono y frase («Recibes una clave»).</summary>
+    public (string Icon, string Text) Delivery => Item.DeliveryType switch
+    {
+        "File" => ("bi-file-earmark-arrow-down", "Recibes un archivo"),
+        "Key" => ("bi-key", "Recibes una clave"),
+        "Link" => ("bi-link-45deg", "Recibes un enlace"),
+        _ => ("bi-box", "Entrega digital"),
+    };
+}
+
+/// <summary>Un atributo en el detalle: etiqueta y valores; con <see cref="FilterKey"/> los valores filtran la categoría.</summary>
+public sealed record DetailAttribute(string Label, string? FilterKey, IReadOnlyList<DetailFilterLink> Values);
+
+/// <summary>Valor que filtra la categoría: enlace /servicios/{categoria}?{clave}={valor} (también sin JavaScript).</summary>
+public sealed record DetailFilterLink(string Key, string Value, string Url);

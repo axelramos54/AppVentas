@@ -41,14 +41,23 @@ public sealed class ServicesController(ICategoryPageService categories, IAnalyti
     [HttpGet("{categoria}/{elemento}")]
     public async Task<IActionResult> Item(string categoria, string elemento, CancellationToken ct)
     {
+        // Entrada directa (B2.5 3A): la categoría con la hoja de detalle ya abierta.
         if (!Slug.IsValid(elemento)) return NotFound();
-        var (lookup, _) = await categories.FindAsync(categoria, ct);
+        var (lookup, view) = await categories.FindAsync(categoria, ct);
         if (lookup != CategoryLookup.Found) return LookupFailure(lookup);
 
-        ViewData["Title"] = "Detalle";
+        var (detailLookup, detail) = await categories.GetDetailAsync(view!, elemento, ct);
+        if (detailLookup != CategoryLookup.Found) return LookupFailure(detailLookup);
+        if (detail is null) return NotFound();
+
+        var model = await categories.BuildAsync(view!, Request.Query, ct);
+        if (model.IsFailure) return StatusCode(StatusCodes.Status503ServiceUnavailable);
+
+        await categories.TrackItemViewAsync(detail, CategoryPageService.SourceDirect, ct);
+        ViewData["Title"] = detail.Item.Name;
+        ViewData["Description"] = detail.Summary;
         ViewData["HideAside"] = true;
-        Response.Headers["X-Robots-Tag"] = "noindex";
-        return View("UnderConstruction", new UnderConstructionViewModel("Detalle", "Pronto podrás ver aquí el detalle de este servicio.", "B2.5"));
+        return View("Category", model.Value with { OpenItem = detail });
     }
 
     private IActionResult LookupFailure(CategoryLookup lookup) =>
