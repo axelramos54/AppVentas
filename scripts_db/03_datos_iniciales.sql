@@ -1,4 +1,4 @@
-/* 03_datos_iniciales.sql · F0/B0.3 · 2026-12-06 · actualizado F2/B2.1 · 2026-12-15
+/* 03_datos_iniciales.sql · F0/B0.3 · 2026-12-06 · actualizado F2/B2.2 · 2026-12-15
    Datos iniciales: roles, permisos, tipos de acción y configuración.
    Se ejecuta también en producción. Re-ejecutable (MERGE / IF NOT EXISTS).
    Al final registra en dbo.SchemaVersions los incrementales que ya incluyen los consolidados 01–03. */
@@ -74,6 +74,24 @@ WHEN NOT MATCHED THEN INSERT (Id, Code, Name, Design, Description, DefaultLabel,
                       VALUES (s.Id, s.Code, s.Name, s.Design, s.Description, s.DefaultLabel, s.DefaultIcon, s.SortOrder);
 GO
 
+-- Configuración del sitio: Inicio y aside (F2/B2.2). Solo inserta lo que falte; nunca pisa valores editados.
+MERGE dbo.SiteSettings AS t
+USING (VALUES
+    (N'Home.HeroEyebrow',     N'Servicios digitales', N'Text', N'Inicio', N'Antetítulo', N'Texto pequeño sobre el título principal.', 1),
+    (N'Home.HeroTitle',       N'Encuentra lo que necesitas, listo para usar.', N'Text', N'Inicio', N'Título principal', NULL, 2),
+    (N'Home.HeroDescription', N'Películas, música, programas y aplicaciones organizados por categorías. Recibe tus archivos, claves o enlaces al confirmar tu pago.', N'Text', N'Inicio', N'Descripción', N'Una o dos líneas.', 3),
+    (N'Home.HeroButton',      N'Ver servicios', N'Text', N'Inicio', N'Texto del botón', N'Lleva a /servicios.', 4),
+    (N'Home.ShelfMaxItems',   N'10', N'Int', N'Inicio', N'Elementos por estante', N'Máximo de destacados por categoría (1–24).', 5),
+    (N'Aside.StepsTitle',     N'Cómo comprar en 3 pasos', N'Text', N'Aside', N'Título de los pasos', NULL, 1),
+    (N'Aside.Steps',          N'[{"strong":"Elige","text":"tus servicios y agrégalos al carrito."},{"strong":"Agenda tu pedido","text":"y recibe tu ticket."},{"strong":"Transfiere","text":"y recibe tus archivos, claves o enlaces."}]', N'Json', N'Aside', N'Pasos', N'Lista JSON de pasos: [{"strong":"…","text":"…"}].', 2),
+    (N'Aside.SupportHours',   N'', N'Text', N'Aside', N'Horario de atención', N'Vacío = no se muestra.', 3)
+) AS s ([Key], Value, DataType, GroupName, Label, Description, SortOrder)
+ON t.[Key] = s.[Key]
+WHEN MATCHED THEN UPDATE SET DataType = s.DataType, GroupName = s.GroupName, Label = s.Label, Description = s.Description, SortOrder = s.SortOrder
+WHEN NOT MATCHED THEN INSERT ([Key], Value, DataType, GroupName, Label, Description, SortOrder)
+                      VALUES (s.[Key], s.Value, s.DataType, s.GroupName, s.Label, s.Description, s.SortOrder);
+GO
+
 /* ===== Registro de incrementales incluidos en los consolidados 01–03 (decisión B1.1) =====
    Agrega una fila por cada script de scripts_db/historial/ que estos consolidados ya reflejan. */
 MERGE dbo.SchemaVersions AS t
@@ -81,7 +99,8 @@ USING (VALUES
     (N'2026-12-06_001_F1-B1.1_base_inicial', N'B1.1', N'Esquemas, SchemaVersions y SPs de sistema (ping y versiones).'),
     (N'2026-12-06_002_F1-B1.3_logs', N'B1.3', N'Tablas logs.ErrorLogs, logs.EventLogs y logs.AnalyticsEvents con sus SPs.'),
     (N'2026-12-09_003_F1-B1.5_auth', N'B1.5', N'Esquema auth (usuarios, roles, permisos), SPs de sesión y datos base.'),
-    (N'2026-12-15_004_F2-B2.1_catalogo', N'B2.1', N'Esquema catalog (categorías, atributos, elementos, acciones), SPs y los 9 tipos de acción.')
+    (N'2026-12-15_004_F2-B2.1_catalogo', N'B2.1', N'Esquema catalog (categorías, atributos, elementos, acciones), SPs y los 9 tipos de acción.'),
+    (N'2026-12-15_005_F2-B2.2_configuracion', N'B2.2', N'dbo.SiteSettings con sus SPs y la semilla del Inicio y el aside.')
 ) AS s (Id, Block, Description)
 ON t.Id = s.Id
 WHEN NOT MATCHED THEN

@@ -723,3 +723,41 @@
 - **Por qué:** protocolo de cierre de bloque.
 - **Cómo revertir:** revertir el commit de B2.1.
 - **Commit:** `[F2/B2.1] Modelo del catálogo`
+
+### 2026-12-15 18:10 · F2 · B2.2 · T2.2.1–T2.2.6 · Decisión
+- **Qué:** decisiones de B2.2 (el usuario eligió A en todas):
+  1. **A** — textos configurables en `dbo.SiteSettings` (clave/valor tipado, caché, semilla); el editor llega en B5.3.
+  2. **A** — estantes con los destacados de cada categoría, por más pedidos y nombre, máximo 10; sin destacados no hay estante.
+  3. **A** — tarjeta: imagen o marcador (degradado frío + iniciales), nombre, precio o «Consultar precio» y etiqueta de colección; toda la tarjeta es enlace.
+  4. **A** — direcciones definitivas (`/servicios`, `/servicios/{categoria}`, `/servicios/{categoria}/{elemento}`) con página «En construcción» hasta B2.3–B2.5.
+  5. **A** — analítica: `PageView` del inicio en el servidor + clics en tarjetas y «Ver todo» por un punto de entrada que solo acepta esos tipos, sin IP.
+  6. **A** — encabezado de estante: nombre de la categoría y «Ver todo».
+- **Archivos:** `memoria/02_cambios.md`.
+- **BD:** —
+- **Por qué:** regla de oro 3.
+- **Cómo revertir:** —
+- **Commit:** — (con B2.2)
+
+### 2026-12-15 19:10 · F2 · B2.2 · T2.2.1–T2.2.6 · Implementación
+- **Qué:** Inicio definitivo según las decisiones 1A–6A.
+  - **BD** (`2026-12-15_005_F2-B2.2_configuracion.sql`): `dbo.SiteSettings` (clave/valor tipado Text/Int/Bool/Json con CHECK de JSON), `usp_SiteSettings_GetAll`, `usp_SiteSettings_SetValue` (valida el tipo: 50001/50002) y semilla de 8 ajustes (Inicio y aside) que nunca pisa valores editados.
+  - **Configuración:** `SiteSettingsService` con caché de 5 min (se invalida al guardar; registra `Settings.Changed`); si la BD falla, el sitio usa los textos por defecto. Se retiró `SiteOptions`/`Site:SupportHours` de `appsettings.json`: el horario vive en `Aside.SupportHours`.
+  - **Aside:** título, pasos (JSON) y horario desde la configuración; respaldo con los textos de B1.4 si el JSON no es válido.
+  - **Inicio:** `HomePageService` (principal + un estante por categoría con destacados, por pedidos y nombre, máximo `Home.ShelfMaxItems`), `GetFeaturedAsync` con caché en el catálogo y una consulta menos en el listado sin filtros. Tarjeta reutilizable `_ItemCard` (imagen 480/1200 o marcador frío con iniciales, precio en MXN o «Consultar precio», etiqueta «Colección»). Estantes con desplazamiento táctil y ajuste por tarjeta; flechas solo con puntero fino (se desactivan en los extremos); en móvil se ven dos tarjetas y el borde de la tercera.
+  - **Animaciones:** el principal aparece al cargar (sin ocultarse antes de pintar); los estantes que aún no se ven aparecen una vez al entrar en pantalla; con «reducir movimiento», solo opacidad.
+  - **`/servicios/**`:** `ServicesController` con las 3 direcciones definitivas y la página «En construcción» (`noindex`, sin aside); slug inválido → 404.
+  - **Analítica:** `PageView` del Inicio en el servidor; `POST /api/analitica` (solo `ShelfItemClick` y `ShelfViewAll` con slugs válidos, cuerpo ≤ 1 KB, 60/min por IP, sin IP guardada) y envío con `sendBeacon` desde `site.js`.
+  - **Checks B2.2 (4):** configuración del sitio, estantes del Inicio, direcciones de Servicios (por metadatos, sin HTTP) y validación de la analítica de clics (en memoria, sin escribir).
+  - **Ajuste a B1.4 provocado por este bloque:** la sonda `/dev/api/diseno/layout` renderizaba el Inicio sin modelo (500); ahora usa `HomePageService`. La prueba del horario del aside ahora lo configura en la BD.
+  - **Pruebas:** unitarias B2.2 (16) e integración B2.2 (13). Total **311/311**. Con la app real: 28/28 checks.
+  - **Navegador:** escritorio 1280 en oscuro (estantes, flechas), móvil 375 en claro (dos tarjetas + borde, sin flechas), clic en tarjeta → «En construcción» y evento `ShelfItemClick` guardado.
+- **Archivos:** `scripts_db/historial/2026-12-15_005_…`, `scripts_db/01`–`03`, `Data/Repositories/SiteSettingsRepository.cs`, `Models/Dtos/SiteSettingDto.cs`, `Infrastructure/Settings/*`, `Infrastructure/Design/SiteOptions.cs`, `ViewComponents/AsideViewComponent.cs`, `Views/Shared/_Aside.cshtml`, `Views/Shared/_ItemCard.cshtml`, `Views/Home/Index.cshtml`, `Views/Services/UnderConstruction.cshtml`, `Controllers/HomeController.cs`, `Controllers/ServicesController.cs`, `Controllers/Api/AnalyticsController.cs`, `Services/HomePageService.cs`, `Infrastructure/Catalog/ItemCard.cs`, `CatalogService.cs`, `Infrastructure/Logging/LogModels.cs`, `Infrastructure/DevChecks/B2_2_HomeChecks.cs`, `DevCatalog.cs`, `Areas/Dev/Controllers/DevDesignController.cs`, `wwwroot/css/site.css`, `wwwroot/js/site.js`, `Program.cs`, `appsettings.json`, pruebas.
+- **BD:** incremental 005 aplicado a `AppVentas` y `AppVentas_Test`; consolidados verificados con `recrear-bd.ps1`. Hosting: pendiente (sin 002–005).
+- **Por qué:** B2.2 del plan.
+- **Cómo revertir:** revertir el commit; en la BD, borrar `dbo.SiteSettings`, sus 2 SPs y la fila 005 de `dbo.SchemaVersions`.
+- **Commit:** `[F2/B2.2] Inicio`
+
+### 2026-12-15 19:30 · F2 · B2.2 · Cierre
+- **Qué:** el usuario confirmó el cierre de B2.2. Pasos T2.2.1–T2.2.6 marcados ✅; siguiente bloque: B2.3.
+- **Pendiente:** la revisión manual en 360/390/768/1024/1920, horizontal, teclado y «reducir movimiento» quedó a cargo del usuario; si algo falla se corrige con aprobación. Base del hosting sin los incrementales 002–005; A-019 abierto.
+- **Commit:** `[F2/B2.2] Inicio`

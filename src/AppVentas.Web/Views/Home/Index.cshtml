@@ -1,11 +1,44 @@
-@* Inicio provisional (F1/B1.4). El Inicio definitivo se construye en B2.2. *@
+@model AppVentas.Web.Models.ViewModels.HomeViewModel
+@using AppVentas.Web.Infrastructure.Catalog
+@* Inicio (F2/B2.2): principal + un estante por categoría con destacados. Textos de dbo.SiteSettings.
+   Analítica: PageView en el servidor; clics en tarjetas y «Ver todo» con data-av-track (site.js). *@
 @{
     ViewData["Title"] = "Inicio";
 }
 
-<section class="av-hero">
-    <p class="av-eyebrow mb-3">Servicios digitales</p>
-    <h1>Encuentra lo que necesitas, listo para usar.</h1>
-    <p>Películas, música, programas y aplicaciones organizados por categorías. Recibe tus archivos, claves o enlaces al confirmar tu pago.</p>
-    <a class="btn btn-primary btn-lg px-4" href="/servicios">Ver servicios</a>
+<section class="av-hero" data-av-hero>
+    <p class="av-eyebrow mb-3">@Model.Eyebrow</p>
+    <h1>@Model.Title</h1>
+    <p>@Model.Description</p>
+    <a class="btn btn-primary btn-lg px-4" href="/servicios">@Model.ButtonText</a>
 </section>
+
+@foreach (var shelf in Model.Shelves)
+{
+    var id = $"estante-{shelf.Category.Slug}";
+    <section class="av-shelf" aria-labelledby="@id" data-av-shelf="@shelf.Category.Slug" data-av-reveal>
+        <header class="av-shelf-head">
+            <h2 id="@id" class="av-shelf-title">@shelf.Category.Name</h2>
+            <div class="av-shelf-actions">
+                <button type="button" class="av-btn-icon av-shelf-arrow" data-av-shelf-prev aria-controls="@id-lista" aria-label="Ver anteriores de @shelf.Category.Name" disabled>
+                    <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="av-btn-icon av-shelf-arrow" data-av-shelf-next aria-controls="@id-lista" aria-label="Ver siguientes de @shelf.Category.Name">
+                    <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                </button>
+                <a class="av-link av-shelf-all" href="@ItemCard.CategoryUrl(shelf.Category.Slug)"
+                   data-av-track="ShelfViewAll" data-av-track-category="@shelf.Category.Slug">
+                    Ver todo <span class="visually-hidden">de @shelf.Category.Name</span><i class="bi bi-arrow-right" aria-hidden="true"></i>
+                </a>
+            </div>
+        </header>
+        <ul class="av-shelf-track" id="@id-lista" data-av-shelf-track>
+            @foreach (var item in shelf.Items)
+            {
+                <li class="av-shelf-item">
+                    @await Html.PartialAsync("_ItemCard", new ItemCardModel(item, shelf.Category.Slug, TrackEvent: "ShelfItemClick"))
+                </li>
+            }
+        </ul>
+    </section>
+}

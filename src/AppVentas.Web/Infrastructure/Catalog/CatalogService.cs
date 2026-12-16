@@ -35,6 +35,9 @@ public interface ICatalogService
     Task<Result<IReadOnlyList<ActionTypeDto>>> GetActionTypesAsync(CancellationToken ct);
     Task<Result<ItemPage>> GetItemsAsync(ItemQuery query, CancellationToken ct);
     Task<Result<IReadOnlyList<ItemSummaryDto>>> GetRecommendedAsync(int categoryId, int count, CancellationToken ct);
+
+    /// <summary>Destacados de una categoría, por más pedidos y nombre (estantes del Inicio, B2.2). Caché.</summary>
+    Task<Result<IReadOnlyList<ItemSummaryDto>>> GetFeaturedAsync(int categoryId, int max, CancellationToken ct);
     Task<Result<IReadOnlyList<AttributeValueCountDto>>> GetFilterValuesAsync(int categoryId, string attributeKey, CancellationToken ct);
     Task<Result<ItemDetail?>> GetItemAsync(string categorySlug, string itemSlug, CancellationToken ct);
 
@@ -94,6 +97,12 @@ public sealed class CatalogService(
         if (search is { Length: > ItemQuery.MaxSearchLength }) search = search[..ItemQuery.MaxSearchLength];
 
         // Filtros: solo claves filtrables de la categoría; valores sin vacíos ni duplicados.
+        // Sin filtros ni orden por atributo no hace falta leer los atributos (B2.2: una consulta menos).
+        if (query.Filters.Count == 0 && query.SortAttributeKey is null)
+        {
+            return await PageAsync(query with { Search = string.IsNullOrEmpty(search) ? null : search }, ct);
+        }
+
         var attributes = await repository.GetAttributesAsync(query.CategoryId, false, ct);
         if (attributes.IsFailure) return Result<ItemPage>.Failure(attributes.Code, attributes.Message, attributes.Detail);
         var filterable = attributes.Value.Where(a => a.IsFilterable).Select(a => a.Key).ToHashSet(StringComparer.Ordinal);
@@ -110,8 +119,12 @@ public sealed class CatalogService(
         if (query.SortAttributeKey is { } sortKey && !attributes.Value.Any(a => a.Key == sortKey && a.DataType is "Year" or "Number"))
             return Result<ItemPage>.Failure(BusinessErrorCode.InvalidData, "No se puede ordenar por ese atributo.");
 
-        var normalized = query with { Search = string.IsNullOrEmpty(search) ? null : search, Filters = filters };
-        var rows = await repository.GetItemsPagedAsync(normalized, ct);
+        return await PageAsync(query with { Search = string.IsNullOrEmpty(search) ? null : search, Filters = filters }, ct);
+    }
+
+    private async Task<Result<ItemPage>> PageAsync(ItemQuery query, CancellationToken ct)
+    {
+        var rows = await repository.GetItemsPagedAsync(query, ct);
         if (rows.IsFailure) return Result<ItemPage>.Failure(rows.Code, rows.Message, rows.Detail);
 
         // En una página más allá del final no vienen filas: el total se deduce como 0 (el cliente ya lo conoce).
@@ -121,6 +134,19 @@ public sealed class CatalogService(
 
     public Task<Result<IReadOnlyList<ItemSummaryDto>>> GetRecommendedAsync(int categoryId, int count, CancellationToken ct) =>
         repository.GetRecommendedAsync(categoryId, Math.Clamp(count, 1, ActionConfig.MaxRecommendCount), ct);
+
+    public Task<Result<IReadOnlyList<ItemSummaryDto>>> GetFeaturedAsync(int categoryId, int max, CancellationToken ct) =>
+        CachedAsync(Key($"featured:{categoryId}:{max}"), async () =>
+        {
+            var page = await repository.GetItemsPagedAsync(new ItemQuery
+            {
+                CategoryId = categoryId,
+                OnlyFeatured = true,
+                Sort = ItemSort.Popular,
+                PageSize = Math.Clamp(max, 1, ItemQuery.MaxPageSize),
+            }, ct);
+            return page;
+        });
 
     public Task<Result<IReadOnlyList<AttributeValueCountDto>>> GetFilterValuesAsync(int categoryId, string attributeKey, CancellationToken ct) =>
         CachedAsync(Key($"values:{categoryId}:{attributeKey}"), () => repository.GetAttributeValuesAsync(categoryId, attributeKey, ct));

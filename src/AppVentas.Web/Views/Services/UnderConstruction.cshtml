@@ -1,0 +1,8 @@
+@model AppVentas.Web.Models.ViewModels.UnderConstructionViewModel
+@* Página provisional de /servicios/** (F2/B2.2). Se reemplaza en B2.3–B2.5. *@
+<section class="av-soon-page" data-av-under-construction="@Model.Block">
+    <span class="av-soon-page-icon" aria-hidden="true"><i class="bi bi-cone-striped"></i></span>
+    <h1>En construcción</h1>
+    <p>@Model.Message</p>
+    <a class="btn btn-primary" href="/">Volver al inicio</a>
+</section>

@@ -29,7 +29,9 @@
     margin-bottom: var(--av-sp-5);
 }
 
-/* Inicio provisional (se construye en B2.2). */
+/* ================= Inicio (B2.2) ================= */
+
+/* Principal: aparece una vez al cargar (sin ocultar nada antes de pintar). */
 .av-hero {
     padding-block: var(--av-sp-6) var(--av-sp-7);
     max-width: 40rem;
@@ -41,6 +43,168 @@
     font-size: var(--av-fs-lg);
     color: var(--av-text-2);
     margin-bottom: var(--av-sp-5);
+}
+
+@keyframes av-rise {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: none; }
+}
+
+.av-hero > * { animation: av-rise var(--av-dur-slow) var(--av-ease-out) both; }
+.av-hero > :nth-child(2) { animation-delay: 60ms; }
+.av-hero > :nth-child(3) { animation-delay: 120ms; }
+.av-hero > :nth-child(4) { animation-delay: 180ms; }
+
+/* Secciones que aparecen al entrar en pantalla: site.js marca como pendientes solo las que aún no se ven. */
+[data-av-reveal] {
+    transition: opacity var(--av-dur-slow) var(--av-ease-out), transform var(--av-dur-slow) var(--av-ease-out);
+}
+
+[data-av-reveal].av-reveal-pending {
+    opacity: 0;
+    transform: translateY(16px);
+}
+
+/* Estantes: fila horizontal con desplazamiento táctil y ajuste por tarjeta; flechas solo con puntero fino. */
+.av-shelf { margin-bottom: var(--av-sp-7); }
+
+.av-shelf-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--av-sp-3);
+    margin-bottom: var(--av-sp-4);
+}
+
+.av-shelf-title {
+    margin: 0;
+    font-size: var(--av-fs-h3);
+}
+
+.av-shelf-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--av-sp-2);
+}
+
+.av-shelf-all {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: var(--av-touch);
+    padding-inline: var(--av-sp-2);
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.av-shelf-all .bi { transition: transform var(--av-dur-fast) var(--av-ease-out); }
+.av-shelf-all:hover .bi { transform: translateX(3px); }
+
+.av-shelf-arrow[disabled] { opacity: 0.35; pointer-events: none; }
+
+@media (hover: none), (pointer: coarse) {
+    .av-shelf-arrow { display: none; }
+}
+
+.av-shelf-track {
+    --av-shelf-card: var(--av-card-m);
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: var(--av-shelf-card);
+    gap: var(--av-sp-4);
+    margin: 0;
+    padding: 4px 2px var(--av-sp-3);
+    list-style: none;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 2px;
+    scrollbar-width: none;
+}
+
+.av-shelf-track::-webkit-scrollbar { display: none; }
+
+.av-shelf-item { scroll-snap-align: start; }
+
+/* En móvil la tarjeta ocupa ~42 % del ancho: se ven dos y un borde de la tercera (indica que hay más). */
+@media (max-width: 575.98px) {
+    .av-shelf-track { --av-shelf-card: 42%; gap: var(--av-sp-3); }
+}
+
+/* Tarjeta: etiqueta de colección (informativa, tono frío) y precio a consultar. */
+.av-card-media { position: relative; }
+
+.av-card-badge {
+    position: absolute;
+    top: var(--av-sp-2);
+    left: var(--av-sp-2);
+    padding: 2px 8px;
+    border-radius: var(--av-r-pill);
+    background: color-mix(in srgb, var(--av-bg) 88%, transparent);
+    color: var(--av-cold);
+    font-size: 0.75rem;
+    font-weight: 600;
+    backdrop-filter: blur(6px);
+}
+
+.av-card-price.is-on-request {
+    color: var(--av-cold);
+    font-weight: 500;
+}
+
+/* Marcador sin imagen: degradados fríos (6 tonos estables por elemento) con iniciales. */
+.av-ph {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    font-size: clamp(1.75rem, 4vw, 2.5rem);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: rgba(255, 255, 255, 0.92);
+}
+
+.av-ph-0 { background: linear-gradient(145deg, #6C8BA6, #3E5468); }
+.av-ph-1 { background: linear-gradient(145deg, #6A9A9B, #3B5E62); }
+.av-ph-2 { background: linear-gradient(145deg, #7E86A8, #464E70); }
+.av-ph-3 { background: linear-gradient(145deg, #5F8FB8, #2F5476); }
+.av-ph-4 { background: linear-gradient(145deg, #7C93A0, #46596A); }
+.av-ph-5 { background: linear-gradient(145deg, #6E9BB0, #355C70); }
+
+/* /servicios/** provisional (B2.2, hasta B2.3–B2.5). */
+.av-soon-page {
+    max-width: 30rem;
+    margin-inline: auto;
+    padding-block: var(--av-sp-8);
+    text-align: center;
+}
+
+.av-soon-page-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 4rem;
+    height: 4rem;
+    margin-bottom: var(--av-sp-4);
+    border-radius: 50%;
+    background: var(--av-surface);
+    color: var(--av-cold);
+    font-size: 1.75rem;
+}
+
+.av-soon-page p {
+    color: var(--av-text-2);
+    margin-bottom: var(--av-sp-5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .av-hero > * { animation: none; }
+    [data-av-reveal] { transition: opacity var(--av-dur-base) linear; }
+    [data-av-reveal].av-reveal-pending { transform: none; }
+    .av-shelf-all:hover .bi { transform: none; }
+    .av-shelf-track { scroll-behavior: auto; }
 }
 
 /* Inicio de sesión y cambio de contraseña (B1.5). */

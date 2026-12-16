@@ -2,6 +2,8 @@
 // - Tema: localStorage "av-theme" = auto | light | dark (el script del <head> lo aplica antes de pintar).
 // - Chips: [data-av-chip] alterna aria-pressed.
 // - Toasts: window.av.toast(mensaje, { icon }) y botones [data-av-toast="mensaje"].
+// B2.2: aparición al entrar en pantalla ([data-av-reveal]), estantes con flechas ([data-av-shelf]) y
+//       analítica de clics ([data-av-track] → POST /api/analitica con sendBeacon, sin bloquear la navegación).
 
 const THEME_KEY = 'av-theme';
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
@@ -114,3 +116,93 @@ const initialToast = document.querySelector('[data-av-initial-toast]');
 if (initialToast) {
     toast(initialToast.dataset.avInitialToast);
 }
+
+// ===== B2.2 · Aparición al entrar en pantalla =====
+// Solo se ocultan las secciones que todavía no se ven: lo visible al cargar nunca parpadea.
+// Una sola vez por sección; con "reducir movimiento" el CSS deja solo un cambio de opacidad.
+function setupReveal() {
+    const targets = [...document.querySelectorAll('[data-av-reveal]')];
+    if (!targets.length || !('IntersectionObserver' in window)) {
+        return;
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+                entry.target.classList.remove('av-reveal-pending');
+                observer.unobserve(entry.target);
+            }
+        });
+    }, { rootMargin: '0px 0px -10% 0px', threshold: 0.05 });
+
+    targets.forEach((target) => {
+        if (target.getBoundingClientRect().top > window.innerHeight) {
+            target.classList.add('av-reveal-pending');
+            observer.observe(target);
+        }
+    });
+}
+
+// ===== B2.2 · Estantes =====
+// Flechas: desplazan casi un ancho visible; se desactivan en los extremos.
+function setupShelves() {
+    document.querySelectorAll('[data-av-shelf]').forEach((shelf) => {
+        const track = shelf.querySelector('[data-av-shelf-track]');
+        const prev = shelf.querySelector('[data-av-shelf-prev]');
+        const next = shelf.querySelector('[data-av-shelf-next]');
+        if (!track || !prev || !next) {
+            return;
+        }
+
+        const update = () => {
+            const max = track.scrollWidth - track.clientWidth - 2;
+            prev.disabled = track.scrollLeft <= 2;
+            next.disabled = track.scrollLeft >= max;
+        };
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const move = (direction) => track.scrollBy({
+            left: direction * Math.max(track.clientWidth * 0.85, 160),
+            behavior: reduceMotion ? 'auto' : 'smooth',
+        });
+
+        prev.addEventListener('click', () => move(-1));
+        next.addEventListener('click', () => move(1));
+        track.addEventListener('scroll', update, { passive: true });
+        window.addEventListener('resize', update, { passive: true });
+        update();
+    });
+}
+
+// ===== B2.2 · Analítica de clics =====
+// [data-av-track="Tipo"] + data-av-track-category / data-av-track-item. El servidor valida el tipo.
+function track(element) {
+    const type = element.dataset.avTrack;
+    if (!type) {
+        return;
+    }
+
+    const payload = JSON.stringify({
+        type,
+        category: element.dataset.avTrackCategory || null,
+        item: element.dataset.avTrackItem || null,
+    });
+    try {
+        const blob = new Blob([payload], { type: 'application/json' });
+        if (!navigator.sendBeacon?.('/api/analitica', blob)) {
+            fetch('/api/analitica', { method: 'POST', body: payload, headers: { 'Content-Type': 'application/json' }, keepalive: true })
+                .catch(() => {});
+        }
+    } catch {
+        // La analítica nunca interrumpe la navegación.
+    }
+}
+
+document.addEventListener('click', (event) => {
+    const tracked = event.target.closest('[data-av-track]');
+    if (tracked) {
+        track(tracked);
+    }
+});
+
+setupReveal();
+setupShelves();

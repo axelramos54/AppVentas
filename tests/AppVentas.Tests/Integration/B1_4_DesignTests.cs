@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using AppVentas.Web.Infrastructure.Design;
+using AppVentas.Web.Infrastructure.Settings;
+using Microsoft.Extensions.DependencyInjection;
 using AppVentas.Web.Models.ViewModels;
 
 namespace AppVentas.Tests.Integration;
@@ -52,10 +54,21 @@ public class B1_4_DesignTests(TestDatabaseFixture db)
     [Fact]
     public async Task Inicio_ConHorarioConfigurado_LoMuestraEnElAside()
     {
-        await using var factory = new AppFactory { Overrides = { ["Site:SupportHours"] = "Lunes a viernes, 9:00 a 18:00" } };
-        var html = await factory.CreateClient().GetStringAsync("/");
+        // Desde B2.2 el horario vive en dbo.SiteSettings (Aside.SupportHours); se restaura al terminar.
+        await using var factory = new AppFactory();
+        using var scope = factory.Services.CreateScope();
+        var settings = scope.ServiceProvider.GetRequiredService<ISiteSettingsService>();
+        Assert.True((await settings.SetAsync(SiteSettingKeys.AsideSupportHours, "Lunes a viernes, 9:00 a 18:00", null, default)).IsSuccess);
+        try
+        {
+            var html = await factory.CreateClient().GetStringAsync("/");
 
-        Assert.Contains("data-av-support-hours>Atención: Lunes a viernes, 9:00 a 18:00", html);
+            Assert.Contains("data-av-support-hours>Atención: Lunes a viernes, 9:00 a 18:00", html);
+        }
+        finally
+        {
+            await settings.SetAsync(SiteSettingKeys.AsideSupportHours, "", null, default);
+        }
     }
 
     [Theory]

@@ -14,6 +14,8 @@ public sealed class DevDesignController : Controller
 {
     /// <summary>Contenido de ejemplo del aside (solo para esta página).</summary>
     public static AsideViewModel SampleAside { get; } = new(
+        AsideViewModel.DefaultStepsTitle,
+        AsideViewModel.DefaultSteps,
         "Lunes a sábado, de 10:00 a 20:00 (ejemplo)",
         new AsidePromotion("Paquete de bienvenida (ejemplo)", "15 % en tu primer pedido, válido hasta fin de mes.", "#"));
 
@@ -25,7 +27,8 @@ public sealed class DevDesignController : Controller
     /// para que el check «Layout y script de tema» la lea por HTTP. Mismo HTML que el Inicio.
     /// </summary>
     [HttpGet("~/dev/api/diseno/layout")]
-    public IActionResult LayoutProbe() => View("~/Views/Home/Index.cshtml");
+    public async Task<IActionResult> LayoutProbe([FromServices] AppVentas.Web.Services.IHomePageService home, CancellationToken ct) =>
+        View("~/Views/Home/Index.cshtml", await home.BuildAsync(ct)); // B2.2: el Inicio ahora necesita su modelo
 }
 
 public sealed record DevDesignViewModel(

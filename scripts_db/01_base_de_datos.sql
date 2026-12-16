@@ -1,4 +1,4 @@
-/* 01_base_de_datos.sql · F0/B0.3 · 2026-12-06 · actualizado F2/B2.1 · 2026-12-15
+/* 01_base_de_datos.sql · F0/B0.3 · 2026-12-06 · actualizado F2/B2.2 · 2026-12-15
    Estado consolidado más reciente de esquemas, tablas e índices.
    Se ejecuta conectado a la BD de destino (sqlcmd -d). No menciona el nombre de la BD.
    Re-ejecutable: IF OBJECT_ID(...) IS NULL / IF NOT EXISTS. */
@@ -320,6 +320,28 @@ BEGIN
         UpdatedBy    INT            NULL
     );
     CREATE INDEX IX_CategoryActions_Category ON catalog.CategoryActions (CategoryId, SortOrder);
+END
+GO
+
+
+/* ===== dbo: configuración del sitio (F2/B2.2) ===== */
+
+-- dbo.SiteSettings: una fila por ajuste. DataType: Text | Int | Bool | Json. GroupName agrupa el editor de B5.3.
+IF OBJECT_ID(N'dbo.SiteSettings', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.SiteSettings
+    (
+        [Key]       NVARCHAR(100)  NOT NULL CONSTRAINT PK_SiteSettings PRIMARY KEY,
+        Value       NVARCHAR(4000) NULL,
+        DataType    NVARCHAR(10)   NOT NULL CONSTRAINT CK_SiteSettings_DataType CHECK (DataType IN (N'Text', N'Int', N'Bool', N'Json')),
+        GroupName   NVARCHAR(50)   NOT NULL,
+        Label       NVARCHAR(100)  NOT NULL,
+        Description NVARCHAR(300)  NULL,
+        SortOrder   INT            NOT NULL CONSTRAINT DF_SiteSettings_SortOrder DEFAULT 0,
+        UpdatedAt   DATETIME2(3)   NULL,
+        UpdatedBy   INT            NULL,
+        CONSTRAINT CK_SiteSettings_Json CHECK (DataType <> N'Json' OR Value IS NULL OR ISJSON(Value) = 1)
+    );
 END
 GO
 

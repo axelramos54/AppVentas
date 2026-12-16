@@ -11,8 +11,8 @@
 
 ## Estado actual
 
-- **Último bloque cerrado:** B2.1 — Modelo del catálogo (2026-12-15)
-- **Bloque en curso / siguiente:** B2.2 — Inicio
+- **Último bloque cerrado:** B2.2 — Inicio (2026-12-15)
+- **Bloque en curso / siguiente:** B2.3 — Servicios (categorías)
 - **Fecha de inicio del proyecto:** 2026-12-05
 
 ---
@@ -117,12 +117,12 @@
 - [x] T2.1.6 Pruebas y *checks*. ✅ 2026-12-15
 
 ### B2.2 — Inicio
-- [ ] T2.2.1 Sección principal con descripción breve y botón a Servicios.
-- [ ] T2.2.2 Ejemplos de servicios (destacados por categoría).
-- [ ] T2.2.3 `aside` con contenido configurable (semilla por ahora).
-- [ ] T2.2.4 Animaciones de entrada sutiles.
-- [ ] T2.2.5 Registro de visitas en analítica.
-- [ ] T2.2.6 *Checks* y lista responsiva.
+- [x] T2.2.1 Sección principal con descripción breve y botón a Servicios. ✅ 2026-12-15
+- [x] T2.2.2 Ejemplos de servicios (destacados por categoría). ✅ 2026-12-15
+- [x] T2.2.3 `aside` con contenido configurable (semilla por ahora). ✅ 2026-12-15
+- [x] T2.2.4 Animaciones de entrada sutiles. ✅ 2026-12-15
+- [x] T2.2.5 Registro de visitas en analítica. ✅ 2026-12-15
+- [x] T2.2.6 *Checks* y lista responsiva. ✅ 2026-12-15
 
 ### B2.3 — Servicios (categorías)
 - [ ] T2.3.1 Grid de categorías activas con tarjetas.

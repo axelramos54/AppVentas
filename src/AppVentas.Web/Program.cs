@@ -9,6 +9,8 @@ using AppVentas.Web.Infrastructure.Catalog;
 using AppVentas.Web.Infrastructure.DevChecks;
 using AppVentas.Web.Infrastructure.Design;
 using AppVentas.Web.Infrastructure.Logging;
+using AppVentas.Web.Infrastructure.Settings;
+using AppVentas.Web.Controllers.Api;
 using Microsoft.AspNetCore.Localization;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -30,12 +32,13 @@ builder.Services.AddControllersWithViews();
 builder.Services.Configure<WebEncoderOptions>(options =>
     options.TextEncoderSettings = new TextEncoderSettings(UnicodeRanges.All));
 builder.Services.Configure<RegionalSettings>(builder.Configuration.GetSection(RegionalSettings.SectionName));
-builder.Services.Configure<SiteOptions>(builder.Configuration.GetSection(SiteOptions.SectionName)); // B1.4 · aside
 builder.Services.AddDataAccess();
 builder.Services.AddAppLogging(builder.Configuration);
 builder.Services.AddDevHub(builder.Configuration);
 builder.Services.AddAppAuth(builder.Configuration, builder.Environment); // B1.5
 builder.Services.AddCatalog(builder.Configuration); // B2.1
+builder.Services.AddSiteSettings(); // B2.2
+builder.Services.AddClientAnalytics(); // B2.2 · /api/analitica
 
 var app = builder.Build();
 

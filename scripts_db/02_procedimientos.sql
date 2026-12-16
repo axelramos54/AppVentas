@@ -1,4 +1,4 @@
-/* 02_procedimientos.sql · F0/B0.3 · 2026-12-06 · actualizado F2/B2.1 · 2026-12-15
+/* 02_procedimientos.sql · F0/B0.3 · 2026-12-06 · actualizado F2/B2.2 · 2026-12-15
    Estado consolidado más reciente de todos los procedimientos almacenados.
    Re-ejecutable: CREATE OR ALTER PROCEDURE. */
 
@@ -970,6 +970,42 @@ BEGIN
     DELETE FROM catalog.CategoryAttributes WHERE CategoryId = @CategoryId;
     DELETE FROM catalog.Categories WHERE Id = @CategoryId;
     COMMIT TRANSACTION;
+END
+GO
+
+
+/* ===== dbo: configuración del sitio (F2/B2.2) ===== */
+
+/* dbo.usp_SiteSettings_GetAll · F2/B2.2 · 2026-12-15
+   Todos los ajustes (el servicio los cachea). */
+CREATE OR ALTER PROCEDURE dbo.usp_SiteSettings_GetAll
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT [Key], Value, DataType, GroupName, Label, Description, SortOrder, UpdatedAt
+    FROM dbo.SiteSettings
+    ORDER BY GroupName, SortOrder, [Key];
+END
+GO
+
+/* dbo.usp_SiteSettings_SetValue · F2/B2.2 · 2026-12-15
+   Cambia el valor de un ajuste existente validando su tipo. No existe → 50001; tipo inválido → 50002. */
+CREATE OR ALTER PROCEDURE dbo.usp_SiteSettings_SetValue
+    @Key    NVARCHAR(100),
+    @Value  NVARCHAR(4000) = NULL,
+    @UserId INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @Type NVARCHAR(10) = (SELECT DataType FROM dbo.SiteSettings WHERE [Key] = @Key);
+    IF @Type IS NULL THROW 50001, N'El ajuste no existe.', 1;
+    IF @Value IS NOT NULL AND (
+           (@Type = N'Int'  AND TRY_CAST(@Value AS INT) IS NULL)
+        OR (@Type = N'Bool' AND @Value NOT IN (N'0', N'1', N'true', N'false'))
+        OR (@Type = N'Json' AND ISJSON(@Value) = 0))
+        THROW 50002, N'El valor no corresponde al tipo del ajuste.', 1;
+
+    UPDATE dbo.SiteSettings SET Value = @Value, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId WHERE [Key] = @Key;
 END
 GO
 
