@@ -114,7 +114,9 @@ applyTheme(readThemeChoice());
 // Toast enviado por el servidor tras una redirección (TempData "av-toast", B1.5).
 const initialToast = document.querySelector('[data-av-initial-toast]');
 if (initialToast) {
-    toast(initialToast.dataset.avInitialToast);
+    // B2.7: «bi-ícono|mensaje» elige el ícono (p. ej., un aviso de error tras un POST del admin).
+    const [, icon, message] = /^(bi-[a-z0-9-]+)\|([\s\S]*)$/.exec(initialToast.dataset.avInitialToast) ?? [null, undefined, initialToast.dataset.avInitialToast];
+    toast(message, icon ? { icon } : undefined);
 }
 
 // ===== B2.2 · Aparición al entrar en pantalla =====

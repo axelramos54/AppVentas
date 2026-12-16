@@ -1,0 +1,70 @@
+@model AdminCategoryHeader
+@* Encabezado de una categoría en el admin (F2/B2.7): migas, nombre, estado, acciones rápidas y pestañas. *@
+@{
+    var c = Model.Category;
+    var tabs = new[]
+    {
+        (Key: AdminCategoryTabs.Data, Label: "Datos", Icon: "bi-card-text", Url: $"/admin/catalogo/{c.Id}"),
+        (Key: AdminCategoryTabs.Attributes, Label: "Atributos", Icon: "bi-tags", Url: $"/admin/catalogo/{c.Id}/atributos"),
+        (Key: AdminCategoryTabs.Actions, Label: "Botones", Icon: "bi-ui-radios", Url: $"/admin/catalogo/{c.Id}/botones"),
+        (Key: AdminCategoryTabs.Items, Label: "Elementos", Icon: "bi-grid-3x3-gap", Url: $"/admin/catalogo/{c.Id}/elementos"),
+        (Key: AdminCategoryTabs.Offers, Label: "Ofertas", Icon: "bi-percent", Url: $"/admin/catalogo/{c.Id}/ofertas"),
+    };
+}
+<nav aria-label="Ruta" class="av-crumbs">
+    <ol>
+        <li><a href="/admin/catalogo">Catálogo</a></li>
+        @if (Model.Crumb is null)
+        {
+            <li aria-current="page">@c.Name</li>
+        }
+        else
+        {
+            <li><a href="@tabs.First(t => t.Key == Model.Tab).Url">@c.Name</a></li>
+            <li aria-current="page">@Model.Crumb</li>
+        }
+    </ol>
+</nav>
+
+<header class="av-admin-head" data-av-category-head="@c.Id">
+    <div class="av-admin-head-text">
+        <h1 class="h2 mb-1">@c.Name</h1>
+        <p class="av-muted mb-0">
+            <span class="av-state @(c.IsActive ? "is-on" : "is-off")">@(c.IsActive ? "Activa" : "Inactiva")</span>
+            <span class="av-dot-sep">@c.ItemCount de @c.TotalItemCount elementos activos</span>
+        </p>
+    </div>
+    <div class="av-admin-head-actions">
+        @if (c.IsActive)
+        {
+            <a class="btn btn-sm av-btn-secondary" href="/servicios/@c.Slug" target="_blank" rel="noopener">
+                <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Ver en el sitio
+            </a>
+        }
+        @if (Model.CanEdit)
+        {
+            <form method="post" asp-antiforgery="true" action="/admin/catalogo/@c.Id/activo"
+                  data-av-confirm="@(c.IsActive ? $"¿Desactivar «{c.Name}»? Deja de verse en el sitio con todos sus elementos. No se borra nada y puedes activarla de nuevo." : null)"
+                  data-av-confirm-ok="Desactivar">
+                <input type="hidden" name="activo" value="@(c.IsActive ? "false" : "true")" />
+                <button type="submit" class="btn btn-sm av-btn-secondary" data-av-toggle-category>
+                    <i class="bi @(c.IsActive ? "bi-eye-slash" : "bi-eye")" aria-hidden="true"></i> @(c.IsActive ? "Desactivar" : "Activar")
+                </button>
+            </form>
+        }
+    </div>
+</header>
+
+<nav class="av-tabs" aria-label="Secciones de @c.Name">
+    @foreach (var t in tabs)
+    {
+        <a class="av-tab @(t.Key == Model.Tab ? "is-active" : null)" href="@t.Url" aria-current="@(t.Key == Model.Tab && Model.Crumb is null ? "page" : null)">
+            <i class="bi @t.Icon" aria-hidden="true"></i> @t.Label
+        </a>
+    }
+</nav>
+
+@if (!Model.CanEdit)
+{
+    <p class="av-readonly-note"><i class="bi bi-lock" aria-hidden="true"></i> Solo lectura: tu rol no tiene el permiso para editar el catálogo.</p>
+}

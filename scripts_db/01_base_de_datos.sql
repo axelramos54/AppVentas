@@ -1,4 +1,4 @@
-/* 01_base_de_datos.sql · F0/B0.3 · 2026-12-06 · actualizado F2/B2.6 · 2026-12-16
+/* 01_base_de_datos.sql · F0/B0.3 · 2026-12-06 · actualizado F2/B2.7 · 2026-12-16
    Estado consolidado más reciente de esquemas, tablas e índices.
    Se ejecuta conectado a la BD de destino (sqlcmd -d). No menciona el nombre de la BD.
    Re-ejecutable: IF OBJECT_ID(...) IS NULL / IF NOT EXISTS. */
@@ -199,6 +199,7 @@ BEGIN
         CreatedBy   INT            NULL,
         UpdatedAt   DATETIME2(3)   NULL,
         UpdatedBy   INT            NULL,
+        RowVer      ROWVERSION     NOT NULL,
         CONSTRAINT CK_Categories_Slug CHECK (Slug NOT LIKE N'%[^a-z0-9-]%' AND LEN(Slug) > 0)
     );
 END
@@ -224,6 +225,7 @@ BEGIN
         CreatedBy    INT            NULL,
         UpdatedAt    DATETIME2(3)   NULL,
         UpdatedBy    INT            NULL,
+        RowVer      ROWVERSION     NOT NULL,
         CONSTRAINT UQ_CategoryAttributes_Key UNIQUE (CategoryId, [Key]),
         CONSTRAINT CK_CategoryAttributes_Key CHECK ([Key] NOT LIKE N'%[^a-z0-9_]%' AND LEN([Key]) > 0)
     );
@@ -254,6 +256,7 @@ BEGIN
         CreatedBy        INT            NULL,
         UpdatedAt        DATETIME2(3)   NULL,
         UpdatedBy        INT            NULL,
+        RowVer      ROWVERSION     NOT NULL,
         CONSTRAINT UQ_Items_Slug UNIQUE (CategoryId, Slug),
         CONSTRAINT CK_Items_Slug CHECK (Slug NOT LIKE N'%[^a-z0-9-]%' AND LEN(Slug) > 0),
         CONSTRAINT CK_Items_PriceMode CHECK ((IsPriceOnRequest = 1 AND Price IS NULL) OR (IsPriceOnRequest = 0 AND Price IS NOT NULL))
@@ -317,7 +320,8 @@ BEGIN
         CreatedAt    DATETIME2(3)   NOT NULL CONSTRAINT DF_CategoryActions_CreatedAt DEFAULT SYSUTCDATETIME(),
         CreatedBy    INT            NULL,
         UpdatedAt    DATETIME2(3)   NULL,
-        UpdatedBy    INT            NULL
+        UpdatedBy    INT            NULL,
+        RowVer       ROWVERSION     NOT NULL
     );
     CREATE INDEX IX_CategoryActions_Category ON catalog.CategoryActions (CategoryId, SortOrder);
 END
@@ -348,6 +352,7 @@ BEGIN
         CreatedBy     INT            NULL,
         UpdatedAt     DATETIME2(3)   NULL,
         UpdatedBy     INT            NULL,
+        RowVer      ROWVERSION     NOT NULL,
         CONSTRAINT CK_Promotions_Percent CHECK (DiscountType = N'FixedPrice' OR DiscountValue < 100),
         CONSTRAINT CK_Promotions_Dates CHECK (StartsAt IS NULL OR EndsAt IS NULL OR EndsAt > StartsAt)
     );
@@ -390,6 +395,7 @@ BEGIN
         CreatedBy   INT            NULL,
         UpdatedAt   DATETIME2(3)   NULL,
         UpdatedBy   INT            NULL,
+        RowVer      ROWVERSION     NOT NULL,
         CONSTRAINT UQ_Bundles_Slug UNIQUE (CategoryId, Slug),
         CONSTRAINT CK_Bundles_Slug CHECK (Slug NOT LIKE N'%[^a-z0-9-]%' AND LEN(Slug) > 0),
         CONSTRAINT CK_Bundles_Dates CHECK (StartsAt IS NULL OR EndsAt IS NULL OR EndsAt > StartsAt)

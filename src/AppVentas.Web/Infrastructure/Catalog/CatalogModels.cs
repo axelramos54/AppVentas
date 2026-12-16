@@ -85,29 +85,44 @@ public sealed record ItemDetail(Models.Dtos.ItemDetailDto Item, IReadOnlyList<It
 
 public sealed record ItemAttributeGroup(string Key, string Label, string DataType, IReadOnlyList<string> Values);
 
-/// <summary>Datos para crear o actualizar una categoría (B2.7). Slug vacío → se genera del nombre.</summary>
-public sealed record CategoryInput(int? Id, string Name, string? Slug, string? Description, int SortOrder, string GridSize, bool IsActive);
+/// <summary>
+/// Datos para crear o actualizar una categoría (B2.7). Slug vacío → se genera del nombre.
+/// SortOrder null: al final al crear, sin cambio al actualizar. RowVersion: la leída al abrir el formulario (null = sin control).
+/// </summary>
+public sealed record CategoryInput(int? Id, string Name, string? Slug, string? Description, int? SortOrder, string GridSize, bool IsActive,
+    byte[]? RowVersion = null);
+
+/// <summary>Lo que se puede subir, bajar y activar desde la administración (B2.7).</summary>
+public enum CatalogOrderable
+{
+    Category,
+    Attribute,
+    Action,
+    Item,
+    Promotion,
+    Bundle,
+}
 
 /// <summary>Datos para crear o actualizar un atributo de categoría.</summary>
 public sealed record CategoryAttributeInput(int? Id, int CategoryId, string Key, string Label, string DataType,
-    bool IsFilterable, bool IsMultiValue, int SortOrder, bool IsActive);
+    bool IsFilterable, bool IsMultiValue, int? SortOrder, bool IsActive, byte[]? RowVersion = null);
 
 /// <summary>Datos para crear o actualizar un botón de categoría. Config: JSON según el tipo.</summary>
 public sealed record CategoryActionInput(int? Id, int CategoryId, string ActionTypeCode, string? Label, string? Icon,
-    bool IsEnabled, int SortOrder, string? Config);
+    bool IsEnabled, int? SortOrder, string? Config, byte[]? RowVersion = null);
 
 /// <summary>Datos para crear o actualizar un elemento. Price null solo con IsPriceOnRequest (decisión 7).</summary>
 public sealed record ItemInput(int? Id, int CategoryId, string Name, string? Slug, string? ShortDescription, string? Description,
     decimal? Price, bool IsPriceOnRequest, string DeliveryType, bool IsCollection, bool IsFeatured, bool IsActive,
-    IReadOnlyList<AttributeFilter> AttributeValues);
+    IReadOnlyList<AttributeFilter> AttributeValues, byte[]? RowVersion = null);
 
 /// <summary>Datos para crear o actualizar una promoción (B2.7). DiscountType: Percent | FixedPrice; Scope: Category | Items. Fechas en UTC.</summary>
 public sealed record PromotionInput(int? Id, int CategoryId, string Name, string? Description, string DiscountType, decimal DiscountValue,
-    string Scope, DateTime? StartsAt, DateTime? EndsAt, bool IsActive, IReadOnlyList<int> ItemIds, string? ThemeKey = null);
+    string Scope, DateTime? StartsAt, DateTime? EndsAt, bool IsActive, IReadOnlyList<int> ItemIds, string? ThemeKey = null, byte[]? RowVersion = null);
 
 /// <summary>Datos para crear o actualizar un paquete (B2.7): «Elige ItemCount por Price». Slug vacío → se genera del nombre.</summary>
 public sealed record BundleInput(int? Id, int CategoryId, string Name, string? Slug, string? Description, int ItemCount, decimal Price,
-    string Scope, DateTime? StartsAt, DateTime? EndsAt, int SortOrder, bool IsActive, IReadOnlyList<int> ItemIds);
+    string Scope, DateTime? StartsAt, DateTime? EndsAt, int? SortOrder, bool IsActive, IReadOnlyList<int> ItemIds, byte[]? RowVersion = null);
 
 /// <summary>Promociones y paquetes vigentes de una categoría (B2.6).</summary>
 public sealed record CategoryOffers(IReadOnlyList<Models.Dtos.PromotionDto> Promotions, IReadOnlyList<Models.Dtos.BundleDto> Bundles)
@@ -237,4 +252,56 @@ public sealed record ActionConfig(string? Attribute, int? Count)
 
         return problems;
     }
+}
+
+/// <summary>Lista de elementos del admin (B2.7, 6A). Status: All | Active | Inactive; Filter: NoImage | OnRequest | Featured | Collection | Promotion.</summary>
+public sealed record AdminItemQuery(int CategoryId, string? Search = null, string Status = "All", string? Filter = null, int Page = 1, int PageSize = AdminItemQuery.DefaultPageSize)
+{
+    public const int DefaultPageSize = 25;
+    public static readonly IReadOnlyList<string> Statuses = ["All", "Active", "Inactive"];
+    public static readonly IReadOnlyList<string> Filters = ["NoImage", "OnRequest", "Featured", "Collection", "Promotion"];
+}
+
+public sealed record AdminItemPage(IReadOnlyList<Models.Dtos.AdminItemDto> Items, int TotalCount, int Page, int PageSize)
+{
+    public int PageCount => Math.Max(1, (int)Math.Ceiling(TotalCount / (double)PageSize));
+}
+
+/// <summary>Elemento con sus valores de atributo, para el formulario del admin (B2.7).</summary>
+public sealed record AdminItemView(Models.Dtos.ItemDetailDto Item, IReadOnlyList<Models.Dtos.ItemAttributeValueDto> Values);
+
+/// <summary>Estado de una promoción o paquete en el admin (10A).</summary>
+public enum OfferStatus
+{
+    Current,
+    Scheduled,
+    Expired,
+    Inactive,
+}
+
+public static class OfferStatuses
+{
+    /// <summary>Inactiva si está apagada; si no, programada (aún no empieza), vencida (ya terminó) o vigente. Fechas en UTC.</summary>
+    public static OfferStatus Of(bool isActive, DateTime? startsAt, DateTime? endsAt, DateTime nowUtc) =>
+        !isActive ? OfferStatus.Inactive
+        : startsAt is { } s && s > nowUtc ? OfferStatus.Scheduled
+        : endsAt is { } e && e <= nowUtc ? OfferStatus.Expired
+        : OfferStatus.Current;
+
+    /// <summary>Etiqueta en español; <paramref name="feminine"/> false para paquetes («Programado», «Vencido», «Inactivo»).</summary>
+    public static string Label(OfferStatus status, bool feminine = true) => status switch
+    {
+        OfferStatus.Current => "Vigente",
+        OfferStatus.Scheduled => feminine ? "Programada" : "Programado",
+        OfferStatus.Expired => feminine ? "Vencida" : "Vencido",
+        _ => feminine ? "Inactiva" : "Inactivo",
+    };
+
+    public static string CssClass(OfferStatus status) => status switch
+    {
+        OfferStatus.Current => "is-on",
+        OfferStatus.Scheduled => "is-scheduled",
+        OfferStatus.Expired => "is-expired",
+        _ => "is-off",
+    };
 }

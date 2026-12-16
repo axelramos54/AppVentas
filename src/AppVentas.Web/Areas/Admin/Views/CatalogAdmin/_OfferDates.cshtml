@@ -1,0 +1,21 @@
+@model OfferFormModel
+@* Vigencia y activación de una promoción o paquete (F2/B2.7). Hora de la Ciudad de México; vacío = sin límite. *@
+<div class="row g-3 mb-3">
+    <div class="col-sm-6">
+        <label class="form-label" for="Form_StartsAt">Empieza</label>
+        <input class="form-control" type="datetime-local" id="Form_StartsAt" name="Form.StartsAt" value="@Model.StartsAt?.ToString("yyyy-MM-ddTHH:mm")" data-av-offer-starts />
+        @Html.ValidationMessage("Form.StartsAt", new { @class = "av-field-error" })
+    </div>
+    <div class="col-sm-6">
+        <label class="form-label" for="Form_EndsAt">Termina</label>
+        <input class="form-control" type="datetime-local" id="Form_EndsAt" name="Form.EndsAt" value="@Model.EndsAt?.ToString("yyyy-MM-ddTHH:mm")" data-av-offer-ends />
+        @Html.ValidationMessage("Form.EndsAt", new { @class = "av-field-error" })
+    </div>
+</div>
+<p class="form-text">Hora de la Ciudad de México. Déjalas vacías para que empiece ya o no termine.</p>
+<div class="form-check form-switch">
+    <input class="form-check-input" type="checkbox" role="switch" id="Form_IsActive" name="Form.IsActive" value="true" checked="@Model.IsActive" data-av-offer-active />
+    <input type="hidden" name="Form.IsActive" value="false" />
+    <label class="form-check-label" for="Form_IsActive">Disponible en el sitio</label>
+</div>
+<p class="small mt-2 mb-0">Estado al guardar: <span class="av-state" data-av-offer-status>—</span></p>

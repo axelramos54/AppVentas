@@ -1,0 +1,157 @@
+@model AdminActionFormViewModel
+@using AppVentas.Web.Infrastructure.Catalog
+@* Configurar un botón (F2/B2.7 8A): formulario según el tipo, sin JSON; ícono con buscador (7A); vista previa en vivo. *@
+@{
+    var c = Model.Header.Category;
+    var f = Model.Form;
+    var t = Model.Type;
+    var canEdit = Model.Header.CanEdit;
+    var action = Model.IsNew ? $"/admin/catalogo/{c.Id}/botones/nuevo?tipo={t.Code}" : $"/admin/catalogo/{c.Id}/botones/{f.Id}";
+    var usesAttribute = AdminActionConfig.UsesAttribute(t.Code);
+    var attributeRequired = CatalogCodes.ActionTypes.AttributeFilters.Contains(t.Code);
+    var icon = string.IsNullOrWhiteSpace(f.Icon) ? t.DefaultIcon : f.Icon;
+    var samples = System.Text.Json.JsonSerializer.Serialize(Model.SampleValues);
+}
+<partial name="_CategoryHeader" model="Model.Header" />
+
+<h2 class="h5 mb-1">@(Model.IsNew ? $"Nuevo botón: {t.Name}" : $"Configurar «{f.Label}»")</h2>
+<p class="av-muted small mb-3">@t.Description</p>
+<partial name="~/Views/Account/_FormErrors.cshtml" />
+
+<div class="av-form-grid av-form-grid--preview">
+    <form method="post" asp-antiforgery="true" action="@action" novalidate class="av-admin-form" data-av-action-form>
+        <input type="hidden" asp-for="Form.RowVersion" />
+        <input type="hidden" asp-for="Form.ActionTypeCode" />
+        <fieldset disabled="@(!canEdit)">
+            <section class="av-form-section">
+                <div class="mb-3">
+                    <label class="form-label" asp-for="Form.Label"></label>
+                    <input class="form-control" asp-for="Form.Label" maxlength="60" autocomplete="off" placeholder="@t.DefaultLabel" data-av-preview-label data-default="@t.DefaultLabel" />
+                    <p class="form-text mb-0">Vacío: «@t.DefaultLabel».</p>
+                    <span asp-validation-for="Form.Label" class="av-field-error"></span>
+                </div>
+
+                <div class="mb-3">
+                    <span class="form-label d-block" id="icon-label">Ícono</span>
+                    <div class="av-icon-field" data-av-icon-field>
+                        <span class="av-icon-current" aria-hidden="true"><i class="bi @icon" data-av-icon-current></i></span>
+                        <input class="form-control font-monospace" asp-for="Form.Icon" value="@icon" readonly aria-labelledby="icon-label" data-av-icon-input data-default="@t.DefaultIcon" />
+                        <button type="button" class="btn av-btn-secondary" data-av-icon-open aria-haspopup="dialog">
+                            <i class="bi bi-grid-3x3-gap" aria-hidden="true"></i> Cambiar
+                        </button>
+                    </div>
+                    <span asp-validation-for="Form.Icon" class="av-field-error"></span>
+                </div>
+
+                @if (usesAttribute)
+                {
+                    <div class="mb-3">
+                        <label class="form-label" asp-for="Form.Attribute">@(t.Code == CatalogCodes.ActionTypes.New ? "Ordenar por" : "Atributo que filtra")</label>
+                        @if (Model.EligibleAttributes.Count == 0 && attributeRequired)
+                        {
+                            <p class="av-field-warning mb-0"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                                No hay atributos filtrables activos. <a href="/admin/catalogo/@c.Id/atributos">Crea o marca uno como filtrable</a> primero.</p>
+                        }
+                        else
+                        {
+                            <select class="form-select" asp-for="Form.Attribute" data-av-preview-attribute>
+                                @if (!attributeRequired) { <option value="">Fecha de alta</option> }
+                                else if (f.Attribute is null) { <option value="">Elige un atributo</option> }
+                                @foreach (var a in Model.EligibleAttributes)
+                                {
+                                    <option value="@a.Key">@a.Label</option>
+                                }
+                            </select>
+                            <p class="form-text mb-0">@(t.Code == CatalogCodes.ActionTypes.New ? "Un atributo de año o número; sin él, lo último que se agregó." : "Solo aparecen los atributos activos marcados como filtrables.")</p>
+                        }
+                    </div>
+                }
+
+                @if (AdminActionConfig.UsesCount(t.Code))
+                {
+                    <div class="mb-3">
+                        <label class="form-label" asp-for="Form.Count"></label>
+                        <input class="form-control" asp-for="Form.Count" type="number" min="1" max="@ActionConfig.MaxRecommendCount" placeholder="6" inputmode="numeric" />
+                        <p class="form-text mb-0">Entre 1 y @ActionConfig.MaxRecommendCount. Vacío: 6.</p>
+                        <span asp-validation-for="Form.Count" class="av-field-error"></span>
+                    </div>
+                }
+
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" asp-for="Form.IsEnabled" />
+                    <label class="form-check-label" asp-for="Form.IsEnabled"></label>
+                </div>
+            </section>
+
+            @if (canEdit)
+            {
+                <div class="av-form-actions">
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg" aria-hidden="true"></i> @(Model.IsNew ? "Agregar botón" : "Guardar cambios")</button>
+                    <a class="btn av-btn-secondary" href="/admin/catalogo/@c.Id/botones">Cancelar</a>
+                </div>
+            }
+        </fieldset>
+    </form>
+
+    <aside class="av-form-section av-action-preview" aria-labelledby="titulo-preview" data-av-action-preview data-design="@t.Design" data-type="@t.Code" data-samples="@samples">
+        <h3 id="titulo-preview" class="h6 av-form-section-title">Vista previa</h3>
+        <div class="av-action-preview-stage" aria-hidden="true">
+            @switch (t.Design)
+            {
+                case "Segmented":
+                    <span class="av-segmented av-segmented--preview" data-av-preview-segment>
+                        <span class="is-on"><i class="bi @icon" data-av-preview-icon></i> Todos</span>
+                        @foreach (var v in (f.Attribute is { } key && Model.SampleValues.TryGetValue(key, out var list) ? list : Model.SampleValues.Values.FirstOrDefault() ?? []).Take(3))
+                        {
+                            <span>@v</span>
+                        }
+                    </span>
+                    break;
+                case "FeaturedCard":
+                    <span class="av-preview-offer">
+                        <span class="av-preview-offer-icon"><i class="bi @icon" data-av-preview-icon></i></span>
+                        <span><strong data-av-preview-text>@(string.IsNullOrWhiteSpace(f.Label) ? t.DefaultLabel : f.Label)</strong><small>@(t.Code == CatalogCodes.ActionTypes.Promotions ? "Hasta −30 % · ver elementos" : "Elige N por $X")</small></span>
+                        <i class="bi bi-arrow-right"></i>
+                    </span>
+                    break;
+                case "IconButton":
+                    <span class="av-preview-recommend"><i class="bi @icon" data-av-preview-icon></i> <span data-av-preview-text>@(string.IsNullOrWhiteSpace(f.Label) ? t.DefaultLabel : f.Label)</span></span>
+                    break;
+                default:
+                    <span class="av-chip"><i class="bi @icon" data-av-preview-icon></i> <span data-av-preview-text>@(string.IsNullOrWhiteSpace(f.Label) ? t.DefaultLabel : f.Label)</span>
+                        @if (t.Code is CatalogCodes.ActionTypes.Creator or CatalogCodes.ActionTypes.Genre) { <i class="bi bi-chevron-down av-chip-caret"></i> }
+                    </span>
+                    break;
+            }
+        </div>
+        <p class="av-muted small mb-0">
+            @(t.Design switch
+            {
+                "FeaturedCard" => "Se muestra como tarjeta sobre el grid, solo cuando hay ofertas vigentes.",
+                "Segmented" => "Se muestra como selector con los valores reales del atributo.",
+                "IconButton" => "Abre una lista de sugerencias.",
+                _ when t.Code is CatalogCodes.ActionTypes.Creator or CatalogCodes.ActionTypes.Genre => "Abre un menú con los valores del atributo.",
+                _ => "Se activa y desactiva con un toque.",
+            })
+        </p>
+    </aside>
+</div>
+
+<dialog class="av-dialog av-icon-dialog" aria-labelledby="titulo-iconos" data-av-icon-dialog>
+    <form method="dialog" class="av-dialog-inner">
+        <div class="av-dialog-head">
+            <h2 id="titulo-iconos" class="h6 mb-0">Elige un ícono</h2>
+            <button type="submit" class="av-btn-icon" value="cancel" aria-label="Cerrar"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+        </div>
+        <div class="av-search mb-2">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input class="form-control" type="search" placeholder="Buscar en inglés: star, music, film…" aria-label="Buscar ícono" data-av-icon-search autocomplete="off" />
+        </div>
+        <p class="av-muted small mb-2" data-av-icon-count aria-live="polite">Cargando íconos…</p>
+        <div class="av-icon-grid" role="listbox" aria-label="Íconos" data-av-icon-grid></div>
+    </form>
+</dialog>
+
+@section Scripts {
+    <script type="module" src="~/js/admin-catalog.js" asp-append-version="true"></script>
+}

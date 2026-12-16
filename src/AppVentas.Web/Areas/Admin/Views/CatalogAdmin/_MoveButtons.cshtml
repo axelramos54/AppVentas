@@ -1,0 +1,16 @@
+@model MoveButtonsModel
+@* Subir/bajar en el orden (F2/B2.7). Un formulario por flecha: funciona sin JavaScript. *@
+<div class="av-move" role="group" aria-label="Orden de @Model.Name">
+    <form method="post" asp-antiforgery="true" action="@Model.Url">
+        <input type="hidden" name="direccion" value="-1" />
+        <button type="submit" class="av-btn-icon av-move-btn" aria-label="Subir @Model.Name" title="Subir" disabled="@Model.IsFirst" data-av-move="-1">
+            <i class="bi bi-chevron-up" aria-hidden="true"></i>
+        </button>
+    </form>
+    <form method="post" asp-antiforgery="true" action="@Model.Url">
+        <input type="hidden" name="direccion" value="1" />
+        <button type="submit" class="av-btn-icon av-move-btn" aria-label="Bajar @Model.Name" title="Bajar" disabled="@Model.IsLast" data-av-move="1">
+            <i class="bi bi-chevron-down" aria-hidden="true"></i>
+        </button>
+    </form>
+</div>

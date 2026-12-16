@@ -1,0 +1,38 @@
+@model AdminGridPreviewViewModel
+@using AppVentas.Web.Infrastructure.Catalog
+@* Vista previa del grid (F2/B2.7 9A): página mínima con los estilos del sitio público y tarjetas reales.
+   Va dentro de un iframe del formulario de categoría; las tarjetas no navegan. *@
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Vista previa · @Model.Category.Name</title>
+    <partial name="_AvHead" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <style>
+        html, body { overflow: hidden; }
+        body { background: var(--av-bg); padding: var(--av-sp-4); }
+        .av-card { pointer-events: none; }
+    </style>
+</head>
+<body class="av-body" data-av-grid-preview-page data-size="@Model.GridSize">
+    @if (Model.Items.Count == 0)
+    {
+        <p class="av-muted">Esta categoría todavía no tiene elementos activos.</p>
+    }
+    else
+    {
+        <ul class="av-item-grid" style="--av-card-min: @Model.CardMinVar">
+            @foreach (var item in Model.Items)
+            {
+                <li class="av-item-cell">@await Html.PartialAsync("_ItemCard", new ItemCardModel(item, Model.Category.Slug))</li>
+            }
+        </ul>
+    }
+</body>
+</html>

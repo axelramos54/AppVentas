@@ -13,6 +13,7 @@ public static class CatalogServiceCollectionExtensions
         services.AddSingleton<ICatalogImageService, CatalogImageService>();
         services.AddScoped<ICatalogRepository, CatalogRepository>();
         services.AddScoped<ICatalogService, CatalogService>();
+        services.AddSingleton<AppVentas.Web.Infrastructure.Admin.IconCatalog>(); // B2.7: selector de íconos
         return services;
     }
 }

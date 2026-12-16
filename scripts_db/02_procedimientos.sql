@@ -1,4 +1,4 @@
-/* 02_procedimientos.sql · F0/B0.3 · 2026-12-06 · actualizado F2/B2.6 · 2026-12-16
+/* 02_procedimientos.sql · F0/B0.3 · 2026-12-06 · actualizado F2/B2.7 · 2026-12-16
    Estado consolidado más reciente de todos los procedimientos almacenados y funciones.
    Re-ejecutable: CREATE OR ALTER PROCEDURE. */
 
@@ -505,22 +505,24 @@ BEGIN
 END
 GO
 
-/* catalog.usp_Categories_GetAll · F2/B2.1 · 2026-12-15
-   Categorías en su orden, con el número de elementos activos. @IncludeInactive = 1 para el admin. */
+/* catalog.usp_Categories_GetAll · F2/B2.1 · actualizado F2/B2.7 · 2026-12-16
+   Categorías en su orden, con el número de elementos activos y el total. @IncludeInactive = 1 para el admin. */
 CREATE OR ALTER PROCEDURE catalog.usp_Categories_GetAll
     @IncludeInactive BIT = 0
 AS
 BEGIN
     SET NOCOUNT ON;
     SELECT c.Id, c.Name, c.Slug, c.Description, c.ImagePath, c.SortOrder, c.GridSize, c.IsActive,
-           (SELECT COUNT(*) FROM catalog.Items i WHERE i.CategoryId = c.Id AND i.IsActive = 1) AS ItemCount
+           (SELECT COUNT(*) FROM catalog.Items i WHERE i.CategoryId = c.Id AND i.IsActive = 1) AS ItemCount,
+           (SELECT COUNT(*) FROM catalog.Items i WHERE i.CategoryId = c.Id) AS TotalItemCount,
+           c.RowVer
     FROM catalog.Categories c
     WHERE c.IsActive = 1 OR @IncludeInactive = 1
     ORDER BY c.SortOrder, c.Name, c.Id;
 END
 GO
 
-/* catalog.usp_CategoryAttributes_GetByCategory · F2/B2.1 · 2026-12-15
+/* catalog.usp_CategoryAttributes_GetByCategory · F2/B2.1 · actualizado F2/B2.7 · 2026-12-16
    Atributos de una categoría en su orden. */
 CREATE OR ALTER PROCEDURE catalog.usp_CategoryAttributes_GetByCategory
     @CategoryId      INT,
@@ -528,7 +530,7 @@ CREATE OR ALTER PROCEDURE catalog.usp_CategoryAttributes_GetByCategory
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT Id, CategoryId, [Key], Label, DataType, IsFilterable, IsMultiValue, SortOrder, IsActive
+    SELECT Id, CategoryId, [Key], Label, DataType, IsFilterable, IsMultiValue, SortOrder, IsActive, RowVer
     FROM catalog.CategoryAttributes
     WHERE CategoryId = @CategoryId AND (IsActive = 1 OR @IncludeInactive = 1)
     ORDER BY SortOrder, Id;
@@ -553,7 +555,7 @@ BEGIN
 END
 GO
 
-/* catalog.usp_CategoryActions_GetByCategory · F2/B2.1 · 2026-12-15
+/* catalog.usp_CategoryActions_GetByCategory · F2/B2.1 · actualizado F2/B2.7 · 2026-12-16
    Botones de una categoría con su tipo, en su orden. @OnlyEnabled = 1 para el sitio público. */
 CREATE OR ALTER PROCEDURE catalog.usp_CategoryActions_GetByCategory
     @CategoryId  INT,
@@ -562,7 +564,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SELECT ca.Id, ca.CategoryId, ca.ActionTypeId, t.Code AS ActionTypeCode, t.Design,
-           ca.Label, ca.Icon, ca.IsEnabled, ca.SortOrder, ca.Config
+           ca.Label, ca.Icon, ca.IsEnabled, ca.SortOrder, ca.Config, ca.RowVer
     FROM catalog.CategoryActions ca
     JOIN catalog.ActionTypes t ON t.Id = ca.ActionTypeId
     WHERE ca.CategoryId = @CategoryId AND (ca.IsEnabled = 1 OR @OnlyEnabled = 0)
@@ -796,23 +798,6 @@ BEGIN
 END
 GO
 
-/* catalog.usp_Items_GetById · F2/B2.1 · 2026-12-15 · actualizado F2/B2.6 · 2026-12-16
-   Un elemento por Id, activo o no (administración). */
-CREATE OR ALTER PROCEDURE catalog.usp_Items_GetById
-    @Id INT
-AS
-BEGIN
-    SET NOCOUNT ON;
-    SELECT i.Id, i.CategoryId, c.Slug AS CategorySlug, i.Name, i.Slug, i.ShortDescription, i.Description, i.ImagePath,
-           i.Price, i.IsPriceOnRequest, i.DeliveryType, i.IsCollection, i.IsFeatured, i.OrderCount, i.IsActive, i.CreatedAt,
-           pr.PromoPrice, pr.PromotionId, pr.PromoEndsAt
-    FROM catalog.Items i
-    JOIN catalog.Categories c ON c.Id = i.CategoryId
-    OUTER APPLY catalog.tvf_ItemPromotion(i.Id, i.CategoryId, i.Price, SYSUTCDATETIME()) pr
-    WHERE i.Id = @Id;
-END
-GO
-
 /* catalog.usp_Promotions_GetActiveByCategory · F2/B2.6 · 2026-12-16
    Promociones vigentes de una categoría (tarjeta «Promociones»), las que terminan antes primero. */
 CREATE OR ALTER PROCEDURE catalog.usp_Promotions_GetActiveByCategory
@@ -936,16 +921,18 @@ GO
 
 /* catalog: escritura (administración, B2.7) */
 
-/* catalog.usp_Categories_Save · F2/B2.1 · 2026-12-15
-   Crea (@Id NULL) o actualiza una categoría. Slug duplicado → 50004; no existe → 50001. Devuelve el Id. */
+/* catalog.usp_Categories_Save · F2/B2.1 · actualizado F2/B2.7 · 2026-12-16
+   Crea (@Id NULL) o actualiza una categoría. Slug duplicado → 50004; no existe → 50001;
+   @RowVersion distinta (otro guardó antes) → 50004. @SortOrder NULL: al final al crear, sin cambio al actualizar. */
 CREATE OR ALTER PROCEDURE catalog.usp_Categories_Save
     @Id          INT = NULL,
     @Name        NVARCHAR(100),
     @Slug        NVARCHAR(100),
     @Description NVARCHAR(500) = NULL,
-    @SortOrder   INT = 0,
+    @SortOrder   INT = NULL,
     @GridSize    CHAR(1) = 'M',
     @IsActive    BIT = 1,
+    @RowVersion  BINARY(8) = NULL,
     @UserId      INT = NULL
 AS
 BEGIN
@@ -959,16 +946,23 @@ BEGIN
     IF @Id IS NULL
     BEGIN
         INSERT INTO catalog.Categories (Name, Slug, Description, SortOrder, GridSize, IsActive, CreatedBy)
-        VALUES (@Name, @Slug, @Description, @SortOrder, @GridSize, @IsActive, @UserId);
+        VALUES (@Name, @Slug, @Description,
+                ISNULL(@SortOrder, (SELECT ISNULL(MAX(SortOrder), 0) + 10 FROM catalog.Categories)),
+                @GridSize, @IsActive, @UserId);
         SELECT CAST(SCOPE_IDENTITY() AS INT);
         RETURN;
     END
 
     UPDATE catalog.Categories
-    SET Name = @Name, Slug = @Slug, Description = @Description, SortOrder = @SortOrder, GridSize = @GridSize,
+    SET Name = @Name, Slug = @Slug, Description = @Description, SortOrder = ISNULL(@SortOrder, SortOrder), GridSize = @GridSize,
         IsActive = @IsActive, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
-    WHERE Id = @Id;
-    IF @@ROWCOUNT = 0 THROW 50001, N'La categoría no existe.', 1;
+    WHERE Id = @Id AND (@RowVersion IS NULL OR RowVer = @RowVersion);
+    IF @@ROWCOUNT = 0
+    BEGIN
+        IF EXISTS (SELECT 1 FROM catalog.Categories WHERE Id = @Id)
+            THROW 50004, N'Otra persona guardó cambios en esta categoría mientras la editabas. Actualiza la página e intenta de nuevo.', 1;
+        THROW 50001, N'La categoría no existe.', 1;
+    END
     SELECT @Id;
 END
 GO
@@ -992,8 +986,9 @@ BEGIN
 END
 GO
 
-/* catalog.usp_CategoryAttributes_Save · F2/B2.1 · 2026-12-15
-   Crea o actualiza un atributo. La clave es única por categoría (50004) y no cambia de categoría. */
+/* catalog.usp_CategoryAttributes_Save · F2/B2.1 · actualizado F2/B2.7 · 2026-12-16
+   Crea o actualiza un atributo. La clave es única por categoría (50004) y no cambia de categoría.
+   @RowVersion distinta → 50004. @SortOrder NULL: al final al crear, sin cambio al actualizar. */
 CREATE OR ALTER PROCEDURE catalog.usp_CategoryAttributes_Save
     @Id           INT = NULL,
     @CategoryId   INT,
@@ -1002,8 +997,9 @@ CREATE OR ALTER PROCEDURE catalog.usp_CategoryAttributes_Save
     @DataType     NVARCHAR(10) = N'Text',
     @IsFilterable BIT = 0,
     @IsMultiValue BIT = 0,
-    @SortOrder    INT = 0,
+    @SortOrder    INT = NULL,
     @IsActive     BIT = 1,
+    @RowVersion   BINARY(8) = NULL,
     @UserId       INT = NULL
 AS
 BEGIN
@@ -1017,22 +1013,30 @@ BEGIN
     IF @Id IS NULL
     BEGIN
         INSERT INTO catalog.CategoryAttributes (CategoryId, [Key], Label, DataType, IsFilterable, IsMultiValue, SortOrder, IsActive, CreatedBy)
-        VALUES (@CategoryId, @Key, @Label, @DataType, @IsFilterable, @IsMultiValue, @SortOrder, @IsActive, @UserId);
+        VALUES (@CategoryId, @Key, @Label, @DataType, @IsFilterable, @IsMultiValue,
+                ISNULL(@SortOrder, (SELECT ISNULL(MAX(SortOrder), 0) + 10 FROM catalog.CategoryAttributes WHERE CategoryId = @CategoryId)),
+                @IsActive, @UserId);
         SELECT CAST(SCOPE_IDENTITY() AS INT);
         RETURN;
     END
 
     UPDATE catalog.CategoryAttributes
     SET [Key] = @Key, Label = @Label, DataType = @DataType, IsFilterable = @IsFilterable, IsMultiValue = @IsMultiValue,
-        SortOrder = @SortOrder, IsActive = @IsActive, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
-    WHERE Id = @Id AND CategoryId = @CategoryId;
-    IF @@ROWCOUNT = 0 THROW 50001, N'El atributo no existe en esa categoría.', 1;
+        SortOrder = ISNULL(@SortOrder, SortOrder), IsActive = @IsActive, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+    WHERE Id = @Id AND CategoryId = @CategoryId AND (@RowVersion IS NULL OR RowVer = @RowVersion);
+    IF @@ROWCOUNT = 0
+    BEGIN
+        IF EXISTS (SELECT 1 FROM catalog.CategoryAttributes WHERE Id = @Id AND CategoryId = @CategoryId)
+            THROW 50004, N'Otra persona guardó cambios en este atributo mientras lo editabas. Actualiza la página e intenta de nuevo.', 1;
+        THROW 50001, N'El atributo no existe en esa categoría.', 1;
+    END
     SELECT @Id;
 END
 GO
 
-/* catalog.usp_CategoryActions_Save · F2/B2.1 · 2026-12-15
-   Crea o actualiza un botón de una categoría. Config: JSON validado antes por el servicio. */
+/* catalog.usp_CategoryActions_Save · F2/B2.1 · actualizado F2/B2.7 · 2026-12-16
+   Crea o actualiza un botón de una categoría. Config: JSON validado antes por el servicio.
+   @RowVersion distinta → 50004. @SortOrder NULL: al final al crear, sin cambio al actualizar. */
 CREATE OR ALTER PROCEDURE catalog.usp_CategoryActions_Save
     @Id           INT = NULL,
     @CategoryId   INT,
@@ -1040,8 +1044,9 @@ CREATE OR ALTER PROCEDURE catalog.usp_CategoryActions_Save
     @Label        NVARCHAR(60),
     @Icon         NVARCHAR(60),
     @IsEnabled    BIT = 1,
-    @SortOrder    INT = 0,
+    @SortOrder    INT = NULL,
     @Config       NVARCHAR(1000) = NULL,
+    @RowVersion   BINARY(8) = NULL,
     @UserId       INT = NULL
 AS
 BEGIN
@@ -1055,24 +1060,318 @@ BEGIN
     IF @Id IS NULL
     BEGIN
         INSERT INTO catalog.CategoryActions (CategoryId, ActionTypeId, Label, Icon, IsEnabled, SortOrder, Config, CreatedBy)
-        VALUES (@CategoryId, @ActionTypeId, @Label, @Icon, @IsEnabled, @SortOrder, @Config, @UserId);
+        VALUES (@CategoryId, @ActionTypeId, @Label, @Icon, @IsEnabled,
+                ISNULL(@SortOrder, (SELECT ISNULL(MAX(SortOrder), 0) + 10 FROM catalog.CategoryActions WHERE CategoryId = @CategoryId)),
+                @Config, @UserId);
         SELECT CAST(SCOPE_IDENTITY() AS INT);
         RETURN;
     END
 
     UPDATE catalog.CategoryActions
-    SET ActionTypeId = @ActionTypeId, Label = @Label, Icon = @Icon, IsEnabled = @IsEnabled, SortOrder = @SortOrder,
+    SET ActionTypeId = @ActionTypeId, Label = @Label, Icon = @Icon, IsEnabled = @IsEnabled, SortOrder = ISNULL(@SortOrder, SortOrder),
         Config = @Config, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
-    WHERE Id = @Id AND CategoryId = @CategoryId;
-    IF @@ROWCOUNT = 0 THROW 50001, N'El botón no existe en esa categoría.', 1;
+    WHERE Id = @Id AND CategoryId = @CategoryId AND (@RowVersion IS NULL OR RowVer = @RowVersion);
+    IF @@ROWCOUNT = 0
+    BEGIN
+        IF EXISTS (SELECT 1 FROM catalog.CategoryActions WHERE Id = @Id AND CategoryId = @CategoryId)
+            THROW 50004, N'Otra persona guardó cambios en este botón mientras lo editabas. Actualiza la página e intenta de nuevo.', 1;
+        THROW 50001, N'El botón no existe en esa categoría.', 1;
+    END
     SELECT @Id;
 END
 GO
 
-/* catalog.usp_Items_Save · F2/B2.1 · 2026-12-15
-   Crea o actualiza un elemento y reemplaza sus valores de atributo en una transacción.
-   @AttributeValues: JSON [{"key":"director","values":["Ana Ríos"]}]; las claves deben ser de la categoría (50002).
-   Slug duplicado en la categoría → 50004. Devuelve el Id. */
+/* catalog.usp_Items_SetImage · F2/B2.1 · 2026-12-15
+   Asigna (o quita con NULL) la imagen de un elemento. Devuelve la ruta anterior para borrar sus archivos. */
+CREATE OR ALTER PROCEDURE catalog.usp_Items_SetImage
+    @Id        INT,
+    @ImagePath NVARCHAR(260) = NULL,
+    @UserId    INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @Old TABLE (ImagePath NVARCHAR(260) NULL);
+    UPDATE catalog.Items
+    SET ImagePath = @ImagePath, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+    OUTPUT deleted.ImagePath INTO @Old
+    WHERE Id = @Id;
+    IF @@ROWCOUNT = 0 THROW 50001, N'El elemento no existe.', 1;
+    SELECT ImagePath FROM @Old;
+END
+GO
+
+/* catalog.usp_Items_SetActive · F2/B2.1 · 2026-12-15
+   Activa o desactiva un elemento (borrado lógico). */
+CREATE OR ALTER PROCEDURE catalog.usp_Items_SetActive
+    @Id       INT,
+    @IsActive BIT,
+    @UserId   INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    UPDATE catalog.Items SET IsActive = @IsActive, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId WHERE Id = @Id;
+    IF @@ROWCOUNT = 0 THROW 50001, N'El elemento no existe.', 1;
+END
+GO
+
+/* ===== Mover (subir / bajar) ===== */
+
+/* catalog.usp_Categories_Move · F2/B2.7 · 2026-12-16
+   Intercambia la categoría con su vecina (@Direction -1 sube, 1 baja). Antes normaliza el orden a 10, 20, 30…
+   tocando solo las filas que no lo tienen. Devuelve 1 si se movió, 0 si ya estaba en el extremo. */
+CREATE OR ALTER PROCEDURE catalog.usp_Categories_Move
+    @Id        INT,
+    @Direction SMALLINT,
+    @UserId    INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    IF @Direction NOT IN (-1, 1) THROW 50002, N'Dirección no válida.', 1;
+
+    BEGIN TRANSACTION;
+    WITH ordered AS
+    (
+        SELECT SortOrder, ROW_NUMBER() OVER (ORDER BY SortOrder, Name, Id) * 10 AS NewOrder
+        FROM catalog.Categories WITH (UPDLOCK, HOLDLOCK)
+    )
+    UPDATE ordered SET SortOrder = NewOrder WHERE SortOrder <> NewOrder;
+
+    DECLARE @Position INT = (SELECT SortOrder FROM catalog.Categories WHERE Id = @Id);
+    IF @Position IS NULL THROW 50001, N'La categoría no existe.', 1;
+    DECLARE @Other INT = (SELECT Id FROM catalog.Categories WHERE SortOrder = @Position + 10 * @Direction);
+    IF @Other IS NOT NULL
+    BEGIN
+        UPDATE catalog.Categories SET SortOrder = @Position + 10 * @Direction, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId WHERE Id = @Id;
+        UPDATE catalog.Categories SET SortOrder = @Position, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId WHERE Id = @Other;
+    END
+    COMMIT TRANSACTION;
+    SELECT CAST(CASE WHEN @Other IS NULL THEN 0 ELSE 1 END AS BIT);
+END
+GO
+
+/* catalog.usp_CategoryAttributes_Move · F2/B2.7 · 2026-12-16
+   Igual que usp_Categories_Move, dentro de la categoría del atributo. */
+CREATE OR ALTER PROCEDURE catalog.usp_CategoryAttributes_Move
+    @Id        INT,
+    @Direction SMALLINT,
+    @UserId    INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    IF @Direction NOT IN (-1, 1) THROW 50002, N'Dirección no válida.', 1;
+    DECLARE @CategoryId INT = (SELECT CategoryId FROM catalog.CategoryAttributes WHERE Id = @Id);
+    IF @CategoryId IS NULL THROW 50001, N'El atributo no existe.', 1;
+
+    BEGIN TRANSACTION;
+    WITH ordered AS
+    (
+        SELECT SortOrder, ROW_NUMBER() OVER (ORDER BY SortOrder, Id) * 10 AS NewOrder
+        FROM catalog.CategoryAttributes WITH (UPDLOCK, HOLDLOCK)
+        WHERE CategoryId = @CategoryId
+    )
+    UPDATE ordered SET SortOrder = NewOrder WHERE SortOrder <> NewOrder;
+
+    DECLARE @Position INT = (SELECT SortOrder FROM catalog.CategoryAttributes WHERE Id = @Id);
+    DECLARE @Other INT = (SELECT Id FROM catalog.CategoryAttributes WHERE CategoryId = @CategoryId AND SortOrder = @Position + 10 * @Direction);
+    IF @Other IS NOT NULL
+    BEGIN
+        UPDATE catalog.CategoryAttributes SET SortOrder = @Position + 10 * @Direction, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId WHERE Id = @Id;
+        UPDATE catalog.CategoryAttributes SET SortOrder = @Position, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId WHERE Id = @Other;
+    END
+    COMMIT TRANSACTION;
+    SELECT CAST(CASE WHEN @Other IS NULL THEN 0 ELSE 1 END AS BIT);
+END
+GO
+
+/* catalog.usp_CategoryActions_Move · F2/B2.7 · 2026-12-16
+   Igual que usp_Categories_Move, dentro de la categoría del botón. */
+CREATE OR ALTER PROCEDURE catalog.usp_CategoryActions_Move
+    @Id        INT,
+    @Direction SMALLINT,
+    @UserId    INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    IF @Direction NOT IN (-1, 1) THROW 50002, N'Dirección no válida.', 1;
+    DECLARE @CategoryId INT = (SELECT CategoryId FROM catalog.CategoryActions WHERE Id = @Id);
+    IF @CategoryId IS NULL THROW 50001, N'El botón no existe.', 1;
+
+    BEGIN TRANSACTION;
+    WITH ordered AS
+    (
+        SELECT SortOrder, ROW_NUMBER() OVER (ORDER BY SortOrder, Id) * 10 AS NewOrder
+        FROM catalog.CategoryActions WITH (UPDLOCK, HOLDLOCK)
+        WHERE CategoryId = @CategoryId
+    )
+    UPDATE ordered SET SortOrder = NewOrder WHERE SortOrder <> NewOrder;
+
+    DECLARE @Position INT = (SELECT SortOrder FROM catalog.CategoryActions WHERE Id = @Id);
+    DECLARE @Other INT = (SELECT Id FROM catalog.CategoryActions WHERE CategoryId = @CategoryId AND SortOrder = @Position + 10 * @Direction);
+    IF @Other IS NOT NULL
+    BEGIN
+        UPDATE catalog.CategoryActions SET SortOrder = @Position + 10 * @Direction, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId WHERE Id = @Id;
+        UPDATE catalog.CategoryActions SET SortOrder = @Position, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId WHERE Id = @Other;
+    END
+    COMMIT TRANSACTION;
+    SELECT CAST(CASE WHEN @Other IS NULL THEN 0 ELSE 1 END AS BIT);
+END
+GO
+
+
+/* ===== Activar / desactivar sin abrir el formulario ===== */
+
+/* catalog.usp_Categories_SetActive · F2/B2.7 · 2026-12-16
+   Nunca se borra (decisión 2A): desactivar la saca del sitio y conserva todo. */
+CREATE OR ALTER PROCEDURE catalog.usp_Categories_SetActive
+    @Id       INT,
+    @IsActive BIT,
+    @UserId   INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    UPDATE catalog.Categories SET IsActive = @IsActive, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId WHERE Id = @Id;
+    IF @@ROWCOUNT = 0 THROW 50001, N'La categoría no existe.', 1;
+    SELECT @Id;
+END
+GO
+
+/* catalog.usp_CategoryAttributes_SetActive · F2/B2.7 · 2026-12-16
+   Los valores guardados se conservan; el servicio impide desactivar un atributo que usa un botón activo. */
+CREATE OR ALTER PROCEDURE catalog.usp_CategoryAttributes_SetActive
+    @Id       INT,
+    @IsActive BIT,
+    @UserId   INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    UPDATE catalog.CategoryAttributes SET IsActive = @IsActive, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId WHERE Id = @Id;
+    IF @@ROWCOUNT = 0 THROW 50001, N'El atributo no existe.', 1;
+    SELECT @Id;
+END
+GO
+
+/* catalog.usp_CategoryActions_SetEnabled · F2/B2.7 · 2026-12-16
+   Interruptor de la tabla de botones. */
+CREATE OR ALTER PROCEDURE catalog.usp_CategoryActions_SetEnabled
+    @Id        INT,
+    @IsEnabled BIT,
+    @UserId    INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    UPDATE catalog.CategoryActions SET IsEnabled = @IsEnabled, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId WHERE Id = @Id;
+    IF @@ROWCOUNT = 0 THROW 50001, N'El botón no existe.', 1;
+    SELECT @Id;
+END
+GO
+
+/* ===== Elementos, promociones y paquetes en el admin (F2/B2.7) ===== */
+
+/* catalog.usp_Items_GetAdminPaged · F2/B2.7 · 2026-12-16
+   Elementos de una categoría para el admin (activos o no), por nombre.
+   @Status: All | Active | Inactive. @Filter: NoImage | OnRequest | Featured | Collection | Promotion (NULL = ninguno).
+   @Search: nombre, slug o valor de atributo, sin acentos ni mayúsculas. Cada fila trae TotalCount. */
+CREATE OR ALTER PROCEDURE catalog.usp_Items_GetAdminPaged
+    @CategoryId INT,
+    @Search     NVARCHAR(100) = NULL,
+    @Status     NVARCHAR(10) = N'All',
+    @Filter     NVARCHAR(12) = NULL,
+    @Page       INT = 1,
+    @PageSize   INT = 25
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @Page < 1 OR @PageSize NOT BETWEEN 1 AND 100 OR @Status NOT IN (N'All', N'Active', N'Inactive')
+       OR (@Filter IS NOT NULL AND @Filter NOT IN (N'NoImage', N'OnRequest', N'Featured', N'Collection', N'Promotion'))
+        THROW 50002, N'Parámetros de la lista no válidos.', 1;
+
+    DECLARE @Pattern NVARCHAR(210) = NULL;
+    SET @Search = NULLIF(LTRIM(RTRIM(@Search)), N'');
+    IF @Search IS NOT NULL
+        SET @Pattern = N'%' + REPLACE(REPLACE(REPLACE(@Search, N'[', N'[[]'), N'%', N'[%]'), N'_', N'[_]') + N'%';
+    DECLARE @Now DATETIME2(3) = SYSUTCDATETIME();
+
+    SELECT i.Id, i.CategoryId, i.Name, i.Slug, i.ShortDescription, i.ImagePath, i.Price, i.IsPriceOnRequest, i.DeliveryType,
+           i.IsCollection, i.IsFeatured, i.OrderCount, i.IsActive, i.CreatedAt, ISNULL(i.UpdatedAt, i.CreatedAt) AS UpdatedAt,
+           pr.PromoPrice, pr.PromotionId, pr.PromoEndsAt,
+           COUNT(*) OVER () AS TotalCount
+    FROM catalog.Items i
+    OUTER APPLY catalog.tvf_ItemPromotion(i.Id, i.CategoryId, i.Price, @Now) pr
+    WHERE i.CategoryId = @CategoryId
+      AND (@Status = N'All' OR i.IsActive = CASE @Status WHEN N'Active' THEN 1 ELSE 0 END)
+      AND (@Filter IS NULL
+           OR (@Filter = N'NoImage' AND i.ImagePath IS NULL)
+           OR (@Filter = N'OnRequest' AND i.IsPriceOnRequest = 1)
+           OR (@Filter = N'Featured' AND i.IsFeatured = 1)
+           OR (@Filter = N'Collection' AND i.IsCollection = 1)
+           OR (@Filter = N'Promotion' AND pr.PromotionId IS NOT NULL))
+      AND (@Pattern IS NULL
+           OR i.Name COLLATE Latin1_General_100_CI_AI LIKE @Pattern COLLATE Latin1_General_100_CI_AI
+           OR i.Slug LIKE @Pattern
+           OR EXISTS (SELECT 1 FROM catalog.ItemAttributeValues v
+                      WHERE v.ItemId = i.Id
+                        AND v.Value COLLATE Latin1_General_100_CI_AI LIKE @Pattern COLLATE Latin1_General_100_CI_AI))
+    ORDER BY i.Name, i.Id
+    OFFSET (@Page - 1) * @PageSize ROWS FETCH NEXT @PageSize ROWS ONLY;
+END
+GO
+
+/* catalog.usp_Items_GetById · F2/B2.1 · actualizado F2/B2.7 · 2026-12-16
+   Un elemento por Id, activo o no (administración), con su versión de fila. */
+CREATE OR ALTER PROCEDURE catalog.usp_Items_GetById
+    @Id INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT i.Id, i.CategoryId, c.Slug AS CategorySlug, i.Name, i.Slug, i.ShortDescription, i.Description, i.ImagePath,
+           i.Price, i.IsPriceOnRequest, i.DeliveryType, i.IsCollection, i.IsFeatured, i.OrderCount, i.IsActive, i.CreatedAt,
+           pr.PromoPrice, pr.PromotionId, pr.PromoEndsAt, i.RowVer
+    FROM catalog.Items i
+    JOIN catalog.Categories c ON c.Id = i.CategoryId
+    OUTER APPLY catalog.tvf_ItemPromotion(i.Id, i.CategoryId, i.Price, SYSUTCDATETIME()) pr
+    WHERE i.Id = @Id;
+END
+GO
+
+/* catalog.usp_Items_GetPickList · F2/B2.7 · 2026-12-16
+   Todos los elementos de una categoría con su precio, para los selectores de promociones y paquetes. */
+CREATE OR ALTER PROCEDURE catalog.usp_Items_GetPickList
+    @CategoryId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT Id, Name, Slug, ImagePath, Price, IsPriceOnRequest, IsActive
+    FROM catalog.Items
+    WHERE CategoryId = @CategoryId
+    ORDER BY Name, Id;
+END
+GO
+
+/* catalog.usp_ItemAttributeValues_GetSuggestions · F2/B2.7 · 2026-12-16
+   Valores ya usados en los atributos de una categoría (los 200 más usados por atributo), para autocompletar. */
+CREATE OR ALTER PROCEDURE catalog.usp_ItemAttributeValues_GetSuggestions
+    @CategoryId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT AttributeId, Value, ItemCount
+    FROM (SELECT v.AttributeId, v.Value, COUNT(*) AS ItemCount,
+                 ROW_NUMBER() OVER (PARTITION BY v.AttributeId ORDER BY COUNT(*) DESC, v.Value) AS Rn
+          FROM catalog.ItemAttributeValues v
+          JOIN catalog.CategoryAttributes a ON a.Id = v.AttributeId
+          WHERE a.CategoryId = @CategoryId
+          GROUP BY v.AttributeId, v.Value) s
+    WHERE Rn <= 200
+    ORDER BY AttributeId, Value;
+END
+GO
+
+/* catalog.usp_Items_Save · F2/B2.1 · actualizado F2/B2.7 · 2026-12-16
+   Crea o actualiza un elemento con sus valores de atributo (JSON [{"key":"genre","values":["Drama"]}]).
+   Slug repetido → 50004; @RowVersion distinta (otro guardó antes) → 50004; no existe → 50001. */
 CREATE OR ALTER PROCEDURE catalog.usp_Items_Save
     @Id               INT = NULL,
     @CategoryId       INT,
@@ -1087,6 +1386,7 @@ CREATE OR ALTER PROCEDURE catalog.usp_Items_Save
     @IsFeatured       BIT = 0,
     @IsActive         BIT = 1,
     @AttributeValues  NVARCHAR(MAX) = NULL,
+    @RowVersion       BINARY(8) = NULL,
     @UserId           INT = NULL
 AS
 BEGIN
@@ -1131,8 +1431,13 @@ BEGIN
         SET Name = @Name, Slug = @Slug, ShortDescription = @ShortDescription, Description = @Description, Price = @Price,
             IsPriceOnRequest = @IsPriceOnRequest, DeliveryType = @DeliveryType, IsCollection = @IsCollection,
             IsFeatured = @IsFeatured, IsActive = @IsActive, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
-        WHERE Id = @Id AND CategoryId = @CategoryId;
-        IF @@ROWCOUNT = 0 THROW 50001, N'El elemento no existe en esa categoría.', 1;
+        WHERE Id = @Id AND CategoryId = @CategoryId AND (@RowVersion IS NULL OR RowVer = @RowVersion);
+        IF @@ROWCOUNT = 0
+        BEGIN
+            IF EXISTS (SELECT 1 FROM catalog.Items WHERE Id = @Id AND CategoryId = @CategoryId)
+                THROW 50004, N'Otra persona guardó cambios en este elemento mientras lo editabas. Actualiza la página e intenta de nuevo.', 1;
+            THROW 50001, N'El elemento no existe en esa categoría.', 1;
+        END
 
         DELETE FROM catalog.ItemAttributeValues WHERE ItemId = @Id;
     END
@@ -1146,42 +1451,47 @@ BEGIN
 END
 GO
 
-/* catalog.usp_Items_SetImage · F2/B2.1 · 2026-12-15
-   Asigna (o quita con NULL) la imagen de un elemento. Devuelve la ruta anterior para borrar sus archivos. */
-CREATE OR ALTER PROCEDURE catalog.usp_Items_SetImage
-    @Id        INT,
-    @ImagePath NVARCHAR(260) = NULL,
-    @UserId    INT = NULL
+/* catalog.usp_Promotions_GetAdminByCategory · F2/B2.7 · 2026-12-16
+   Todas las promociones de una categoría (vigentes, programadas, vencidas o inactivas), las más nuevas primero.
+   ItemCount y MaxPercent: elementos activos con precio que rebajaría (sin mirar fechas). */
+CREATE OR ALTER PROCEDURE catalog.usp_Promotions_GetAdminByCategory
+    @CategoryId INT
 AS
 BEGIN
     SET NOCOUNT ON;
-    DECLARE @Old TABLE (ImagePath NVARCHAR(260) NULL);
-    UPDATE catalog.Items
-    SET ImagePath = @ImagePath, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
-    OUTPUT deleted.ImagePath INTO @Old
-    WHERE Id = @Id;
-    IF @@ROWCOUNT = 0 THROW 50001, N'El elemento no existe.', 1;
-    SELECT ImagePath FROM @Old;
+    SELECT p.Id, p.CategoryId, p.Name, p.Description, p.DiscountType, p.DiscountValue, p.Scope, p.StartsAt, p.EndsAt, p.ThemeKey,
+           p.IsActive, ISNULL(s.ItemCount, 0) AS ItemCount, ISNULL(s.MaxPercent, 0) AS MaxPercent, p.RowVer
+    FROM catalog.Promotions p
+    OUTER APPLY (SELECT COUNT(*) AS ItemCount,
+                        MAX(CAST(ROUND((i.Price - x.PromoPrice) * 100 / i.Price, 0) AS INT)) AS MaxPercent
+                 FROM catalog.Items i
+                 CROSS APPLY catalog.tvf_PromotionPrice(p.DiscountType, p.DiscountValue, i.Price) x
+                 WHERE i.CategoryId = p.CategoryId AND i.IsActive = 1 AND i.IsPriceOnRequest = 0 AND i.Price > 0
+                   AND x.PromoPrice < i.Price
+                   AND (p.Scope = N'Category' OR EXISTS (SELECT 1 FROM catalog.PromotionItems pi WHERE pi.PromotionId = p.Id AND pi.ItemId = i.Id))) s
+    WHERE p.CategoryId = @CategoryId
+    ORDER BY p.Id DESC;
 END
 GO
 
-/* catalog.usp_Items_SetActive · F2/B2.1 · 2026-12-15
-   Activa o desactiva un elemento (borrado lógico). */
-CREATE OR ALTER PROCEDURE catalog.usp_Items_SetActive
-    @Id       INT,
-    @IsActive BIT,
-    @UserId   INT = NULL
+/* catalog.usp_Promotions_GetById · F2/B2.7 · 2026-12-16
+   Una promoción con sus elementos (ItemIdList: "1,2,3") y su versión de fila. */
+CREATE OR ALTER PROCEDURE catalog.usp_Promotions_GetById
+    @Id INT
 AS
 BEGIN
     SET NOCOUNT ON;
-    UPDATE catalog.Items SET IsActive = @IsActive, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId WHERE Id = @Id;
-    IF @@ROWCOUNT = 0 THROW 50001, N'El elemento no existe.', 1;
+    SELECT p.Id, p.CategoryId, p.Name, p.Description, p.DiscountType, p.DiscountValue, p.Scope, p.StartsAt, p.EndsAt, p.ThemeKey,
+           p.IsActive, p.RowVer,
+           (SELECT STRING_AGG(CAST(pi.ItemId AS NVARCHAR(MAX)), N',') FROM catalog.PromotionItems pi WHERE pi.PromotionId = p.Id) AS ItemIdList
+    FROM catalog.Promotions p
+    WHERE p.Id = @Id;
 END
 GO
 
-/* catalog.usp_Promotions_Save · F2/B2.6 · 2026-12-16
+/* catalog.usp_Promotions_Save · F2/B2.6 · actualizado F2/B2.7 · 2026-12-16
    Crea (@Id NULL) o actualiza una promoción. @ItemIds: JSON [1,2] con Scope = Items (elementos con precio de la categoría).
-   No existe → 50001; datos no válidos → 50002. Devuelve el Id. B2.7 pondrá la pantalla. */
+   No existe → 50001; datos no válidos → 50002; @RowVersion distinta → 50004. Devuelve el Id. */
 CREATE OR ALTER PROCEDURE catalog.usp_Promotions_Save
     @Id            INT = NULL,
     @CategoryId    INT,
@@ -1195,6 +1505,7 @@ CREATE OR ALTER PROCEDURE catalog.usp_Promotions_Save
     @ThemeKey      NVARCHAR(50) = NULL,
     @IsActive      BIT = 1,
     @ItemIds       NVARCHAR(MAX) = NULL,
+    @RowVersion    BINARY(8) = NULL,
     @UserId        INT = NULL
 AS
 BEGIN
@@ -1228,11 +1539,15 @@ BEGIN
         SET @Id = SCOPE_IDENTITY();
     END
     ELSE
+    BEGIN
         UPDATE catalog.Promotions
         SET Name = LTRIM(RTRIM(@Name)), Description = @Description, DiscountType = @DiscountType, DiscountValue = @DiscountValue,
             Scope = @Scope, StartsAt = @StartsAt, EndsAt = @EndsAt, ThemeKey = @ThemeKey, IsActive = @IsActive,
             UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
-        WHERE Id = @Id;
+        WHERE Id = @Id AND (@RowVersion IS NULL OR RowVer = @RowVersion);
+        IF @@ROWCOUNT = 0
+            THROW 50004, N'Otra persona guardó cambios en esta promoción mientras la editabas. Actualiza la página e intenta de nuevo.', 1;
+    END
 
     DELETE FROM catalog.PromotionItems WHERE PromotionId = @Id;
     INSERT INTO catalog.PromotionItems (PromotionId, ItemId) SELECT @Id, ItemId FROM @Items;
@@ -1242,9 +1557,65 @@ BEGIN
 END
 GO
 
-/* catalog.usp_Bundles_Save · F2/B2.6 · 2026-12-16
+/* catalog.usp_Promotions_SetActive · F2/B2.7 · 2026-12-16
+   Activa o desactiva una promoción (nunca se borra, decisión 2A). */
+CREATE OR ALTER PROCEDURE catalog.usp_Promotions_SetActive
+    @Id       INT,
+    @IsActive BIT,
+    @UserId   INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    UPDATE catalog.Promotions SET IsActive = @IsActive, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId WHERE Id = @Id;
+    IF @@ROWCOUNT = 0 THROW 50001, N'La promoción no existe.', 1;
+    SELECT 1;
+END
+GO
+
+/* catalog.usp_Bundles_GetAdminByCategory · F2/B2.7 · 2026-12-16
+   Todos los paquetes de una categoría en su orden, con elementos elegibles y la suma normal de los N más caros (sin mirar fechas). */
+CREATE OR ALTER PROCEDURE catalog.usp_Bundles_GetAdminByCategory
+    @CategoryId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT b.Id, b.CategoryId, b.Name, b.Slug, b.Description, b.ItemCount, b.Price, b.Scope, b.StartsAt, b.EndsAt, b.SortOrder,
+           b.IsActive, e.EligibleCount, ISNULL(m.MaxNormalTotal, 0) AS MaxNormalTotal, b.RowVer
+    FROM catalog.Bundles b
+    CROSS APPLY (SELECT COUNT(*) AS EligibleCount
+                 FROM catalog.Items i
+                 WHERE i.CategoryId = b.CategoryId AND i.IsActive = 1 AND i.IsPriceOnRequest = 0
+                   AND (b.Scope = N'Category' OR EXISTS (SELECT 1 FROM catalog.BundleItems bi WHERE bi.BundleId = b.Id AND bi.ItemId = i.Id))) e
+    CROSS APPLY (SELECT SUM(t.Price) AS MaxNormalTotal
+                 FROM (SELECT TOP (b.ItemCount) i.Price
+                       FROM catalog.Items i
+                       WHERE i.CategoryId = b.CategoryId AND i.IsActive = 1 AND i.IsPriceOnRequest = 0
+                         AND (b.Scope = N'Category' OR EXISTS (SELECT 1 FROM catalog.BundleItems bi WHERE bi.BundleId = b.Id AND bi.ItemId = i.Id))
+                       ORDER BY i.Price DESC) t) m
+    WHERE b.CategoryId = @CategoryId
+    ORDER BY b.SortOrder, b.Id;
+END
+GO
+
+/* catalog.usp_Bundles_GetById · F2/B2.7 · 2026-12-16
+   Un paquete con sus elementos (ItemIdList: "1,2,3") y su versión de fila. */
+CREATE OR ALTER PROCEDURE catalog.usp_Bundles_GetById
+    @Id INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT b.Id, b.CategoryId, b.Name, b.Slug, b.Description, b.ItemCount, b.Price, b.Scope, b.StartsAt, b.EndsAt, b.SortOrder,
+           b.IsActive, b.RowVer,
+           (SELECT STRING_AGG(CAST(bi.ItemId AS NVARCHAR(MAX)), N',') FROM catalog.BundleItems bi WHERE bi.BundleId = b.Id) AS ItemIdList
+    FROM catalog.Bundles b
+    WHERE b.Id = @Id;
+END
+GO
+
+/* catalog.usp_Bundles_Save · F2/B2.6 · actualizado F2/B2.7 · 2026-12-16
    Crea (@Id NULL) o actualiza un paquete. @ItemIds: JSON [1,2] con Scope = Items (al menos N elementos con precio).
-   No existe → 50001; datos no válidos → 50002; slug repetido → 50004. Devuelve el Id. */
+   @SortOrder NULL: al final al crear, sin cambio al actualizar.
+   No existe → 50001; datos no válidos → 50002; slug repetido o @RowVersion distinta → 50004. Devuelve el Id. */
 CREATE OR ALTER PROCEDURE catalog.usp_Bundles_Save
     @Id          INT = NULL,
     @CategoryId  INT,
@@ -1256,9 +1627,10 @@ CREATE OR ALTER PROCEDURE catalog.usp_Bundles_Save
     @Scope       NVARCHAR(10),
     @StartsAt    DATETIME2(0) = NULL,
     @EndsAt      DATETIME2(0) = NULL,
-    @SortOrder   INT = 0,
+    @SortOrder   INT = NULL,
     @IsActive    BIT = 1,
     @ItemIds     NVARCHAR(MAX) = NULL,
+    @RowVersion  BINARY(8) = NULL,
     @UserId      INT = NULL
 AS
 BEGIN
@@ -1290,15 +1662,21 @@ BEGIN
     IF @Id IS NULL
     BEGIN
         INSERT INTO catalog.Bundles (CategoryId, Name, Slug, Description, ItemCount, Price, Scope, StartsAt, EndsAt, SortOrder, IsActive, CreatedBy)
-        VALUES (@CategoryId, LTRIM(RTRIM(@Name)), @Slug, @Description, @ItemCount, @Price, @Scope, @StartsAt, @EndsAt, @SortOrder, @IsActive, @UserId);
+        VALUES (@CategoryId, LTRIM(RTRIM(@Name)), @Slug, @Description, @ItemCount, @Price, @Scope, @StartsAt, @EndsAt,
+                ISNULL(@SortOrder, (SELECT ISNULL(MAX(SortOrder), 0) + 10 FROM catalog.Bundles WHERE CategoryId = @CategoryId)),
+                @IsActive, @UserId);
         SET @Id = SCOPE_IDENTITY();
     END
     ELSE
+    BEGIN
         UPDATE catalog.Bundles
         SET Name = LTRIM(RTRIM(@Name)), Slug = @Slug, Description = @Description, ItemCount = @ItemCount, Price = @Price, Scope = @Scope,
-            StartsAt = @StartsAt, EndsAt = @EndsAt, SortOrder = @SortOrder, IsActive = @IsActive,
+            StartsAt = @StartsAt, EndsAt = @EndsAt, SortOrder = ISNULL(@SortOrder, SortOrder), IsActive = @IsActive,
             UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
-        WHERE Id = @Id;
+        WHERE Id = @Id AND (@RowVersion IS NULL OR RowVer = @RowVersion);
+        IF @@ROWCOUNT = 0
+            THROW 50004, N'Otra persona guardó cambios en este paquete mientras lo editabas. Actualiza la página e intenta de nuevo.', 1;
+    END
 
     DELETE FROM catalog.BundleItems WHERE BundleId = @Id;
     INSERT INTO catalog.BundleItems (BundleId, ItemId) SELECT @Id, ItemId FROM @Items;
@@ -1307,6 +1685,57 @@ BEGIN
     SELECT @Id AS Id;
 END
 GO
+
+/* catalog.usp_Bundles_SetActive · F2/B2.7 · 2026-12-16
+   Activa o desactiva un paquete (nunca se borra, decisión 2A). */
+CREATE OR ALTER PROCEDURE catalog.usp_Bundles_SetActive
+    @Id       INT,
+    @IsActive BIT,
+    @UserId   INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    UPDATE catalog.Bundles SET IsActive = @IsActive, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId WHERE Id = @Id;
+    IF @@ROWCOUNT = 0 THROW 50001, N'El paquete no existe.', 1;
+    SELECT 1;
+END
+GO
+
+/* catalog.usp_Bundles_Move · F2/B2.7 · 2026-12-16
+   Sube (@Direction -1) o baja (+1) un paquete dentro de su categoría. Normaliza el orden a 10, 20, 30…
+   Devuelve 1 si se movió, 0 si ya estaba en el extremo. */
+CREATE OR ALTER PROCEDURE catalog.usp_Bundles_Move
+    @Id        INT,
+    @Direction SMALLINT,
+    @UserId    INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @CategoryId INT = (SELECT CategoryId FROM catalog.Bundles WHERE Id = @Id);
+    IF @CategoryId IS NULL THROW 50001, N'El paquete no existe.', 1;
+    IF @Direction NOT IN (-1, 1) THROW 50002, N'Dirección no válida.', 1;
+
+    BEGIN TRANSACTION;
+    DECLARE @Order TABLE (Id INT PRIMARY KEY, Pos INT NOT NULL);
+    INSERT INTO @Order (Id, Pos)
+    SELECT Id, ROW_NUMBER() OVER (ORDER BY SortOrder, Id) FROM catalog.Bundles WITH (UPDLOCK, HOLDLOCK) WHERE CategoryId = @CategoryId;
+
+    DECLARE @Pos INT = (SELECT Pos FROM @Order WHERE Id = @Id);
+    DECLARE @Other INT = (SELECT Id FROM @Order WHERE Pos = @Pos + @Direction);
+    IF @Other IS NOT NULL
+        UPDATE @Order SET Pos = CASE WHEN Id = @Id THEN @Pos + @Direction ELSE @Pos END WHERE Id IN (@Id, @Other);
+
+    UPDATE b SET SortOrder = o.Pos * 10, UpdatedAt = CASE WHEN b.Id IN (@Id, @Other) THEN SYSUTCDATETIME() ELSE b.UpdatedAt END,
+                 UpdatedBy = CASE WHEN b.Id IN (@Id, @Other) THEN @UserId ELSE b.UpdatedBy END
+    FROM catalog.Bundles b JOIN @Order o ON o.Id = b.Id
+    WHERE b.SortOrder <> o.Pos * 10 OR b.Id IN (@Id, @Other);
+    COMMIT TRANSACTION;
+
+    SELECT CAST(CASE WHEN @Other IS NULL THEN 0 ELSE 1 END AS BIT);
+END
+GO
+
 
 /* catalog.usp_Catalog_DeleteDev · F2/B2.1 · 2026-12-15 · actualizado F2/B2.6 · 2026-12-16
    Borra físicamente una categoría __dev__ (creada por checks o pruebas) con todo su contenido.

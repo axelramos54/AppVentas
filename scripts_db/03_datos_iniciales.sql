@@ -1,4 +1,4 @@
-/* 03_datos_iniciales.sql · F0/B0.3 · 2026-12-06 · actualizado F2/B2.3 · 2026-12-15
+/* 03_datos_iniciales.sql · F0/B0.3 · 2026-12-06 · actualizado F2/B2.7 · 2026-12-16
    Datos iniciales: roles, permisos, tipos de acción y configuración.
    Se ejecuta también en producción. Re-ejecutable (MERGE / IF NOT EXISTS).
    Al final registra en dbo.SchemaVersions los incrementales que ya incluyen los consolidados 01–03. */
@@ -104,7 +104,9 @@ USING (VALUES
     (N'2026-12-15_004_F2-B2.1_catalogo', N'B2.1', N'Esquema catalog (categorías, atributos, elementos, acciones), SPs y los 9 tipos de acción.'),
     (N'2026-12-15_005_F2-B2.2_configuracion', N'B2.2', N'dbo.SiteSettings con sus SPs y la semilla del Inicio y el aside.'),
     (N'2026-12-15_006_F2-B2.3_servicios', N'B2.3', N'Semilla de los textos de la página Servicios.'),
-    (N'2026-12-16_007_F2-B2.6_promociones', N'B2.6', N'Promociones y paquetes (tablas, precio vigente y SPs).')
+    (N'2026-12-16_007_F2-B2.6_promociones', N'B2.6', N'Promociones y paquetes (tablas, precio vigente y SPs).'),
+    (N'2026-12-16_008_F2-B2.7_admin_catalogo', N'B2.7', N'Administración del catálogo (1): versión de fila, mover y activar.'),
+    (N'2026-12-16_009_F2-B2.7_admin_elementos_ofertas', N'B2.7', N'Administración del catálogo (2): elementos, promociones y paquetes.')
 ) AS s (Id, Block, Description)
 ON t.Id = s.Id
 WHEN NOT MATCHED THEN

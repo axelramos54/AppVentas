@@ -46,7 +46,8 @@ public partial class B1_6_AdminTests(TestDatabaseFixture db)
         Assert.Contains("/css/admin.css", html);
         Assert.Contains("data-av-menu-item=\"panel\"", html);
         Assert.DoesNotContain("data-av-menu-item=\"desarrollador\"", html);
-        Assert.Equal(7, ModuleCardRegex().Matches(html).Count);
+        // Tantas tarjetas como módulos aún no disponibles (B2.7 habilitó Catálogo; F3 y F5 irán habilitando más).
+        Assert.Equal(AppVentas.Web.Infrastructure.Admin.AdminMenu.Items.Count(i => !i.IsAvailable && i.Group == AppVentas.Web.Infrastructure.Admin.AdminMenuGroup.General), ModuleCardRegex().Matches(html).Count);
         Assert.Contains("Disponible en F5", html);
         Assert.Contains("data-av-admin-user", html);
         Assert.Contains("52******", html); // usuario enmascarado (Razor codifica el «+» como &#x2B;)

@@ -28,6 +28,19 @@ public interface ICatalogRepository
     Task<Result<int>> SetItemActiveAsync(int id, bool isActive, int? userId, CancellationToken ct);
     Task<Result<int>> DeleteDevCategoryAsync(int categoryId, CancellationToken ct);
 
+    // B2.7 · administración de elementos, promociones y paquetes
+    Task<Result<IReadOnlyList<AdminItemDto>>> GetAdminItemsAsync(AdminItemQuery query, CancellationToken ct);
+    Task<Result<IReadOnlyList<ItemPickDto>>> GetItemPickListAsync(int categoryId, CancellationToken ct);
+    Task<Result<IReadOnlyList<AttributeSuggestionDto>>> GetAttributeSuggestionsAsync(int categoryId, CancellationToken ct);
+    Task<Result<IReadOnlyList<PromotionDto>>> GetAdminPromotionsAsync(int categoryId, CancellationToken ct);
+    Task<Result<PromotionDto?>> GetPromotionByIdAsync(int id, CancellationToken ct);
+    Task<Result<IReadOnlyList<BundleDto>>> GetAdminBundlesAsync(int categoryId, CancellationToken ct);
+    Task<Result<BundleDto?>> GetBundleByIdAsync(int id, CancellationToken ct);
+
+    // B2.7 · administración: mover y activar sin abrir el formulario
+    Task<Result<bool>> MoveAsync(CatalogOrderable kind, int id, int direction, int? userId, CancellationToken ct);
+    Task<Result<int>> SetActiveAsync(CatalogOrderable kind, int id, bool isActive, int? userId, CancellationToken ct);
+
     // B2.6 · promociones y paquetes
     Task<Result<IReadOnlyList<PromotionDto>>> GetActivePromotionsAsync(int categoryId, CancellationToken ct);
     Task<Result<PromotionDto?>> GetHighlightedPromotionAsync(CancellationToken ct);
@@ -104,8 +117,32 @@ public sealed class CatalogRepository(ISqlConnectionFactory connectionFactory)
             input.SortOrder,
             input.GridSize,
             input.IsActive,
+            input.RowVersion,
             UserId = userId,
         }, ct);
+
+    public Task<Result<bool>> MoveAsync(CatalogOrderable kind, int id, int direction, int? userId, CancellationToken ct) =>
+        QuerySingleOrDefaultAsync<bool>(kind switch
+        {
+            CatalogOrderable.Category => "catalog.usp_Categories_Move",
+            CatalogOrderable.Attribute => "catalog.usp_CategoryAttributes_Move",
+            CatalogOrderable.Bundle => "catalog.usp_Bundles_Move",
+            CatalogOrderable.Action => "catalog.usp_CategoryActions_Move",
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "No se puede mover."),
+        }, new { Id = id, Direction = (short)Math.Sign(direction), UserId = userId }, ct);
+
+    public Task<Result<int>> SetActiveAsync(CatalogOrderable kind, int id, bool isActive, int? userId, CancellationToken ct) => kind switch
+    {
+        CatalogOrderable.Action => QuerySingleOrDefaultAsync<int>("catalog.usp_CategoryActions_SetEnabled", new { Id = id, IsEnabled = isActive, UserId = userId }, ct),
+        CatalogOrderable.Item => ExecuteAsync("catalog.usp_Items_SetActive", new { Id = id, IsActive = isActive, UserId = userId }, ct),
+        _ => QuerySingleOrDefaultAsync<int>(kind switch
+        {
+            CatalogOrderable.Category => "catalog.usp_Categories_SetActive",
+            CatalogOrderable.Attribute => "catalog.usp_CategoryAttributes_SetActive",
+            CatalogOrderable.Promotion => "catalog.usp_Promotions_SetActive",
+            _ => "catalog.usp_Bundles_SetActive",
+        }, new { Id = id, IsActive = isActive, UserId = userId }, ct),
+    };
 
     public Task<Result<string?>> SetCategoryImageAsync(int id, string? imagePath, int? userId, CancellationToken ct) =>
         QuerySingleOrDefaultAsync<string>("catalog.usp_Categories_SetImage", new { Id = id, ImagePath = imagePath, UserId = userId }, ct);
@@ -122,6 +159,7 @@ public sealed class CatalogRepository(ISqlConnectionFactory connectionFactory)
             input.IsMultiValue,
             input.SortOrder,
             input.IsActive,
+            input.RowVersion,
             UserId = userId,
         }, ct);
 
@@ -136,6 +174,7 @@ public sealed class CatalogRepository(ISqlConnectionFactory connectionFactory)
             input.IsEnabled,
             input.SortOrder,
             Config = string.IsNullOrWhiteSpace(input.Config) ? null : input.Config,
+            input.RowVersion,
             UserId = userId,
         }, ct);
 
@@ -155,6 +194,7 @@ public sealed class CatalogRepository(ISqlConnectionFactory connectionFactory)
             input.IsFeatured,
             input.IsActive,
             AttributeValues = FiltersJson(input.AttributeValues),
+            input.RowVersion,
             UserId = userId,
         }, ct);
 
@@ -203,6 +243,7 @@ public sealed class CatalogRepository(ISqlConnectionFactory connectionFactory)
             input.ThemeKey,
             input.IsActive,
             ItemIds = input.Scope == "Items" ? JsonSerializer.Serialize(input.ItemIds, Json) : null,
+            input.RowVersion,
             UserId = userId,
         }, ct);
 
@@ -222,6 +263,38 @@ public sealed class CatalogRepository(ISqlConnectionFactory connectionFactory)
             input.SortOrder,
             input.IsActive,
             ItemIds = input.Scope == "Items" ? JsonSerializer.Serialize(input.ItemIds, Json) : null,
+            input.RowVersion,
             UserId = userId,
         }, ct);
+
+    /* ===== B2.7 · administración de elementos, promociones y paquetes ===== */
+
+    public Task<Result<IReadOnlyList<AdminItemDto>>> GetAdminItemsAsync(AdminItemQuery query, CancellationToken ct) =>
+        QueryAsync<AdminItemDto>("catalog.usp_Items_GetAdminPaged", new
+        {
+            query.CategoryId,
+            Search = string.IsNullOrWhiteSpace(query.Search) ? null : query.Search.Trim(),
+            query.Status,
+            query.Filter,
+            query.Page,
+            query.PageSize,
+        }, ct);
+
+    public Task<Result<IReadOnlyList<ItemPickDto>>> GetItemPickListAsync(int categoryId, CancellationToken ct) =>
+        QueryAsync<ItemPickDto>("catalog.usp_Items_GetPickList", new { CategoryId = categoryId }, ct);
+
+    public Task<Result<IReadOnlyList<AttributeSuggestionDto>>> GetAttributeSuggestionsAsync(int categoryId, CancellationToken ct) =>
+        QueryAsync<AttributeSuggestionDto>("catalog.usp_ItemAttributeValues_GetSuggestions", new { CategoryId = categoryId }, ct);
+
+    public Task<Result<IReadOnlyList<PromotionDto>>> GetAdminPromotionsAsync(int categoryId, CancellationToken ct) =>
+        QueryAsync<PromotionDto>("catalog.usp_Promotions_GetAdminByCategory", new { CategoryId = categoryId }, ct);
+
+    public Task<Result<PromotionDto?>> GetPromotionByIdAsync(int id, CancellationToken ct) =>
+        QuerySingleOrDefaultAsync<PromotionDto>("catalog.usp_Promotions_GetById", new { Id = id }, ct);
+
+    public Task<Result<IReadOnlyList<BundleDto>>> GetAdminBundlesAsync(int categoryId, CancellationToken ct) =>
+        QueryAsync<BundleDto>("catalog.usp_Bundles_GetAdminByCategory", new { CategoryId = categoryId }, ct);
+
+    public Task<Result<BundleDto?>> GetBundleByIdAsync(int id, CancellationToken ct) =>
+        QuerySingleOrDefaultAsync<BundleDto>("catalog.usp_Bundles_GetById", new { Id = id }, ct);
 }

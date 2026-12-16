@@ -14,6 +14,12 @@ public sealed class CategoryDto
     public string GridSize { get; init; } = "M";
     public bool IsActive { get; init; }
     public int ItemCount { get; init; }
+
+    /// <summary>Todos los elementos, activos o no (admin, B2.7).</summary>
+    public int TotalItemCount { get; init; }
+
+    /// <summary>Versión de fila para el control de concurrencia (B2.7).</summary>
+    public byte[] RowVer { get; init; } = [];
 }
 
 /// <summary>Fila de catalog.usp_CategoryAttributes_GetByCategory.</summary>
@@ -30,6 +36,7 @@ public sealed class CategoryAttributeDto
     public bool IsMultiValue { get; init; }
     public int SortOrder { get; init; }
     public bool IsActive { get; init; }
+    public byte[] RowVer { get; init; } = [];
 }
 
 /// <summary>Fila de catalog.usp_ActionTypes_GetAll.</summary>
@@ -58,6 +65,7 @@ public sealed class CategoryActionDto
     public bool IsEnabled { get; init; }
     public int SortOrder { get; init; }
     public string? Config { get; init; }
+    public byte[] RowVer { get; init; } = [];
 }
 
 /// <summary>Fila de catalog.usp_Items_GetPaged / usp_Items_GetRecommended (tarjeta del grid).</summary>
@@ -114,6 +122,9 @@ public sealed class ItemDetailDto
     public decimal? PromoPrice { get; init; }
     public int? PromotionId { get; init; }
     public DateTime? PromoEndsAt { get; init; }
+
+    /// <summary>Versión de fila (solo usp_Items_GetById, B2.7).</summary>
+    public byte[] RowVer { get; init; } = [];
 }
 
 /// <summary>Fila de catalog.usp_ItemAttributeValues_GetByItem.</summary>
@@ -162,6 +173,14 @@ public sealed class PromotionDto
 
     /// <summary>Mayor descuento en porcentaje entre esos elementos.</summary>
     public int MaxPercent { get; init; }
+
+    // Solo en el admin (B2.7).
+    public bool IsActive { get; init; } = true;
+    public byte[] RowVer { get; init; } = [];
+
+    /// <summary>Elementos elegidos ("1,2,3"; usp_Promotions_GetById).</summary>
+    public string? ItemIdList { get; init; }
+    public IReadOnlyList<int> ItemIds => OfferItemIds.Parse(ItemIdList);
 }
 
 /// <summary>Fila de catalog.usp_Bundles_GetActiveByCategory. F2/B2.6.</summary>
@@ -187,6 +206,14 @@ public sealed class BundleDto
 
     /// <summary>Ahorro máximo posible (nunca negativo).</summary>
     public decimal MaxSavings => Math.Max(0, MaxNormalTotal - Price);
+
+    // Solo en el admin (B2.7).
+    public bool IsActive { get; init; } = true;
+    public byte[] RowVer { get; init; } = [];
+
+    /// <summary>Elementos elegibles elegidos ("1,2,3"; usp_Bundles_GetById).</summary>
+    public string? ItemIdList { get; init; }
+    public IReadOnlyList<int> ItemIds => OfferItemIds.Parse(ItemIdList);
 }
 
 /// <summary>Resultado de catalog.usp_Bundles_Quote. Savings ≤ 0: con esa selección no conviene el paquete.</summary>
@@ -214,4 +241,54 @@ public sealed class ItemPriceDto
 
     /// <summary>Lo que se cobra hoy: el precio de la promoción si la hay.</summary>
     public decimal? CurrentPrice => PromoPrice ?? Price;
+}
+
+internal static class OfferItemIds
+{
+    public static IReadOnlyList<int> Parse(string? list) =>
+        string.IsNullOrEmpty(list) ? [] : list.Split(',').Select(s => int.TryParse(s, out var id) ? id : 0).Where(id => id > 0).ToList();
+}
+
+/// <summary>Fila de catalog.usp_Items_GetAdminPaged (lista de elementos del admin, B2.7).</summary>
+public sealed class AdminItemDto
+{
+    public int Id { get; init; }
+    public int CategoryId { get; init; }
+    public string Name { get; init; } = "";
+    public string Slug { get; init; } = "";
+    public string? ShortDescription { get; init; }
+    public string? ImagePath { get; init; }
+    public decimal? Price { get; init; }
+    public bool IsPriceOnRequest { get; init; }
+    public string DeliveryType { get; init; } = "";
+    public bool IsCollection { get; init; }
+    public bool IsFeatured { get; init; }
+    public int OrderCount { get; init; }
+    public bool IsActive { get; init; }
+    public DateTime CreatedAt { get; init; }
+    public DateTime UpdatedAt { get; init; }
+    public decimal? PromoPrice { get; init; }
+    public int? PromotionId { get; init; }
+    public DateTime? PromoEndsAt { get; init; }
+    public int TotalCount { get; init; }
+}
+
+/// <summary>Fila de catalog.usp_Items_GetPickList (selectores de promociones y paquetes, B2.7).</summary>
+public sealed class ItemPickDto
+{
+    public int Id { get; init; }
+    public string Name { get; init; } = "";
+    public string Slug { get; init; } = "";
+    public string? ImagePath { get; init; }
+    public decimal? Price { get; init; }
+    public bool IsPriceOnRequest { get; init; }
+    public bool IsActive { get; init; }
+}
+
+/// <summary>Fila de catalog.usp_ItemAttributeValues_GetSuggestions (autocompletar, B2.7).</summary>
+public sealed class AttributeSuggestionDto
+{
+    public int AttributeId { get; init; }
+    public string Value { get; init; } = "";
+    public int ItemCount { get; init; }
 }

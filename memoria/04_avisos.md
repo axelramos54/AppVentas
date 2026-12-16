@@ -130,6 +130,7 @@
 - **Revisar en:** inicio de B1.3, B1.7 y B7.1.
 - **Acción requerida:** el **usuario** desarrolla con la BD local (terminal sin la variable) y decide cuándo sincronizar el hosting; Claude Code indica qué incrementales faltan en cada bloque con BD.
 - **Nota (2026-12-06, B1.3):** al hosting le falta `2026-12-06_002_F1-B1.3_logs.sql` (tiene solo `001`). Desde B1.3, `DevWriteGuard` omite con advertencia los checks que escriben datos `__dev__` cuando el servidor no es local.
+- **Nota (2026-12-16, B2.7):** el usuario consultó `SchemaVersions` del hosting: tiene `001`–`007` (002–005 aplicados el 2026-12-16 01:13; 006 y 007 a las 04:58). Le faltan `2026-12-16_008_F2-B2.7_admin_catalogo.sql` y `2026-12-16_009_F2-B2.7_admin_elementos_ofertas.sql`, en ese orden.
 
 ### A-018 · Editor de temas (paletas por temporada o promoción)
 - **Estado:** Abierto

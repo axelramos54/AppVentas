@@ -11,8 +11,8 @@
 
 ## Estado actual
 
-- **Último bloque cerrado:** B2.6 — Promociones y "Arma tu paquete" (2026-12-16)
-- **Bloque en curso / siguiente:** B2.7 — Administración del catálogo
+- **Último bloque cerrado:** B2.7 — Administración del catálogo (2026-12-16) · F2 completa
+- **Bloque en curso / siguiente:** B3.1 — Modelo de ventas (F3)
 - **Fecha de inicio del proyecto:** 2026-12-05
 
 ---
@@ -156,13 +156,13 @@
 - [x] T2.6.4 Pruebas y *checks*. ✅ 2026-12-16
 
 ### B2.7 — Administración del catálogo
-- [ ] T2.7.1 Categorías: CRUD, slug, orden, activa y tamaño del grid.
-- [ ] T2.7.2 Atributos por categoría.
-- [ ] T2.7.3 Elementos: CRUD con imagen, atributos, precio, promoción, tipo de entrega y estado.
-- [ ] T2.7.4 Botones por categoría: activar/desactivar, etiqueta, ícono, orden y configuración.
-- [ ] T2.7.5 Gestión de promociones y paquetes.
-- [ ] T2.7.6 Permisos `Catalog.*` y registro en `logs.EventLogs`.
-- [ ] T2.7.7 Pruebas y *checks*.
+- [x] T2.7.1 Categorías: CRUD, slug, orden, activa y tamaño del grid. ✅ 2026-12-16
+- [x] T2.7.2 Atributos por categoría. ✅ 2026-12-16
+- [x] T2.7.3 Elementos: CRUD con imagen, atributos, precio, promoción, tipo de entrega y estado. ✅ 2026-12-16
+- [x] T2.7.4 Botones por categoría: activar/desactivar, etiqueta, ícono, orden y configuración. ✅ 2026-12-16
+- [x] T2.7.5 Gestión de promociones y paquetes. ✅ 2026-12-16
+- [x] T2.7.6 Permisos `Catalog.*` y registro en `logs.EventLogs`. ✅ 2026-12-16
+- [x] T2.7.7 Pruebas y *checks*. ✅ 2026-12-16
 
 ---
 

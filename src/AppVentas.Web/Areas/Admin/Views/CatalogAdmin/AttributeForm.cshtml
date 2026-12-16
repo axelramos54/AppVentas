@@ -1,0 +1,77 @@
+@model AdminAttributeFormViewModel
+@* Formulario de atributo (F2/B2.7). La clave se fija al crearlo: los botones la usan. *@
+@{
+    var c = Model.Header.Category;
+    var f = Model.Form;
+    var canEdit = Model.Header.CanEdit;
+    var action = Model.IsNew ? $"/admin/catalogo/{c.Id}/atributos/nuevo" : $"/admin/catalogo/{c.Id}/atributos/{f.Id}";
+}
+<partial name="_CategoryHeader" model="Model.Header" />
+
+<h2 class="h5 mb-3">@(Model.IsNew ? "Nuevo atributo" : $"Editar «{f.Label}»")</h2>
+<partial name="~/Views/Account/_FormErrors.cshtml" />
+
+<form method="post" asp-antiforgery="true" action="@action" novalidate class="av-admin-form av-admin-form--narrow" data-av-attribute-form>
+    <input type="hidden" asp-for="Form.RowVersion" />
+    <fieldset disabled="@(!canEdit)">
+        <section class="av-form-section">
+            <div class="mb-3">
+                <label class="form-label" asp-for="Form.Label"></label>
+                <input class="form-control" asp-for="Form.Label" maxlength="100" autocomplete="off" placeholder="Por ejemplo: Director" data-av-key-source="@(Model.IsNew ? "true" : null)" />
+                <span asp-validation-for="Form.Label" class="av-field-error"></span>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" asp-for="Form.Key"></label>
+                @if (Model.IsNew)
+                {
+                    <input class="form-control font-monospace" asp-for="Form.Key" maxlength="50" autocomplete="off" spellcheck="false" placeholder="director" data-av-key aria-describedby="key-help" />
+                    <p id="key-help" class="form-text mb-0">Nombre interno: minúsculas, números y guion bajo. No se puede cambiar después.</p>
+                }
+                else
+                {
+                    <input class="form-control font-monospace" value="@f.Key" readonly aria-describedby="key-help" />
+                    <p id="key-help" class="form-text mb-0"><i class="bi bi-lock" aria-hidden="true"></i> La clave no cambia: los botones y filtros la usan.</p>
+                }
+                <span asp-validation-for="Form.Key" class="av-field-error"></span>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" asp-for="Form.DataType"></label>
+                <select class="form-select" asp-for="Form.DataType">
+                    @foreach (var (value, label) in AttributeFormModel.DataTypes)
+                    {
+                        <option value="@value">@label</option>
+                    }
+                </select>
+                <p class="form-text mb-0">«Año» y «Número» permiten que el botón Novedades ordene por este dato.</p>
+            </div>
+            <div class="form-check form-switch mb-2">
+                <input class="form-check-input" type="checkbox" role="switch" asp-for="Form.IsFilterable" />
+                <label class="form-check-label" asp-for="Form.IsFilterable"></label>
+            </div>
+            <div class="form-check form-switch mb-2">
+                <input class="form-check-input" type="checkbox" role="switch" asp-for="Form.IsMultiValue" />
+                <label class="form-check-label" asp-for="Form.IsMultiValue"></label>
+            </div>
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" role="switch" asp-for="Form.IsActive" />
+                <label class="form-check-label" asp-for="Form.IsActive"></label>
+            </div>
+            @if (Model.UsedBy.Count > 0)
+            {
+                <p class="av-field-note mt-3 mb-0"><i class="bi bi-ui-radios" aria-hidden="true"></i> Lo usan los botones: @string.Join(", ", Model.UsedBy). No se puede dejar sin filtrar ni desactivar mientras un botón activo lo use.</p>
+            }
+        </section>
+
+        @if (canEdit)
+        {
+            <div class="av-form-actions">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg" aria-hidden="true"></i> @(Model.IsNew ? "Crear atributo" : "Guardar cambios")</button>
+                <a class="btn av-btn-secondary" href="/admin/catalogo/@c.Id/atributos">Cancelar</a>
+            </div>
+        }
+    </fieldset>
+</form>
+
+@section Scripts {
+    <script type="module" src="~/js/admin-catalog.js" asp-append-version="true"></script>
+}

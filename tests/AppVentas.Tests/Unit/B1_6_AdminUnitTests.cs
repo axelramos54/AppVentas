@@ -43,7 +43,9 @@ public class B1_6_AdminUnitTests
     {
         var cards = AdminMenu.PendingModulesFor(AdminMenuCheck.UserWith([.. Permissions.All]));
 
-        Assert.Equal(7, cards.Count);
+        // Una tarjeta por módulo del grupo General aún no disponible (B2.7 habilitó Catálogo).
+        Assert.Equal(AdminMenu.Items.Count(i => !i.IsAvailable && i.Group == AdminMenuGroup.General), cards.Count);
+        Assert.NotEmpty(cards);
         Assert.All(cards, c => Assert.False(c.IsAvailable));
         Assert.DoesNotContain(cards, c => c.Key is AdminMenu.PanelKey or AdminMenu.DeveloperKey);
     }

@@ -1,0 +1,139 @@
+@model AdminActionsViewModel
+@using AppVentas.Web.Infrastructure.Catalog
+@using AppVentas.Web.Models.Dtos
+@* Botones de una categoría (F2/B2.7): interruptor, etiqueta e ícono, orden con flechas, configuración y tipos para agregar. *@
+@{
+    var c = Model.View.Category;
+    var actions = Model.View.Actions;
+    var canEdit = Model.Header.CanEdit;
+    string Summary(CategoryActionDto a)
+    {
+        ActionConfig.TryParse(a.Config, out var config);
+        if (config.Attribute is { } key)
+        {
+            var attribute = Model.View.Attributes.FirstOrDefault(x => x.Key == key);
+            return $"Atributo: {attribute?.Label ?? key}";
+        }
+        return a.ActionTypeCode switch
+        {
+            CatalogCodes.ActionTypes.New => "Por fecha de alta",
+            CatalogCodes.ActionTypes.Recommend => $"{config.Count ?? 6} sugerencias",
+            CatalogCodes.ActionTypes.Promotions => "Tarjeta destacada sobre el grid",
+            CatalogCodes.ActionTypes.Bundle => "Tarjetas de paquete sobre el grid",
+            _ => "Sin configuración",
+        };
+    }
+    var singleUse = new HashSet<string>(actions.Select(a => a.ActionTypeCode).Where(t => !CatalogCodes.ActionTypes.AttributeFilters.Contains(t)));
+}
+<partial name="_CategoryHeader" model="Model.Header" />
+
+<section aria-labelledby="titulo-botones" data-av-actions-admin>
+    <div class="av-section-head">
+        <div>
+            <h2 id="titulo-botones" class="h5 mb-1">Botones</h2>
+            <p class="av-muted small mb-0">Se muestran arriba del grid de @c.Name, en este orden. El interruptor los muestra u oculta al momento.</p>
+        </div>
+    </div>
+
+    @if (actions.Count == 0)
+    {
+        <div class="av-empty">
+            <i class="bi bi-ui-radios" aria-hidden="true"></i>
+            <p class="mb-0">Esta categoría todavía no tiene botones. Agrega uno abajo.</p>
+        </div>
+    }
+    else
+    {
+        <div class="av-table-wrap">
+            <table class="table av-table align-middle mb-0">
+                <thead>
+                    <tr>
+                        @if (canEdit) { <th scope="col" class="av-col-order"><span class="visually-hidden">Orden</span></th> }
+                        <th scope="col" class="av-col-switch">Visible</th>
+                        <th scope="col">Botón</th>
+                        <th scope="col" class="d-none d-lg-table-cell">Tipo</th>
+                        <th scope="col" class="d-none d-md-table-cell">Configuración</th>
+                        <th scope="col" class="text-end"><span class="visually-hidden">Acciones</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (var i = 0; i < actions.Count; i++)
+                    {
+                        var a = actions[i];
+                        var problems = Model.Problems(a);
+                        var type = Model.TypeOf(a);
+                        <tr id="boton-@a.Id" class="@(a.IsEnabled ? null : "is-inactive")" data-av-row="@a.ActionTypeCode">
+                            @if (canEdit)
+                            {
+                                <td class="av-col-order">
+                                    <partial name="_MoveButtons" model="@(new MoveButtonsModel($"/admin/catalogo/{c.Id}/botones/{a.Id}/mover", a.Label, i == 0, i == actions.Count - 1))" />
+                                </td>
+                            }
+                            <td class="av-col-switch">
+                                <form method="post" asp-antiforgery="true" action="/admin/catalogo/@c.Id/botones/@a.Id/activo" data-av-switch-form>
+                                    <input type="hidden" name="activo" value="@(a.IsEnabled ? "false" : "true")" />
+                                    <button type="submit" class="av-switch" role="switch" aria-checked="@(a.IsEnabled ? "true" : "false")"
+                                            aria-label="Mostrar «@a.Label» en el sitio" disabled="@(!canEdit)" data-av-switch>
+                                        <span class="av-switch-knob" aria-hidden="true"></span>
+                                    </button>
+                                </form>
+                            </td>
+                            <td>
+                                <a class="av-row-link" href="/admin/catalogo/@c.Id/botones/@a.Id">
+                                    <span class="av-chip av-chip--preview" aria-hidden="true"><i class="bi @a.Icon"></i><span>@a.Label</span></span>
+                                    <span class="visually-hidden">@a.Label</span>
+                                </a>
+                                @if (problems.Count > 0)
+                                {
+                                    <p class="av-field-warning small mb-0 mt-1"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> @string.Join(" ", problems)</p>
+                                }
+                            </td>
+                            <td class="d-none d-lg-table-cell">@(type?.Name ?? a.ActionTypeCode)</td>
+                            <td class="d-none d-md-table-cell av-muted small">@Summary(a)</td>
+                            <td class="text-end">
+                                <div class="av-row-actions">
+                                    <a class="av-btn-icon" href="/admin/catalogo/@c.Id/botones/@a.Id" title="@(canEdit ? "Configurar" : "Ver")" aria-label="@(canEdit ? "Configurar" : "Ver") @a.Label">
+                                        <i class="bi @(canEdit ? "bi-sliders" : "bi-eye")" aria-hidden="true"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    @if (canEdit)
+    {
+        <h3 class="h6 mt-5 mb-3">Agregar un botón</h3>
+        <ul class="av-type-grid" data-av-action-types>
+            @foreach (var t in Model.Types)
+            {
+                var used = singleUse.Contains(t.Code);
+                <li>
+                    @if (used)
+                    {
+                        <span class="av-type-card is-used" aria-disabled="true">
+                            <i class="bi @t.DefaultIcon" aria-hidden="true"></i>
+                            <span class="av-type-name">@t.Name</span>
+                            <span class="av-type-desc">Ya está en esta categoría.</span>
+                        </span>
+                    }
+                    else
+                    {
+                        <a class="av-type-card" href="/admin/catalogo/@c.Id/botones/nuevo?tipo=@t.Code" data-av-add-type="@t.Code">
+                            <i class="bi @t.DefaultIcon" aria-hidden="true"></i>
+                            <span class="av-type-name">@t.Name</span>
+                            <span class="av-type-desc">@t.Description</span>
+                        </a>
+                    }
+                </li>
+            }
+        </ul>
+    }
+</section>
+
+@section Scripts {
+    <script type="module" src="~/js/admin-catalog.js" asp-append-version="true"></script>
+}

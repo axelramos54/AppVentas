@@ -1,0 +1,186 @@
+@model AdminItemListViewModel
+@using AppVentas.Web.Infrastructure.Catalog
+@* Elementos de una categoría (F2/B2.7, 6A): búsqueda, estado, filtro rápido, paginación e interruptor de activo por fila (sin acciones en lote). *@
+@{
+    var c = Model.Header.Category;
+    var canEdit = Model.Header.CanEdit;
+    var page = Model.Page;
+    var delivery = ItemFormModel.DeliveryTypes.ToDictionary(d => d.Value);
+}
+<partial name="~/Areas/Admin/Views/CatalogAdmin/_CategoryHeader.cshtml" model="Model.Header" />
+
+<section aria-labelledby="titulo-elementos" data-av-items-admin>
+    <div class="av-section-head">
+        <div>
+            <h2 id="titulo-elementos" class="h5 mb-1">Elementos</h2>
+            <p class="av-muted small mb-0">Por nombre, como en el sitio. El interruptor los muestra u oculta al momento.</p>
+        </div>
+        @if (canEdit)
+        {
+            <a class="btn btn-primary" href="/admin/catalogo/@c.Id/elementos/nuevo"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nuevo elemento</a>
+        }
+    </div>
+
+    <form class="av-list-tools" method="get" action="/admin/catalogo/@c.Id/elementos" role="search" data-av-list-filters>
+        <div class="av-search">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input class="form-control" type="search" name="q" value="@Model.Search" placeholder="Buscar por nombre, slug o atributo"
+                   aria-label="Buscar elemento" maxlength="100" />
+        </div>
+        <div class="av-segmented" role="radiogroup" aria-label="Estado">
+            @foreach (var (value, _, label) in AdminItemListViewModel.Statuses)
+            {
+                <input type="radio" id="estado-@value" name="estado" value="@value" @(Model.Status == value ? "checked" : null) data-av-autosubmit />
+                <label for="estado-@value">@label</label>
+            }
+        </div>
+        <select class="form-select av-filter-select" name="filtro" aria-label="Filtro rápido" data-av-autosubmit>
+            <option value="">Sin filtro</option>
+            @foreach (var (value, _, label) in AdminItemListViewModel.Filters)
+            {
+                <option value="@value" selected="@(Model.Filter == value)">@label</option>
+            }
+        </select>
+        <noscript><button type="submit" class="btn av-btn-secondary">Filtrar</button></noscript>
+    </form>
+
+    @if (page.Items.Count == 0)
+    {
+        <div class="av-empty">
+            <i class="bi bi-grid-3x3-gap" aria-hidden="true"></i>
+            <p class="mb-0">@(Model.IsFiltered ? "Ningún elemento coincide con la búsqueda o el filtro." : "Esta categoría todavía no tiene elementos.")</p>
+            @if (Model.IsFiltered)
+            {
+                <a class="btn btn-sm av-btn-secondary mt-3" href="/admin/catalogo/@c.Id/elementos">Quitar filtros</a>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="av-table-wrap">
+            <table class="table av-table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col" class="av-col-switch">Visible</th>
+                        <th scope="col">Elemento</th>
+                        <th scope="col" class="text-end">Precio</th>
+                        <th scope="col" class="d-none d-lg-table-cell">Entrega</th>
+                        <th scope="col" class="d-none d-md-table-cell">Marcas</th>
+                        <th scope="col" class="text-end"><span class="visually-hidden">Acciones</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var i in page.Items)
+                    {
+                        var pricing = ItemPricing.From(i.Price, i.IsPriceOnRequest, i.PromoPrice);
+                        var d = delivery.GetValueOrDefault(i.DeliveryType);
+                        <tr id="elemento-@i.Id" class="@(i.IsActive ? null : "is-inactive")" data-av-row="@i.Slug">
+                            <td class="av-col-switch">
+                                <form method="post" asp-antiforgery="true" action="/admin/catalogo/@c.Id/elementos/@i.Id/activo" data-av-switch-form>
+                                    <input type="hidden" name="activo" value="@(i.IsActive ? "false" : "true")" />
+                                    <input type="hidden" name="volver" value="@Model.PageUrl(page.Page)#elemento-@i.Id" />
+                                    <button type="submit" class="av-switch" role="switch" aria-checked="@(i.IsActive ? "true" : "false")"
+                                            aria-label="Mostrar «@i.Name» en el sitio" disabled="@(!canEdit)" data-av-switch>
+                                        <span class="av-switch-knob" aria-hidden="true"></span>
+                                    </button>
+                                </form>
+                            </td>
+                            <td>
+                                <a class="av-row-link" href="/admin/catalogo/@c.Id/elementos/@i.Id">
+                                    <span class="av-thumb" aria-hidden="true">
+                                        @if (i.ImagePath is { } path)
+                                        {
+                                            <img src="@CatalogImageService.Url(path, 480)" alt="" loading="lazy" />
+                                        }
+                                        else
+                                        {
+                                            @ItemCard.Initials(i.Name)
+                                        }
+                                    </span>
+                                    <span>
+                                        <span class="av-row-title">@i.Name</span>
+                                        <span class="av-row-sub">@i.Slug</span>
+                                    </span>
+                                </a>
+                            </td>
+                            <td class="text-end av-num">
+                                @if (pricing.HasPromotion)
+                                {
+                                    <span class="av-price-promo">@ItemCard.Money(i.PromoPrice!.Value)</span>
+                                    <s class="av-muted small d-block">@ItemCard.Money(i.Price!.Value)</s>
+                                }
+                                else
+                                {
+                                    <span class="@(i.IsPriceOnRequest ? "av-muted" : null)">@ItemCard.Price(i.Price, i.IsPriceOnRequest)</span>
+                                }
+                            </td>
+                            <td class="d-none d-lg-table-cell">
+                                <span class="av-muted text-nowrap"><i class="bi @(d.Icon ?? "bi-question")" aria-hidden="true"></i> @(d.Label ?? i.DeliveryType)</span>
+                            </td>
+                            <td class="d-none d-md-table-cell">
+                                <span class="av-tags">
+                                    @if (i.IsFeatured) { <span class="av-tag"><i class="bi bi-star" aria-hidden="true"></i> Destacado</span> }
+                                    @if (i.IsCollection) { <span class="av-tag"><i class="bi bi-collection" aria-hidden="true"></i> Colección</span> }
+                                    @if (pricing.HasPromotion) { <span class="av-tag"><i class="bi bi-percent" aria-hidden="true"></i> Promoción</span> }
+                                </span>
+                            </td>
+                            <td class="text-end">
+                                <div class="av-row-actions">
+                                    @if (i.IsActive && c.IsActive)
+                                    {
+                                        <a class="av-btn-icon" href="@ItemCard.DetailUrl(c.Slug, i.Slug)" target="_blank" rel="noopener" title="Ver en el sitio" aria-label="Ver @i.Name en el sitio"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+                                    }
+                                    <a class="av-btn-icon" href="/admin/catalogo/@c.Id/elementos/@i.Id" title="@(canEdit ? "Editar" : "Ver")" aria-label="@(canEdit ? "Editar" : "Ver") @i.Name">
+                                        <i class="bi @(canEdit ? "bi-pencil" : "bi-eye")" aria-hidden="true"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="av-list-foot">
+            <p class="av-muted small mb-0" data-av-items-total>
+                @if (page.PageCount > 1)
+                {
+                    @($"{(page.Page - 1) * page.PageSize + 1}–{(page.Page - 1) * page.PageSize + page.Items.Count} de {page.TotalCount} elementos")
+                }
+                else
+                {
+                    @($"{page.TotalCount} {(page.TotalCount == 1 ? "elemento" : "elementos")}")
+                }
+            </p>
+            @if (page.PageCount > 1)
+            {
+                <nav aria-label="Páginas">
+                    <ul class="pagination pagination-sm mb-0">
+                        <li class="page-item @(page.Page == 1 ? "disabled" : null)">
+                            <a class="page-link" href="@Model.PageUrl(page.Page - 1)" aria-label="Anterior"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+                        </li>
+                        @for (var p = 1; p <= page.PageCount; p++)
+                        {
+                            // Primera, última y las cercanas a la actual; lo demás, puntos suspensivos.
+                            if (p == 1 || p == page.PageCount || Math.Abs(p - page.Page) <= 2)
+                            {
+                                <li class="page-item @(p == page.Page ? "active" : null)"><a class="page-link" href="@Model.PageUrl(p)" aria-current="@(p == page.Page ? "page" : null)">@p</a></li>
+                            }
+                            else if (Math.Abs(p - page.Page) == 3)
+                            {
+                                <li class="page-item disabled"><span class="page-link">…</span></li>
+                            }
+                        }
+                        <li class="page-item @(page.Page == page.PageCount ? "disabled" : null)">
+                            <a class="page-link" href="@Model.PageUrl(page.Page + 1)" aria-label="Siguiente"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+                        </li>
+                    </ul>
+                </nav>
+            }
+        </div>
+    }
+</section>
+
+@section Scripts {
+    <script type="module" src="~/js/admin-catalog.js" asp-append-version="true"></script>
+}

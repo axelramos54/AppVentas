@@ -1,0 +1,113 @@
+@model AdminOfferFormViewModel<BundleFormModel>
+@using AppVentas.Web.Infrastructure.Catalog
+@* Paquete (F2/B2.7, 10A): «Elige N por $X» de toda la categoría o de elementos elegidos, vigencia opcional
+   y ahorro máximo en vivo (suma normal de los N elementos elegibles más caros menos el precio del paquete). *@
+@{
+    var c = Model.Header.Category;
+    var f = Model.Form;
+    var canEdit = Model.Header.CanEdit;
+    var action = f.Id is null ? $"/admin/catalogo/{c.Id}/ofertas/paquetes/nuevo" : $"/admin/catalogo/{c.Id}/ofertas/paquetes/{f.Id}";
+}
+<partial name="~/Areas/Admin/Views/CatalogAdmin/_CategoryHeader.cshtml" model="Model.Header" />
+
+<div class="av-section-head">
+    <div>
+        <h2 class="h5 mb-1">@(f.Id is null ? "Nuevo paquete" : $"Paquete «{f.Name}»")</h2>
+        <p class="av-muted small mb-0">El cliente elige cuáles; el ahorro se calcula con los precios normales (sin promociones).</p>
+    </div>
+    @if (Model.Status is { } st)
+    {
+        <span class="av-state @OfferStatuses.CssClass(st)">@OfferStatuses.Label(st, feminine: false)</span>
+    }
+</div>
+
+<partial name="~/Views/Account/_FormErrors.cshtml" />
+
+<form method="post" asp-antiforgery="true" action="@action" novalidate class="av-admin-form"
+      data-av-offer-form="bundle" data-av-bundle-form data-original-slug="@(f.Id is null ? null : f.Slug)">
+    <input type="hidden" asp-for="Form.RowVersion" />
+    <script type="application/json" data-av-offer-items>@Html.Raw(Model.ItemsJson)</script>
+    <fieldset disabled="@(!canEdit)">
+        <div class="av-form-grid">
+            <section class="av-form-section" aria-labelledby="sec-datos">
+                <h3 id="sec-datos" class="h6 av-form-section-title">Datos</h3>
+                <div class="mb-3">
+                    <label class="form-label" asp-for="Form.Name"></label>
+                    <input class="form-control" asp-for="Form.Name" maxlength="120" autocomplete="off" data-av-slug-source />
+                    <span asp-validation-for="Form.Name" class="av-field-error"></span>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" asp-for="Form.Slug"></label>
+                    <input class="form-control" asp-for="Form.Slug" maxlength="100" autocomplete="off" spellcheck="false"
+                           placeholder="se genera del nombre" data-av-slug aria-describedby="slug-help slug-warning" />
+                    <p id="slug-help" class="form-text mb-0">Va en el enlace del modo «Arma tu paquete». Déjalo vacío para generarlo del nombre.</p>
+                    <p id="slug-warning" class="av-field-warning mb-0" data-av-slug-warning hidden>
+                        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Cambiarlo rompe los enlaces que ya se compartieron.
+                    </p>
+                    <span asp-validation-for="Form.Slug" class="av-field-error"></span>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" asp-for="Form.Description"></label>
+                    <input class="form-control" asp-for="Form.Description" maxlength="300" />
+                    <span asp-validation-for="Form.Description" class="av-field-error"></span>
+                </div>
+                <div class="row g-3">
+                    <div class="col-sm-5">
+                        <label class="form-label" asp-for="Form.ItemCount"></label>
+                        <input class="form-control" asp-for="Form.ItemCount" type="number" min="2" max="20" step="1" inputmode="numeric" data-av-bundle-count />
+                        <span asp-validation-for="Form.ItemCount" class="av-field-error"></span>
+                    </div>
+                    <div class="col-sm-7">
+                        <label class="form-label" asp-for="Form.Price"></label>
+                        <div class="input-group">
+                            <span class="input-group-text">$</span>
+                            <input class="form-control" asp-for="Form.Price" type="number" min="0.01" step="0.01" inputmode="decimal" data-av-bundle-price />
+                        </div>
+                        <span asp-validation-for="Form.Price" class="av-field-error"></span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="av-form-section" aria-labelledby="sec-vigencia">
+                <h3 id="sec-vigencia" class="h6 av-form-section-title">Vigencia</h3>
+                <partial name="~/Areas/Admin/Views/CatalogAdmin/_OfferDates.cshtml" model="f" />
+            </section>
+
+            <section class="av-form-section av-form-section--wide" aria-labelledby="sec-alcance">
+                <h3 id="sec-alcance" class="h6 av-form-section-title">Se eligen de</h3>
+                <div class="av-choice-row mb-3">
+                    @foreach (var (value, label) in AdminOfferFormViewModel<BundleFormModel>.Scopes)
+                    {
+                        <label class="av-choice"><input type="radio" name="Form.Scope" value="@value" @(f.Scope == value ? "checked" : null) data-av-offer-scope /> <span>@label</span></label>
+                    }
+                </div>
+                <div data-av-offer-picker hidden="@(f.Scope != "Items")">
+                    <partial name="~/Areas/Admin/Views/CatalogAdmin/_ItemPicker.cshtml" model="@((Model.Items, (IReadOnlyList<int>)f.ItemIds, "Solo se listan los elementos con precio. Elige al menos tantos como los que lleva el paquete."))" />
+                </div>
+            </section>
+
+            <section class="av-form-section av-form-section--wide" aria-labelledby="sec-vista" aria-live="polite">
+                <h3 id="sec-vista" class="h6 av-form-section-title">Ahorro para el cliente</h3>
+                <div class="av-stat-row">
+                    <div class="av-stat"><span class="av-stat-label">Elementos elegibles</span><span class="av-stat-value" data-av-bundle-eligible>—</span></div>
+                    <div class="av-stat"><span class="av-stat-label">Ahorro mínimo</span><span class="av-stat-value" data-av-bundle-min>—</span></div>
+                    <div class="av-stat"><span class="av-stat-label">Ahorro máximo</span><span class="av-stat-value" data-av-bundle-max>—</span></div>
+                </div>
+                <p class="av-field-warning small mt-3 mb-0" data-av-offer-warning hidden></p>
+                <p class="form-text mb-0 mt-2">Mínimo: si elige los más baratos; máximo: si elige los más caros. Solo cuentan los elementos activos.</p>
+            </section>
+        </div>
+
+        @if (canEdit)
+        {
+            <div class="av-form-actions">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg" aria-hidden="true"></i> @(f.Id is null ? "Crear paquete" : "Guardar cambios")</button>
+                <a class="btn av-btn-secondary" href="/admin/catalogo/@c.Id/ofertas">Cancelar</a>
+            </div>
+        }
+    </fieldset>
+</form>
+
+@section Scripts {
+    <script type="module" src="~/js/admin-catalog.js" asp-append-version="true"></script>
+}

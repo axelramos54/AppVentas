@@ -1,0 +1,136 @@
+@model AdminCategoryFormViewModel
+@using AppVentas.Web.Infrastructure.Catalog
+@inject Microsoft.Extensions.Options.IOptions<CatalogOptions> CatalogSettings
+@* Datos de una categoría (F2/B2.7): nombre, dirección, descripción, imagen y tamaño de tarjetas con vista previa real (9A). *@
+@{
+    var f = Model.Form;
+    var c = Model.Category;
+}
+@if (c is null)
+{
+    <nav aria-label="Ruta" class="av-crumbs">
+        <ol><li><a href="/admin/catalogo">Catálogo</a></li><li aria-current="page">Nueva categoría</li></ol>
+    </nav>
+    <h1 class="h2 mb-4">Nueva categoría</h1>
+}
+else
+{
+    <partial name="_CategoryHeader" model="@(new AdminCategoryHeader(c, AdminCategoryTabs.Data, Model.CanEdit))" />
+}
+
+<partial name="~/Views/Account/_FormErrors.cshtml" />
+
+<form method="post" asp-antiforgery="true" action="@(c is null ? "/admin/catalogo/nueva" : $"/admin/catalogo/{c.Id}")" enctype="multipart/form-data" novalidate
+      class="av-admin-form" data-av-category-form data-original-slug="@c?.Slug">
+    <input type="hidden" asp-for="Form.RowVersion" />
+    <fieldset disabled="@(!Model.CanEdit)">
+        <div class="av-form-grid">
+            <section class="av-form-section" aria-labelledby="sec-datos">
+                <h2 id="sec-datos" class="h6 av-form-section-title">Datos</h2>
+                <div class="mb-3">
+                    <label class="form-label" asp-for="Form.Name"></label>
+                    <input class="form-control" asp-for="Form.Name" maxlength="100" autocomplete="off" data-av-slug-source />
+                    <span asp-validation-for="Form.Name" class="av-field-error"></span>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" asp-for="Form.Slug"></label>
+                    <div class="input-group">
+                        <span class="input-group-text">/servicios/</span>
+                        <input class="form-control" asp-for="Form.Slug" maxlength="100" autocomplete="off" spellcheck="false"
+                               placeholder="se genera del nombre" data-av-slug aria-describedby="slug-help slug-warning" />
+                    </div>
+                    <p id="slug-help" class="form-text mb-0">Minúsculas, números y guiones. Déjalo vacío para generarlo del nombre.</p>
+                    <p id="slug-warning" class="av-field-warning mb-0" data-av-slug-warning hidden>
+                        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Cambiar la dirección rompe los enlaces que ya se compartieron.
+                    </p>
+                    <span asp-validation-for="Form.Slug" class="av-field-error"></span>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" asp-for="Form.Description"></label>
+                    <textarea class="form-control" asp-for="Form.Description" rows="3" maxlength="500"></textarea>
+                    <span asp-validation-for="Form.Description" class="av-field-error"></span>
+                </div>
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" asp-for="Form.IsActive" />
+                    <label class="form-check-label" asp-for="Form.IsActive"></label>
+                </div>
+            </section>
+
+            <section class="av-form-section" aria-labelledby="sec-imagen">
+                <h2 id="sec-imagen" class="h6 av-form-section-title">Imagen</h2>
+                @if (c is null)
+                {
+                    <p class="av-muted small mb-0">Podrás subir la imagen después de crear la categoría.</p>
+                }
+                else
+                {
+                    <div class="av-image-field" data-av-image-field>
+                        <div class="av-image-preview" data-av-image-preview>
+                            @if (c.ImagePath is { } path)
+                            {
+                                <img src="@CatalogImageService.Url(path, 480)" alt="Imagen actual de @c.Name" />
+                            }
+                            else
+                            {
+                                <span class="av-thumb av-thumb--lg" aria-hidden="true">@ItemCard.Initials(c.Name)</span>
+                            }
+                        </div>
+                        <div>
+                            <label class="btn btn-sm av-btn-secondary mb-2" for="image"><i class="bi bi-upload" aria-hidden="true"></i> Elegir imagen</label>
+                            <input class="visually-hidden" type="file" id="image" name="image" accept="image/jpeg,image/png,image/webp" data-av-image-input />
+                            <p class="form-text mb-0">JPG, PNG o WebP de hasta @((CatalogSettings.Value.Images.MaxBytes / (1024 * 1024.0)).ToString("0.#")) MB. La tarjeta la recorta al centro sola.</p>
+                            <p class="small mb-0" data-av-image-name hidden></p>
+                        </div>
+                    </div>
+                }
+            </section>
+
+            <section class="av-form-section av-form-section--wide" aria-labelledby="sec-grid">
+                <h2 id="sec-grid" class="h6 av-form-section-title">Tamaño de las tarjetas</h2>
+                <div class="av-size-options" role="radiogroup" aria-labelledby="sec-grid">
+                    @foreach (var (value, label, hint) in AdminCategoryFormViewModel.GridSizes)
+                    {
+                        <label class="av-size-option">
+                            <input type="radio" name="Form.GridSize" value="@value" @(f.GridSize == value ? "checked" : null) data-av-grid-size />
+                            <span class="av-size-card">
+                                <span class="av-size-icon av-size-icon--@value.ToLowerInvariant()" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+                                <span class="av-size-label">@label</span>
+                                <span class="av-size-hint">@hint</span>
+                            </span>
+                        </label>
+                    }
+                </div>
+                @if (c is not null)
+                {
+                    <div class="av-preview" data-av-grid-preview data-src="/admin/catalogo/@c.Id/vista-previa">
+                        <figure class="av-preview-frame av-preview-frame--desktop">
+                            <div class="av-preview-viewport" data-av-preview-viewport data-width="1200">
+                                <iframe title="Vista previa en escritorio" src="/admin/catalogo/@c.Id/vista-previa?tam=@f.GridSize" loading="lazy" tabindex="-1" data-av-preview-iframe></iframe>
+                            </div>
+                            <figcaption>Escritorio</figcaption>
+                        </figure>
+                        <figure class="av-preview-frame av-preview-frame--mobile">
+                            <div class="av-preview-viewport" data-av-preview-viewport data-width="375">
+                                <iframe title="Vista previa en móvil" src="/admin/catalogo/@c.Id/vista-previa?tam=@f.GridSize" loading="lazy" tabindex="-1" data-av-preview-iframe></iframe>
+                            </div>
+                            <figcaption>Móvil</figcaption>
+                        </figure>
+                    </div>
+                    <p class="form-text">Vista previa con las primeras tarjetas reales de la categoría. Se aplica al guardar.</p>
+                }
+            </section>
+        </div>
+
+        @if (Model.CanEdit)
+        {
+            <div class="av-form-actions">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg" aria-hidden="true"></i> @(c is null ? "Crear categoría" : "Guardar cambios")</button>
+                <a class="btn av-btn-secondary" href="/admin/catalogo">Cancelar</a>
+            </div>
+        }
+    </fieldset>
+</form>
+
+@section Scripts {
+    <script type="module" src="~/js/admin-catalog.js" asp-append-version="true"></script>
+}

@@ -988,3 +988,78 @@
 - **Archivos:** `memoria/03_pasos.md`, `memoria/04_avisos.md`, `memoria/02_cambios.md`.
 - **BD:** — (el hosting sigue sin 002–007)
 - **Commit:** `[F2/B2.6] Promociones y paquetes`
+
+### 2026-12-16 02:20 · F2 · B2.7 · Decisión
+- **Qué:** reglas de la administración del catálogo. El usuario eligió A en todas:
+  1. **A** — un solo bloque en dos entregas con revisión intermedia (1: categorías, atributos y botones; 2: elementos, promociones y paquetes); un cierre y un commit.
+  2. **A** — nunca se borra: solo se desactiva, con confirmación.
+  3. **A** — `Catalog.View` lee todo; `Catalog.Edit` edita todo, incluidas ofertas.
+  4. **A** — control de concurrencia con versión de fila (`ROWVERSION`); si otro guardó antes, error 50004 y no se pisa nada.
+  5. **A** — formulario de elemento en una página por secciones, autocompletado de atributos e imagen con vista previa y recorte automático.
+  6. **A** — lista de elementos con búsqueda, filtros, paginación e interruptor de activo por fila (sin acciones en lote).
+  7. **A** — selector con todos los Bootstrap Icons y buscador, leídos del CSS local.
+  8. **A** — configuración de botones guiada por tipo, sin JSON, con vista previa.
+  9. **A** — tamaño del grid con vista previa en vivo (escritorio y móvil) con tarjetas reales.
+  10. **A** — promociones y paquetes con estado, vista previa de precios, selector de elementos y ahorro máximo calculado.
+- **Archivos:** `memoria/02_cambios.md`.
+- **BD:** —
+- **Por qué:** B2.7 y regla de oro 3.
+- **Cómo revertir:** —
+- **Commit:** `[F2/B2.7] Administración del catálogo`
+
+### 2026-12-16 04:10 · F2 · B2.7 · Entrega 1: categorías, atributos y botones
+- **Qué:** administración del catálogo en `/admin/catalogo` (primera entrega de 1A):
+  - **Categorías:** lista con búsqueda (sin acentos), filtro por estado, flechas para ordenar (solo sin filtro) y desactivar con confirmación; formulario con aviso al cambiar el slug, imagen con vista previa y tamaño del grid S/M/L con vista previa en vivo (escritorio 1200 px y móvil 375 px, tarjetas reales en iframe).
+  - **Atributos:** lista con su uso por botones; alta con clave automática desde la etiqueta; la clave no cambia después; no se desactiva ni deja de filtrar un atributo que usa un botón activo.
+  - **Botones:** tabla con interruptor (sin recargar ni confirmar: es reversible y avisa con toast), orden y avisos de configuración; alta por tipo (los tipos sin atributo solo una vez); formulario guiado sin JSON con vista previa según el diseño del tipo (con valores reales en Formato) y selector de 2,078 íconos con buscador.
+  - **Concurrencia (4A):** cada formulario manda la versión de fila; si otro guardó antes, mensaje claro, no se pisa nada y se conserva lo escrito.
+  - Pestañas «Elementos» y «Ofertas» marcadas «Pronto» (entrega 2). El menú del admin ya enlaza Catálogo.
+- **Decisiones de detalle:** interruptor de botón sin confirmación; clave de atributo y tipo de botón inmutables; reordenar categorías solo sin búsqueda ni filtro; la imagen se recorta visualmente en la tarjeta; casillas y switches de Bootstrap en coral dentro del admin (son interactivos).
+- **Archivos:** `Areas/Admin/Controllers/CatalogAdminController.cs`, `Areas/Admin/Views/CatalogAdmin/*` (9 vistas), `Models/ViewModels/AdminCatalogViewModels.cs`, `Infrastructure/Admin/IconCatalog.cs`, `Infrastructure/Admin/AdminMenu.cs`, `Infrastructure/Catalog/{CatalogService,CatalogModels,CatalogServiceCollectionExtensions}.cs`, `Data/Repositories/CatalogRepository.cs`, `Models/Dtos/CatalogDtos.cs`, `wwwroot/js/admin-catalog.js`, `wwwroot/js/site.js` (toast con ícono), `wwwroot/css/admin.css`, `Infrastructure/DevChecks/{B2_7_CatalogAdminChecks,DevCatalog}.cs`, pruebas `Unit/B2_7_CatalogAdminUnitTests.cs` e `Integration/B2_7_CatalogAdminTests.cs`.
+- **BD:** `scripts_db/historial/2026-12-16_008_F2-B2.7_admin_catalogo.sql` — `RowVer ROWVERSION` en Categories, CategoryAttributes, CategoryActions, Items, Promotions y Bundles; lectores y `Save` de categorías, atributos y botones con versión de fila (50004) y `@SortOrder` opcional (al final al crear); nuevos `usp_Categories_Move`, `usp_CategoryAttributes_Move`, `usp_CategoryActions_Move`, `usp_Categories_SetActive`, `usp_CategoryAttributes_SetActive`, `usp_CategoryActions_SetEnabled`. Consolidados 01–03 actualizados. Aplicado en AppVentas y AppVentas_Test; `recrear-bd.ps1` OK (8 versiones). **Hosting:** pendiente (A-017).
+- **Checks:** 3 nuevos (permisos de las 23 acciones, reglas con categoría dev-, íconos). 42/42 Ok.
+- **Pruebas:** 29 nuevas de B2.7 en verde. `dotnet test` 431/431 tras el ajuste de B1.6 (entrada siguiente).
+- **Por qué:** B2.7, decisiones 1A–10A.
+- **Cómo revertir:** revertir el commit de B2.7 y ejecutar el reverso del script 008 (quitar SPs nuevos; las columnas RowVer no afectan).
+- **Commit:** `[F2/B2.7] Administración del catálogo`
+
+### 2026-12-16 04:40 · F1 · B1.6 · Ajuste de pruebas por B2.7 (bloque cerrado)
+- **Qué:** dos pruebas de B1.6 esperaban 7 tarjetas «Próximamente» en el panel; al habilitarse Catálogo (B2.7) son 6. Ahora calculan el número esperado desde `AdminMenu.Items` (grupo General, no disponibles), así no se rompen cuando F3 y F5 habiliten más módulos.
+- **Archivos:** `tests/AppVentas.Tests/Unit/B1_6_AdminUnitTests.cs`, `tests/AppVentas.Tests/Integration/B1_6_AdminTests.cs`.
+- **BD:** —
+- **Por qué:** regla de oro 8; el usuario aprobó el ajuste.
+- **Cómo revertir:** revertir el commit de B2.7.
+- **Pruebas:** `dotnet test` 431/431.
+- **Commit:** `[F2/B2.7] Administración del catálogo`
+
+### 2026-12-16 04:45 · F2 · B2.7 · Estado del hosting
+- **Qué:** el usuario compartió `SchemaVersions` del hosting: `001`–`007` aplicados. Falta `008` (B2.7). Nota agregada en A-017.
+- **Archivos:** `memoria/04_avisos.md`, `memoria/02_cambios.md`.
+- **BD:** —
+- **Commit:** `[F2/B2.7] Administración del catálogo`
+
+### 2026-12-16 07:15 · F2 · B2.7 · Entrega 2: elementos, promociones y paquetes
+- **Qué:** pestañas «Elementos» y «Ofertas» de cada categoría en el admin:
+  - **Elementos (5A, 6A):** lista paginada (25) con búsqueda sin acentos (nombre, slug o atributo), estado (todos/activos/inactivos), filtros (sin imagen, consultar precio, destacados, colecciones, en promoción) e interruptor por fila sin recargar. Formulario en una página por secciones: datos con slug automático, imagen con vista previa, precio o «Consultar precio», tipo de entrega, destacado/colección/activo y atributos de la categoría con autocompletado de los valores ya usados (también por valor en los de varios valores). Concurrencia con versión de fila.
+  - **Promociones (10A):** tabla con estado (vigente, programada, vencida, inactiva) e interruptor; formulario con porcentaje o precio final, toda la categoría o elementos elegidos (selector con buscador, contador y «ver solo elegidos»), vigencia y vista previa en vivo de los precios rebajados con aviso si alguno no baja.
+  - **Paquetes (10A):** tabla en el orden del sitio con flechas, ahorro máximo y avisos (sin elementos suficientes o sin ahorro); formulario con slug, «Elige N por $X», alcance, vigencia y ahorro mínimo y máximo calculado en vivo.
+- **Decisiones de detalle:**
+  - los interruptores de elementos, promociones y paquetes no piden confirmación (son reversibles); los de ofertas recargan la página para recalcular el estado;
+  - los atributos de varios valores se escriben separados por comas;
+  - las fechas se capturan en hora de la Ciudad de México y se guardan en UTC;
+  - tras guardar un elemento, la lista se abre filtrada por su nombre y lo resalta;
+  - el formulario muestra los atributos activos y los inactivos que ya tienen valor;
+  - el controlador de la entrega 1 se dividió en una base común (`CatalogAdminControllerBase`) y tres controladores (categorías, elementos y ofertas).
+- **Archivos:** `Areas/Admin/Controllers/{CatalogAdminControllerBase,CatalogItemsAdminController,CatalogOffersAdminController,CatalogAdminController}.cs`, vistas `Items`, `ItemForm`, `Offers`, `PromotionForm`, `BundleForm`, `_ItemPicker`, `_OfferDates` y `_CategoryHeader`, `Models/ViewModels/AdminCatalogViewModels.cs`, `Infrastructure/Catalog/{CatalogService,CatalogModels}.cs`, `Infrastructure/RegionalSettings.cs` (`ToUtc`), `Data/Repositories/CatalogRepository.cs`, `Models/Dtos/CatalogDtos.cs`, `wwwroot/js/admin-catalog.js`, `wwwroot/css/admin.css`, `Infrastructure/DevChecks/B2_7_CatalogAdminChecks.cs`, pruebas `Unit/B2_7_CatalogAdminUnitTests.cs` e `Integration/B2_7_CatalogAdmin{Tests,ItemsOffersTests}.cs`.
+- **BD:** `scripts_db/historial/2026-12-16_009_F2-B2.7_admin_elementos_ofertas.sql` — `usp_Items_GetAdminPaged`, `usp_Items_GetPickList`, `usp_ItemAttributeValues_GetSuggestions`, `usp_Promotions_GetAdminByCategory`, `usp_Promotions_GetById`, `usp_Promotions_SetActive`, `usp_Bundles_GetAdminByCategory`, `usp_Bundles_GetById`, `usp_Bundles_SetActive`, `usp_Bundles_Move`; `usp_Items_GetById` devuelve `RowVer`; `usp_Items_Save`, `usp_Promotions_Save` y `usp_Bundles_Save` con `@RowVersion` (50004). Consolidados 02 y 03 actualizados. Aplicado en AppVentas y AppVentas_Test; `recrear-bd.ps1` OK (9 versiones). **Hosting:** faltan 008 y 009 (A-017).
+- **Checks:** el de permisos cubre los tres controladores; nuevo «Elementos y ofertas al editar» (categoría dev-: filtros, concurrencia en elemento, promoción y paquete, promoción programada, orden de paquetes). B2.7: 4 checks.
+- **Pruebas:** 21 nuevas (unitarias e integración). `dotnet test` 452/452. Verificado en navegador: escritorio, móvil 375 px y modo oscuro.
+- **Por qué:** B2.7, decisiones 5A, 6A y 10A.
+- **Cómo revertir:** revertir el commit de B2.7 y ejecutar el reverso del script 009 (quitar los SPs nuevos y el parámetro `@RowVersion`).
+- **Commit:** `[F2/B2.7] Administración del catálogo`
+
+### 2026-12-16 07:30 · F2 · B2.7 · Cierre
+- **Qué:** el usuario confirmó el cierre de B2.7. T2.7.1–T2.7.7 marcadas en Pasos; con esto F2 queda completa y «Estado actual» apunta a B3.1. El hosting sigue sin 008 y 009 (A-017).
+- **Archivos:** `memoria/03_pasos.md`, `memoria/02_cambios.md`.
+- **BD:** —
+- **Commit:** `[F2/B2.7] Administración del catálogo`

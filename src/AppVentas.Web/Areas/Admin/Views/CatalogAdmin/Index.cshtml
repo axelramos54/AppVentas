@@ -1,0 +1,136 @@
+@model AdminCategoryListViewModel
+@using AppVentas.Web.Infrastructure.Catalog
+@* Lista de categorías (F2/B2.7): búsqueda, estado, orden con flechas y activar/desactivar con confirmación. *@
+@{
+    string PageUrl(int page) => $"/admin/catalogo?{(string.IsNullOrEmpty(Model.Search) ? "" : $"q={Uri.EscapeDataString(Model.Search)}&")}estado={Model.Status}&pagina={page}";
+}
+<section aria-labelledby="titulo-catalogo" data-av-admin-catalog>
+    <div class="av-admin-head">
+        <div class="av-admin-head-text">
+            <p class="av-eyebrow mb-2">Administración</p>
+            <h1 id="titulo-catalogo" class="h2 mb-1">Catálogo</h1>
+            <p class="av-muted mb-0">Categorías del sitio, en el orden en que se muestran.</p>
+        </div>
+        @if (Model.CanEdit)
+        {
+            <div class="av-admin-head-actions">
+                <a class="btn btn-primary" href="/admin/catalogo/nueva"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nueva categoría</a>
+            </div>
+        }
+    </div>
+
+    <form class="av-list-tools" method="get" action="/admin/catalogo" role="search" data-av-list-filters>
+        <div class="av-search">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input class="form-control" type="search" name="q" value="@Model.Search" placeholder="Buscar categoría" aria-label="Buscar categoría" maxlength="100" />
+        </div>
+        <div class="av-segmented" role="radiogroup" aria-label="Estado">
+            @foreach (var (value, label) in AdminCategoryListViewModel.Statuses)
+            {
+                <input type="radio" id="estado-@value" name="estado" value="@value" @(Model.Status == value ? "checked" : null) data-av-autosubmit />
+                <label for="estado-@value">@label</label>
+            }
+        </div>
+        <noscript><button type="submit" class="btn av-btn-secondary">Filtrar</button></noscript>
+    </form>
+
+    @if (Model.Items.Count == 0)
+    {
+        <div class="av-empty">
+            <i class="bi bi-collection" aria-hidden="true"></i>
+            <p class="mb-0">@(string.IsNullOrEmpty(Model.Search) && Model.Status == "todas" ? "Todavía no hay categorías." : "Ninguna categoría coincide con la búsqueda.")</p>
+        </div>
+    }
+    else
+    {
+        <div class="av-table-wrap">
+            <table class="table av-table align-middle mb-0">
+                <thead>
+                    <tr>
+                        @if (Model.CanReorder) { <th scope="col" class="av-col-order"><span class="visually-hidden">Orden</span></th> }
+                        <th scope="col">Categoría</th>
+                        <th scope="col" class="text-end">Elementos</th>
+                        <th scope="col" class="d-none d-md-table-cell">Tarjetas</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col" class="text-end"><span class="visually-hidden">Acciones</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (var i = 0; i < Model.Items.Count; i++)
+                    {
+                        var c = Model.Items[i];
+                        <tr id="categoria-@c.Id" class="@(c.IsActive ? null : "is-inactive")" data-av-row="@c.Slug">
+                            @if (Model.CanReorder)
+                            {
+                                <td class="av-col-order">
+                                    <partial name="_MoveButtons" model="@(new MoveButtonsModel($"/admin/catalogo/{c.Id}/mover", c.Name, i == 0, i == Model.Items.Count - 1))" />
+                                </td>
+                            }
+                            <td>
+                                <a class="av-row-link" href="/admin/catalogo/@c.Id">
+                                    <span class="av-thumb" aria-hidden="true">
+                                        @if (c.ImagePath is { } path)
+                                        {
+                                            <img src="@CatalogImageService.Url(path, 480)" alt="" loading="lazy" />
+                                        }
+                                        else
+                                        {
+                                            @ItemCard.Initials(c.Name)
+                                        }
+                                    </span>
+                                    <span>
+                                        <span class="av-row-title">@c.Name</span>
+                                        <span class="av-row-sub">/servicios/@c.Slug</span>
+                                    </span>
+                                </a>
+                            </td>
+                            <td class="text-end av-num">@c.ItemCount<span class="av-muted"> / @c.TotalItemCount</span></td>
+                            <td class="d-none d-md-table-cell">@(c.GridSize switch { "S" => "Chicas", "L" => "Grandes", _ => "Medianas" })</td>
+                            <td><span class="av-state @(c.IsActive ? "is-on" : "is-off")">@(c.IsActive ? "Activa" : "Inactiva")</span></td>
+                            <td class="text-end">
+                                <div class="av-row-actions">
+                                    <a class="av-btn-icon" href="/admin/catalogo/@c.Id/botones" title="Botones de @c.Name" aria-label="Botones de @c.Name"><i class="bi bi-ui-radios" aria-hidden="true"></i></a>
+                                    @if (c.IsActive)
+                                    {
+                                        <a class="av-btn-icon" href="/servicios/@c.Slug" target="_blank" rel="noopener" title="Ver en el sitio" aria-label="Ver @c.Name en el sitio"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+                                    }
+                                    @if (Model.CanEdit)
+                                    {
+                                        <form method="post" asp-antiforgery="true" action="/admin/catalogo/@c.Id/activo"
+                                              data-av-confirm="@(c.IsActive ? $"¿Desactivar «{c.Name}»? Deja de verse en el sitio con todos sus elementos. No se borra nada y puedes activarla de nuevo." : null)"
+                                              data-av-confirm-ok="Desactivar">
+                                            <input type="hidden" name="activo" value="@(c.IsActive ? "false" : "true")" />
+                                            <input type="hidden" name="volver" value="@PageUrl(Model.Page)#categoria-@c.Id" />
+                                            <button type="submit" class="av-btn-icon" title="@(c.IsActive ? "Desactivar" : "Activar")" aria-label="@(c.IsActive ? "Desactivar" : "Activar") @c.Name">
+                                                <i class="bi @(c.IsActive ? "bi-eye-slash" : "bi-eye")" aria-hidden="true"></i>
+                                            </button>
+                                        </form>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="av-list-foot">
+            <p class="av-muted small mb-0">@Model.Total @(Model.Total == 1 ? "categoría" : "categorías")@(Model.CanEdit && !Model.CanReorder ? " · quita la búsqueda y el filtro para ordenarlas" : "")</p>
+            @if (Model.TotalPages > 1)
+            {
+                <nav aria-label="Páginas">
+                    <ul class="pagination pagination-sm mb-0">
+                        @for (var p = 1; p <= Model.TotalPages; p++)
+                        {
+                            <li class="page-item @(p == Model.Page ? "active" : null)"><a class="page-link" href="@PageUrl(p)" aria-current="@(p == Model.Page ? "page" : null)">@p</a></li>
+                        }
+                    </ul>
+                </nav>
+            }
+        </div>
+    }
+</section>
+
+@section Scripts {
+    <script type="module" src="~/js/admin-catalog.js" asp-append-version="true"></script>
+}

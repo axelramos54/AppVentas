@@ -1,0 +1,100 @@
+@model AdminAttributesViewModel
+@* Atributos de una categoría (F2/B2.7): orden, filtrable, botones que lo usan y activar/desactivar con confirmación. *@
+@{
+    var c = Model.View.Category;
+    var attributes = Model.View.Attributes;
+    var canEdit = Model.Header.CanEdit;
+}
+<partial name="_CategoryHeader" model="Model.Header" />
+
+<section aria-labelledby="titulo-atributos" data-av-attributes>
+    <div class="av-section-head">
+        <div>
+            <h2 id="titulo-atributos" class="h5 mb-1">Atributos</h2>
+            <p class="av-muted small mb-0">Datos propios de cada elemento de @c.Name (por ejemplo, Director o Género). Los filtrables pueden usarse en los botones.</p>
+        </div>
+        @if (canEdit)
+        {
+            <a class="btn btn-primary btn-sm" href="/admin/catalogo/@c.Id/atributos/nuevo"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nuevo atributo</a>
+        }
+    </div>
+
+    @if (attributes.Count == 0)
+    {
+        <div class="av-empty">
+            <i class="bi bi-tags" aria-hidden="true"></i>
+            <p class="mb-0">Esta categoría todavía no tiene atributos.</p>
+        </div>
+    }
+    else
+    {
+        <div class="av-table-wrap">
+            <table class="table av-table align-middle mb-0">
+                <thead>
+                    <tr>
+                        @if (canEdit) { <th scope="col" class="av-col-order"><span class="visually-hidden">Orden</span></th> }
+                        <th scope="col">Atributo</th>
+                        <th scope="col" class="d-none d-md-table-cell">Tipo</th>
+                        <th scope="col">Uso</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col" class="text-end"><span class="visually-hidden">Acciones</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (var i = 0; i < attributes.Count; i++)
+                    {
+                        var a = attributes[i];
+                        var usedBy = Model.UsedBy(a.Key);
+                        <tr id="atributo-@a.Id" class="@(a.IsActive ? null : "is-inactive")" data-av-row="@a.Key">
+                            @if (canEdit)
+                            {
+                                <td class="av-col-order">
+                                    <partial name="_MoveButtons" model="@(new MoveButtonsModel($"/admin/catalogo/{c.Id}/atributos/{a.Id}/mover", a.Label, i == 0, i == attributes.Count - 1))" />
+                                </td>
+                            }
+                            <td>
+                                <a class="av-row-link" href="/admin/catalogo/@c.Id/atributos/@a.Id">
+                                    <span>
+                                        <span class="av-row-title">@a.Label</span>
+                                        <span class="av-row-sub"><code>@a.Key</code></span>
+                                    </span>
+                                </a>
+                            </td>
+                            <td class="d-none d-md-table-cell">@(AttributeFormModel.DataTypes.First(t => t.Value == a.DataType).Label)@(a.IsMultiValue ? " · varios" : "")</td>
+                            <td>
+                                <div class="av-tags">
+                                    @if (a.IsFilterable) { <span class="av-tag">Filtrable</span> }
+                                    @foreach (var label in usedBy) { <span class="av-tag av-tag--cold"><i class="bi bi-ui-radios" aria-hidden="true"></i> @label</span> }
+                                    @if (!a.IsFilterable && usedBy.Count == 0) { <span class="av-muted small">Solo en el detalle</span> }
+                                </div>
+                            </td>
+                            <td><span class="av-state @(a.IsActive ? "is-on" : "is-off")">@(a.IsActive ? "Activo" : "Inactivo")</span></td>
+                            <td class="text-end">
+                                <div class="av-row-actions">
+                                    <a class="av-btn-icon" href="/admin/catalogo/@c.Id/atributos/@a.Id" title="@(canEdit ? "Editar" : "Ver")" aria-label="@(canEdit ? "Editar" : "Ver") @a.Label">
+                                        <i class="bi @(canEdit ? "bi-pencil" : "bi-eye")" aria-hidden="true"></i>
+                                    </a>
+                                    @if (canEdit)
+                                    {
+                                        <form method="post" asp-antiforgery="true" action="/admin/catalogo/@c.Id/atributos/@a.Id/activo"
+                                              data-av-confirm="@(a.IsActive ? $"¿Desactivar «{a.Label}»? Deja de mostrarse y de poder filtrarse. Los valores guardados se conservan." : null)"
+                                              data-av-confirm-ok="Desactivar">
+                                            <input type="hidden" name="activo" value="@(a.IsActive ? "false" : "true")" />
+                                            <button type="submit" class="av-btn-icon" title="@(a.IsActive ? "Desactivar" : "Activar")" aria-label="@(a.IsActive ? "Desactivar" : "Activar") @a.Label">
+                                                <i class="bi @(a.IsActive ? "bi-eye-slash" : "bi-eye")" aria-hidden="true"></i>
+                                            </button>
+                                        </form>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@section Scripts {
+    <script type="module" src="~/js/admin-catalog.js" asp-append-version="true"></script>
+}

@@ -1,0 +1,32 @@
+@model (IReadOnlyList<AppVentas.Web.Models.Dtos.ItemPickDto> Items, IReadOnlyList<int> Selected, string Hint)
+@using AppVentas.Web.Infrastructure.Catalog
+@* Selector de elementos de promociones y paquetes (F2/B2.7, 10A): solo los que tienen precio; buscador y conteo. Sin JS es una lista de casillas. *@
+@{
+    var priced = Model.Items.Where(i => !i.IsPriceOnRequest && i.Price is not null).ToList();
+    var selected = Model.Selected.ToHashSet();
+    var error = ViewData.ModelState["Form.ItemIds"]?.Errors.FirstOrDefault()?.ErrorMessage;
+}
+<div class="av-picker" data-av-picker>
+    <div class="av-picker-head">
+        <div class="av-search av-search--sm">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input class="form-control form-control-sm" type="search" placeholder="Buscar elemento" aria-label="Buscar elemento para elegir" data-av-picker-search />
+        </div>
+        <p class="small mb-0" aria-live="polite"><strong data-av-picker-count>@priced.Count(i => selected.Contains(i.Id))</strong> elegidos de @priced.Count</p>
+        <button type="button" class="btn btn-sm av-btn-secondary" data-av-picker-only hidden>Ver solo elegidos</button>
+    </div>
+    @if (error is not null) { <p class="av-field-error mb-2">@error</p> }
+    <ul class="av-picker-list" aria-label="Elementos con precio">
+        @foreach (var i in priced)
+        {
+            <li data-av-picker-item data-name="@i.Name.ToLowerInvariant()">
+                <label class="@(i.IsActive ? null : "is-inactive")">
+                    <input type="checkbox" name="Form.ItemIds" value="@i.Id" @(selected.Contains(i.Id) ? "checked" : null) />
+                    <span class="av-picker-name">@i.Name@(i.IsActive ? null : " (inactivo)")</span>
+                    <span class="av-picker-price av-num">@ItemCard.Money(i.Price!.Value)</span>
+                </label>
+            </li>
+        }
+    </ul>
+    <p class="form-text mb-0">@Model.Hint</p>
+</div>

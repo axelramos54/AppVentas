@@ -1,0 +1,102 @@
+@model AdminOfferFormViewModel<PromotionFormModel>
+@using AppVentas.Web.Infrastructure.Catalog
+@* Promoción (F2/B2.7, 10A): descuento en % o precio final, a toda la categoría o a elementos elegidos, vigencia opcional,
+   y vista previa en vivo de los precios (mismo redondeo que el SP: porcentaje a pesos enteros). *@
+@{
+    var c = Model.Header.Category;
+    var f = Model.Form;
+    var canEdit = Model.Header.CanEdit;
+    var action = f.Id is null ? $"/admin/catalogo/{c.Id}/ofertas/promociones/nueva" : $"/admin/catalogo/{c.Id}/ofertas/promociones/{f.Id}";
+}
+<partial name="~/Areas/Admin/Views/CatalogAdmin/_CategoryHeader.cshtml" model="Model.Header" />
+
+<div class="av-section-head">
+    <div>
+        <h2 class="h5 mb-1">@(f.Id is null ? "Nueva promoción" : $"Promoción «{f.Name}»")</h2>
+        <p class="av-muted small mb-0">Rebaja el precio normal. Con porcentaje, el precio se redondea a pesos enteros.</p>
+    </div>
+    @if (Model.Status is { } st)
+    {
+        <span class="av-state @OfferStatuses.CssClass(st)">@OfferStatuses.Label(st)</span>
+    }
+</div>
+
+<partial name="~/Views/Account/_FormErrors.cshtml" />
+
+<form method="post" asp-antiforgery="true" action="@action" novalidate class="av-admin-form" data-av-offer-form="promotion">
+    <input type="hidden" asp-for="Form.RowVersion" />
+    <script type="application/json" data-av-offer-items>@Html.Raw(Model.ItemsJson)</script>
+    <fieldset disabled="@(!canEdit)">
+        <div class="av-form-grid">
+            <section class="av-form-section" aria-labelledby="sec-datos">
+                <h3 id="sec-datos" class="h6 av-form-section-title">Datos</h3>
+                <div class="mb-3">
+                    <label class="form-label" asp-for="Form.Name"></label>
+                    <input class="form-control" asp-for="Form.Name" maxlength="120" autocomplete="off" />
+                    <span asp-validation-for="Form.Name" class="av-field-error"></span>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" asp-for="Form.Description"></label>
+                    <input class="form-control" asp-for="Form.Description" maxlength="300" aria-describedby="desc-help" />
+                    <p id="desc-help" class="form-text mb-0">Se ve en la tarjeta «Promociones» de la categoría.</p>
+                    <span asp-validation-for="Form.Description" class="av-field-error"></span>
+                </div>
+                <fieldset class="mb-3">
+                    <legend class="form-label">Tipo de descuento</legend>
+                    <div class="av-choice-row">
+                        <label class="av-choice"><input type="radio" name="Form.DiscountType" value="Percent" @(f.DiscountType != "FixedPrice" ? "checked" : null) data-av-discount-type /> <span><i class="bi bi-percent" aria-hidden="true"></i> Porcentaje</span></label>
+                        <label class="av-choice"><input type="radio" name="Form.DiscountType" value="FixedPrice" @(f.DiscountType == "FixedPrice" ? "checked" : null) data-av-discount-type /> <span><i class="bi bi-tag" aria-hidden="true"></i> Precio final</span></label>
+                    </div>
+                </fieldset>
+                <div class="mb-0">
+                    <label class="form-label" asp-for="Form.DiscountValue" data-av-discount-label>@(f.DiscountType == "FixedPrice" ? "Precio final (MXN)" : "Descuento (%)")</label>
+                    <input class="form-control av-input-short" asp-for="Form.DiscountValue" type="number" min="0.01" step="0.01" inputmode="decimal" data-av-discount-value />
+                    <span asp-validation-for="Form.DiscountValue" class="av-field-error"></span>
+                </div>
+            </section>
+
+            <section class="av-form-section" aria-labelledby="sec-vigencia">
+                <h3 id="sec-vigencia" class="h6 av-form-section-title">Vigencia</h3>
+                <partial name="~/Areas/Admin/Views/CatalogAdmin/_OfferDates.cshtml" model="f" />
+            </section>
+
+            <section class="av-form-section av-form-section--wide" aria-labelledby="sec-alcance">
+                <h3 id="sec-alcance" class="h6 av-form-section-title">Aplica a</h3>
+                <div class="av-choice-row mb-3">
+                    @foreach (var (value, label) in AdminOfferFormViewModel<PromotionFormModel>.Scopes)
+                    {
+                        <label class="av-choice"><input type="radio" name="Form.Scope" value="@value" @(f.Scope == value ? "checked" : null) data-av-offer-scope /> <span>@label</span></label>
+                    }
+                </div>
+                <div data-av-offer-picker hidden="@(f.Scope != "Items")">
+                    <partial name="~/Areas/Admin/Views/CatalogAdmin/_ItemPicker.cshtml" model="@((Model.Items, (IReadOnlyList<int>)f.ItemIds, "Solo se listan los elementos con precio; «Consultar precio» no admite descuento."))" />
+                </div>
+            </section>
+
+            <section class="av-form-section av-form-section--wide" aria-labelledby="sec-vista" aria-live="polite">
+                <h3 id="sec-vista" class="h6 av-form-section-title">Vista previa de precios</h3>
+                <p class="mb-2" data-av-offer-summary>Escribe el descuento para ver cómo quedan los precios.</p>
+                <p class="av-field-warning small mb-2" data-av-offer-warning hidden></p>
+                <div class="av-table-wrap" data-av-offer-table hidden>
+                    <table class="table av-table av-table--compact align-middle mb-0">
+                        <thead><tr><th scope="col">Elemento</th><th scope="col" class="text-end">Normal</th><th scope="col" class="text-end">Con la promoción</th></tr></thead>
+                        <tbody data-av-offer-rows></tbody>
+                    </table>
+                </div>
+                <p class="form-text mb-0">Se consideran los elementos activos. Si otra promoción deja un precio más bajo, gana esa.</p>
+            </section>
+        </div>
+
+        @if (canEdit)
+        {
+            <div class="av-form-actions">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg" aria-hidden="true"></i> @(f.Id is null ? "Crear promoción" : "Guardar cambios")</button>
+                <a class="btn av-btn-secondary" href="/admin/catalogo/@c.Id/ofertas">Cancelar</a>
+            </div>
+        }
+    </fieldset>
+</form>
+
+@section Scripts {
+    <script type="module" src="~/js/admin-catalog.js" asp-append-version="true"></script>
+}

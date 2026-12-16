@@ -1,0 +1,189 @@
+@model AdminItemFormViewModel
+@using AppVentas.Web.Infrastructure.Catalog
+@inject Microsoft.Extensions.Options.IOptions<CatalogOptions> CatalogSettings
+@* Elemento (F2/B2.7, 5A): una página con secciones; atributos con autocompletado de valores ya usados; imagen con vista previa. *@
+@{
+    var c = Model.Header.Category;
+    var f = Model.Form;
+    var item = Model.Item;
+    var canEdit = Model.Header.CanEdit;
+    var pricing = item is null ? null : ItemPricing.From(item.Price, item.IsPriceOnRequest, item.PromoPrice);
+}
+<partial name="~/Areas/Admin/Views/CatalogAdmin/_CategoryHeader.cshtml" model="Model.Header" />
+
+<partial name="~/Views/Account/_FormErrors.cshtml" />
+
+<form method="post" asp-antiforgery="true" action="@Model.Action" enctype="multipart/form-data" novalidate
+      class="av-admin-form" data-av-item-form data-original-slug="@item?.Slug">
+    <input type="hidden" asp-for="Form.RowVersion" />
+    <fieldset disabled="@(!canEdit)">
+        <div class="av-form-grid">
+            <section class="av-form-section" aria-labelledby="sec-datos">
+                <h2 id="sec-datos" class="h6 av-form-section-title">Datos</h2>
+                <div class="mb-3">
+                    <label class="form-label" asp-for="Form.Name"></label>
+                    <input class="form-control" asp-for="Form.Name" maxlength="200" autocomplete="off" data-av-slug-source />
+                    <span asp-validation-for="Form.Name" class="av-field-error"></span>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" asp-for="Form.Slug"></label>
+                    <div class="input-group">
+                        <span class="input-group-text av-slug-prefix">/@c.Slug/</span>
+                        <input class="form-control" asp-for="Form.Slug" maxlength="200" autocomplete="off" spellcheck="false"
+                               placeholder="se genera del nombre" data-av-slug aria-describedby="slug-help slug-warning" />
+                    </div>
+                    <p id="slug-help" class="form-text mb-0">Minúsculas, números y guiones. Déjalo vacío para generarlo del nombre.</p>
+                    <p id="slug-warning" class="av-field-warning mb-0" data-av-slug-warning hidden>
+                        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Cambiar la dirección rompe los enlaces que ya se compartieron.
+                    </p>
+                    <span asp-validation-for="Form.Slug" class="av-field-error"></span>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" asp-for="Form.ShortDescription"></label>
+                    <input class="form-control" asp-for="Form.ShortDescription" maxlength="300" aria-describedby="short-help" />
+                    <p id="short-help" class="form-text mb-0">Se ve en la tarjeta del grid y en los resultados de búsqueda.</p>
+                    <span asp-validation-for="Form.ShortDescription" class="av-field-error"></span>
+                </div>
+                <div class="mb-0">
+                    <label class="form-label" asp-for="Form.Description"></label>
+                    <textarea class="form-control" asp-for="Form.Description" rows="5" maxlength="4000"></textarea>
+                    <span asp-validation-for="Form.Description" class="av-field-error"></span>
+                </div>
+            </section>
+
+            <section class="av-form-section" aria-labelledby="sec-imagen">
+                <h2 id="sec-imagen" class="h6 av-form-section-title">Imagen</h2>
+                <div class="av-image-field" data-av-image-field>
+                    <div class="av-image-preview" data-av-image-preview>
+                        @if (item?.ImagePath is { } path)
+                        {
+                            <img src="@CatalogImageService.Url(path, 480)" alt="Imagen actual de @item.Name" />
+                        }
+                        else
+                        {
+                            <span class="av-thumb av-thumb--lg" aria-hidden="true">@ItemCard.Initials(item?.Name ?? f.Name)</span>
+                        }
+                    </div>
+                    <div>
+                        <label class="btn btn-sm av-btn-secondary mb-2" for="image"><i class="bi bi-upload" aria-hidden="true"></i> Elegir imagen</label>
+                        <input class="visually-hidden" type="file" id="image" name="image" accept="image/jpeg,image/png,image/webp" data-av-image-input />
+                        <p class="form-text mb-0">JPG, PNG o WebP de hasta @((CatalogSettings.Value.Images.MaxBytes / (1024 * 1024.0)).ToString("0.#")) MB. La tarjeta la recorta al centro sola.</p>
+                        <p class="small mb-0" data-av-image-name hidden></p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="av-form-section" aria-labelledby="sec-precio" data-av-price-section>
+                <h2 id="sec-precio" class="h6 av-form-section-title">Precio y entrega</h2>
+                <div class="mb-2">
+                    <label class="form-label" asp-for="Form.Price"></label>
+                    <div class="input-group av-price-input">
+                        <span class="input-group-text">$</span>
+                        <input class="form-control" asp-for="Form.Price" type="number" min="0" step="0.01" inputmode="decimal" data-av-price />
+                        <span class="input-group-text">MXN</span>
+                    </div>
+                    <span asp-validation-for="Form.Price" class="av-field-error"></span>
+                </div>
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" role="switch" asp-for="Form.IsPriceOnRequest" data-av-on-request />
+                    <label class="form-check-label" asp-for="Form.IsPriceOnRequest"></label>
+                </div>
+                @if (pricing is { HasPromotion: true })
+                {
+                    <p class="av-note small mb-3"><i class="bi bi-percent" aria-hidden="true"></i> Hoy se vende en <strong>@pricing.Text</strong> por una promoción vigente (@pricing.BadgeText).</p>
+                }
+                <fieldset>
+                    <legend class="form-label">Se entrega como</legend>
+                    <div class="av-choice-row">
+                        @foreach (var (value, label, icon) in ItemFormModel.DeliveryTypes)
+                        {
+                            <label class="av-choice">
+                                <input type="radio" name="Form.DeliveryType" value="@value" @(f.DeliveryType == value ? "checked" : null) />
+                                <span><i class="bi @icon" aria-hidden="true"></i> @label</span>
+                            </label>
+                        }
+                    </div>
+                </fieldset>
+            </section>
+
+            <section class="av-form-section" aria-labelledby="sec-marcas">
+                <h2 id="sec-marcas" class="h6 av-form-section-title">En el sitio</h2>
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" role="switch" asp-for="Form.IsActive" />
+                    <label class="form-check-label" asp-for="Form.IsActive"></label>
+                </div>
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" role="switch" asp-for="Form.IsFeatured" />
+                    <label class="form-check-label" asp-for="Form.IsFeatured"></label>
+                </div>
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" asp-for="Form.IsCollection" />
+                    <label class="form-check-label" asp-for="Form.IsCollection"></label>
+                </div>
+                @if (item is { IsActive: true } && c.IsActive)
+                {
+                    <a class="btn btn-sm av-btn-secondary mt-3" href="@ItemCard.DetailUrl(c.Slug, item.Slug)" target="_blank" rel="noopener">
+                        <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Ver en el sitio
+                    </a>
+                }
+            </section>
+
+            <section class="av-form-section av-form-section--wide" aria-labelledby="sec-atributos">
+                <h2 id="sec-atributos" class="h6 av-form-section-title">Atributos de @c.Name</h2>
+                @if (Model.Attributes.Count == 0)
+                {
+                    <p class="av-muted small mb-0">
+                        Esta categoría no tiene atributos.
+                        @if (canEdit) { <a href="/admin/catalogo/@c.Id/atributos/nuevo">Agrega uno</a> }
+                    </p>
+                }
+                else
+                {
+                    <div class="av-attr-grid">
+                        @foreach (var a in Model.Attributes)
+                        {
+                            var id = $"valor-{a.Key}";
+                            var name = $"Form.Values[{a.Key}]";
+                            var suggestions = Model.Suggestions.GetValueOrDefault(a.Key) ?? [];
+                            var help = a.IsMultiValue ? "Varios valores: sepáralos con comas." : a.DataType switch { "Year" => "Un año, p. ej., 2024.", "Number" => "Un número.", _ => null };
+                            var error = ViewData.ModelState[name]?.Errors.FirstOrDefault()?.ErrorMessage;
+                            <div>
+                                <label class="form-label" for="@id">
+                                    @a.Label
+                                    @if (!a.IsActive) { <span class="av-tag is-muted ms-1">inactivo</span> }
+                                </label>
+                                <input class="form-control @(error is null ? null : "is-invalid")" id="@id" name="@name" value="@f.Values.GetValueOrDefault(a.Key)"
+                                       maxlength="@(a.IsMultiValue ? 2000 : 200)" autocomplete="off"
+                                       inputmode="@(a.DataType is "Year" or "Number" && !a.IsMultiValue ? "decimal" : null)"
+                                       list="@(suggestions.Count > 0 ? $"sugerencias-{a.Key}" : null)"
+                                       data-av-attr-input="@(a.IsMultiValue ? "multi" : "single")"
+                                       aria-describedby="@(help is null ? null : $"{id}-ayuda")" />
+                                @if (help is not null) { <p id="@id-ayuda" class="form-text mb-0">@help</p> }
+                                @if (error is not null) { <span class="av-field-error">@error</span> }
+                                @if (suggestions.Count > 0)
+                                {
+                                    <datalist id="sugerencias-@a.Key">
+                                        @foreach (var s in suggestions) { <option value="@s"></option> }
+                                    </datalist>
+                                }
+                            </div>
+                        }
+                    </div>
+                    <p class="form-text mb-0 mt-3">Al escribir, se sugieren los valores que ya usan otros elementos: así los filtros no se dividen por diferencias de escritura.</p>
+                }
+            </section>
+        </div>
+
+        @if (canEdit)
+        {
+            <div class="av-form-actions">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg" aria-hidden="true"></i> @(item is null ? "Crear elemento" : "Guardar cambios")</button>
+                <a class="btn av-btn-secondary" href="/admin/catalogo/@c.Id/elementos">Cancelar</a>
+            </div>
+        }
+    </fieldset>
+</form>
+
+@section Scripts {
+    <script type="module" src="~/js/admin-catalog.js" asp-append-version="true"></script>
+}

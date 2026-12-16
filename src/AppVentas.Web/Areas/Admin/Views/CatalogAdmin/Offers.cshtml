@@ -1,0 +1,197 @@
+@model AdminOffersViewModel
+@using AppVentas.Web.Infrastructure
+@using AppVentas.Web.Infrastructure.Catalog
+@inject Microsoft.Extensions.Options.IOptions<RegionalSettings> Regional
+@* Ofertas de una categoría (F2/B2.7, 10A): promociones por estado y paquetes en su orden, con interruptor, ahorro y vigencia. *@
+@{
+    var c = Model.Header.Category;
+    var canEdit = Model.Header.CanEdit;
+    var promotions = Model.SortedPromotions;
+    var bundles = Model.Bundles;
+    string Date(DateTime utc) => Regional.Value.ToLocal(utc).ToString("d MMM yyyy, HH:mm", System.Globalization.CultureInfo.GetCultureInfo("es-MX"));
+    string Validity(DateTime? starts, DateTime? ends) => (starts, ends) switch
+    {
+        (null, null) => "Sin fechas",
+        ({ } s, null) => $"Desde {Date(s)}",
+        (null, { } e) => $"Hasta {Date(e)}",
+        ({ } s, { } e) => $"{Date(s)} – {Date(e)}",
+    };
+    string StatusClass(OfferStatus s) => s switch
+    {
+        OfferStatus.Current => "is-on",
+        OfferStatus.Scheduled => "is-scheduled",
+        OfferStatus.Expired => "is-expired",
+        _ => "is-off",
+    };
+}
+<partial name="~/Areas/Admin/Views/CatalogAdmin/_CategoryHeader.cshtml" model="Model.Header" />
+
+<section aria-labelledby="titulo-promociones" class="mb-5" data-av-promotions-admin>
+    <div class="av-section-head">
+        <div>
+            <h2 id="titulo-promociones" class="h5 mb-1">Promociones</h2>
+            <p class="av-muted small mb-0">Descuentos sobre el precio normal. Si a un elemento le aplican dos, gana el precio más bajo.</p>
+        </div>
+        @if (canEdit)
+        {
+            <a class="btn btn-primary" href="/admin/catalogo/@c.Id/ofertas/promociones/nueva"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nueva promoción</a>
+        }
+    </div>
+
+    @if (promotions.Count == 0)
+    {
+        <div class="av-empty">
+            <i class="bi bi-percent" aria-hidden="true"></i>
+            <p class="mb-0">@c.Name todavía no tiene promociones.</p>
+        </div>
+    }
+    else
+    {
+        <div class="av-table-wrap">
+            <table class="table av-table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col" class="av-col-switch">Activa</th>
+                        <th scope="col">Promoción</th>
+                        <th scope="col">Descuento</th>
+                        <th scope="col" class="d-none d-md-table-cell">Vigencia</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col" class="text-end"><span class="visually-hidden">Acciones</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in promotions)
+                    {
+                        var status = Model.StatusOf(p);
+                        <tr id="promocion-@p.Id" class="@(p.IsActive ? null : "is-inactive")" data-av-row="promocion-@p.Id" data-av-status="@status">
+                            <td class="av-col-switch">
+                                <form method="post" asp-antiforgery="true" action="/admin/catalogo/@c.Id/ofertas/promociones/@p.Id/activo" data-av-switch-form data-av-switch-reload>
+                                    <input type="hidden" name="activo" value="@(p.IsActive ? "false" : "true")" />
+                                    <button type="submit" class="av-switch" role="switch" aria-checked="@(p.IsActive ? "true" : "false")"
+                                            aria-label="Activar «@p.Name»" disabled="@(!canEdit)" data-av-switch>
+                                        <span class="av-switch-knob" aria-hidden="true"></span>
+                                    </button>
+                                </form>
+                            </td>
+                            <td>
+                                <a class="av-row-link" href="/admin/catalogo/@c.Id/ofertas/promociones/@p.Id">
+                                    <span>
+                                        <span class="av-row-title">@p.Name</span>
+                                        <span class="av-row-sub">@(p.Scope == "Category" ? "Toda la categoría" : "Elementos elegidos") · rebaja @p.ItemCount @(p.ItemCount == 1 ? "elemento" : "elementos")</span>
+                                    </span>
+                                </a>
+                            </td>
+                            <td class="av-num">
+                                @(p.DiscountType == "Percent" ? $"−{p.DiscountValue:0.##} %" : $"Precio final {ItemCard.Money(p.DiscountValue)}")
+                                @if (p.DiscountType == "FixedPrice" && p.MaxPercent > 0) { <span class="av-muted small d-block">hasta −@p.MaxPercent %</span> }
+                            </td>
+                            <td class="d-none d-md-table-cell av-muted small">@Validity(p.StartsAt, p.EndsAt)</td>
+                            <td><span class="av-state @StatusClass(status)">@OfferStatuses.Label(status)</span></td>
+                            <td class="text-end">
+                                <div class="av-row-actions">
+                                    <a class="av-btn-icon" href="/admin/catalogo/@c.Id/ofertas/promociones/@p.Id" title="@(canEdit ? "Editar" : "Ver")" aria-label="@(canEdit ? "Editar" : "Ver") @p.Name">
+                                        <i class="bi @(canEdit ? "bi-pencil" : "bi-eye")" aria-hidden="true"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+<section aria-labelledby="titulo-paquetes" data-av-bundles-admin>
+    <div class="av-section-head">
+        <div>
+            <h2 id="titulo-paquetes" class="h5 mb-1">Paquetes</h2>
+            <p class="av-muted small mb-0">«Elige N por $X». Se muestran sobre el grid en este orden; el ahorro se calcula con los precios normales.</p>
+        </div>
+        @if (canEdit)
+        {
+            <a class="btn btn-primary" href="/admin/catalogo/@c.Id/ofertas/paquetes/nuevo"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nuevo paquete</a>
+        }
+    </div>
+
+    @if (bundles.Count == 0)
+    {
+        <div class="av-empty">
+            <i class="bi bi-box-seam" aria-hidden="true"></i>
+            <p class="mb-0">@c.Name todavía no tiene paquetes.</p>
+        </div>
+    }
+    else
+    {
+        <div class="av-table-wrap">
+            <table class="table av-table align-middle mb-0">
+                <thead>
+                    <tr>
+                        @if (canEdit) { <th scope="col" class="av-col-order"><span class="visually-hidden">Orden</span></th> }
+                        <th scope="col" class="av-col-switch">Activo</th>
+                        <th scope="col">Paquete</th>
+                        <th scope="col" class="text-end">Precio</th>
+                        <th scope="col" class="text-end d-none d-md-table-cell">Ahorro máximo</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col" class="text-end"><span class="visually-hidden">Acciones</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (var i = 0; i < bundles.Count; i++)
+                    {
+                        var b = bundles[i];
+                        var status = Model.StatusOf(b);
+                        var short_ = b.EligibleCount < b.ItemCount;
+                        <tr id="paquete-@b.Id" class="@(b.IsActive ? null : "is-inactive")" data-av-row="@b.Slug" data-av-status="@status">
+                            @if (canEdit)
+                            {
+                                <td class="av-col-order">
+                                    <partial name="~/Areas/Admin/Views/CatalogAdmin/_MoveButtons.cshtml" model="@(new MoveButtonsModel($"/admin/catalogo/{c.Id}/ofertas/paquetes/{b.Id}/mover", b.Name, i == 0, i == bundles.Count - 1))" />
+                                </td>
+                            }
+                            <td class="av-col-switch">
+                                <form method="post" asp-antiforgery="true" action="/admin/catalogo/@c.Id/ofertas/paquetes/@b.Id/activo" data-av-switch-form data-av-switch-reload>
+                                    <input type="hidden" name="activo" value="@(b.IsActive ? "false" : "true")" />
+                                    <button type="submit" class="av-switch" role="switch" aria-checked="@(b.IsActive ? "true" : "false")"
+                                            aria-label="Activar «@b.Name»" disabled="@(!canEdit)" data-av-switch>
+                                        <span class="av-switch-knob" aria-hidden="true"></span>
+                                    </button>
+                                </form>
+                            </td>
+                            <td>
+                                <a class="av-row-link" href="/admin/catalogo/@c.Id/ofertas/paquetes/@b.Id">
+                                    <span>
+                                        <span class="av-row-title">@b.Name</span>
+                                        <span class="av-row-sub">Elige @b.ItemCount de @b.EligibleCount @(b.Scope == "Category" ? "(toda la categoría)" : "elegidos")</span>
+                                    </span>
+                                </a>
+                                @if (short_)
+                                {
+                                    <p class="av-field-warning small mb-0 mt-1"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Hay menos elementos activos con precio que los que pide: no se muestra en el sitio.</p>
+                                }
+                                else if (b.MaxSavings <= 0)
+                                {
+                                    <p class="av-field-warning small mb-0 mt-1"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Con este precio no se ahorra nada.</p>
+                                }
+                            </td>
+                            <td class="text-end av-num">@ItemCard.Money(b.Price)</td>
+                            <td class="text-end av-num d-none d-md-table-cell">@(b.MaxSavings > 0 ? ItemCard.Money(b.MaxSavings) : "—")</td>
+                            <td><span class="av-state @StatusClass(status)">@OfferStatuses.Label(status, feminine: false)</span></td>
+                            <td class="text-end">
+                                <div class="av-row-actions">
+                                    <a class="av-btn-icon" href="/admin/catalogo/@c.Id/ofertas/paquetes/@b.Id" title="@(canEdit ? "Editar" : "Ver")" aria-label="@(canEdit ? "Editar" : "Ver") @b.Name">
+                                        <i class="bi @(canEdit ? "bi-pencil" : "bi-eye")" aria-hidden="true"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@section Scripts {
+    <script type="module" src="~/js/admin-catalog.js" asp-append-version="true"></script>
+}

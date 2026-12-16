@@ -17,6 +17,8 @@ public static class CatalogEvents
     public const string ImageChanged = "Catalog.ImageChanged";
     public const string PromotionSaved = "Catalog.PromotionSaved";
     public const string BundleSaved = "Catalog.BundleSaved";
+    public const string OrderChanged = "Catalog.OrderChanged";
+    public const string ActiveChanged = "Catalog.ActiveChanged";
 }
 
 /// <summary>Categoría con sus atributos y botones (lo que necesita la página de categoría, B2.4).</summary>
@@ -67,6 +69,39 @@ public interface ICatalogService
 
     Task<Result<int>> SavePromotionAsync(PromotionInput input, int? userId, CancellationToken ct);
     Task<Result<int>> SaveBundleAsync(BundleInput input, int? userId, CancellationToken ct);
+
+    // B2.7 · administración (sin caché: siempre lo último guardado)
+
+    /// <summary>Todas las categorías, activas o no.</summary>
+    Task<Result<IReadOnlyList<CategoryDto>>> GetAdminCategoriesAsync(CancellationToken ct);
+
+    /// <summary>Una categoría con todos sus atributos y botones (activos o no); null si no existe.</summary>
+    Task<Result<CategoryView?>> GetAdminCategoryAsync(int categoryId, CancellationToken ct);
+
+    /// <summary>Sube (-1) o baja (1) una categoría, o un atributo o botón de <paramref name="categoryId"/>. False si ya estaba en el extremo.</summary>
+    Task<Result<bool>> MoveAsync(CatalogOrderable kind, int categoryId, int id, int direction, int? userId, CancellationToken ct);
+
+    /// <summary>Activa o desactiva sin abrir el formulario. Un atributo que usa un botón activo no se desactiva.</summary>
+    Task<Result> SetActiveAsync(CatalogOrderable kind, int categoryId, int id, bool isActive, int? userId, CancellationToken ct);
+
+    // B2.7 · entrega 2 (sin caché)
+
+    /// <summary>Elementos de una categoría, activos o no, con búsqueda, estado, filtro rápido y paginación.</summary>
+    Task<Result<AdminItemPage>> GetAdminItemsAsync(AdminItemQuery query, CancellationToken ct);
+
+    /// <summary>Un elemento de <paramref name="categoryId"/> con sus valores de atributo; null si no existe en esa categoría.</summary>
+    Task<Result<AdminItemView?>> GetAdminItemAsync(int categoryId, int itemId, CancellationToken ct);
+
+    /// <summary>Todos los elementos con su precio (selectores de promociones y paquetes).</summary>
+    Task<Result<IReadOnlyList<ItemPickDto>>> GetItemPickListAsync(int categoryId, CancellationToken ct);
+
+    /// <summary>Valores ya usados por atributo (autocompletar).</summary>
+    Task<Result<IReadOnlyList<AttributeSuggestionDto>>> GetAttributeSuggestionsAsync(int categoryId, CancellationToken ct);
+
+    Task<Result<IReadOnlyList<PromotionDto>>> GetAdminPromotionsAsync(int categoryId, CancellationToken ct);
+    Task<Result<PromotionDto?>> GetAdminPromotionAsync(int categoryId, int id, CancellationToken ct);
+    Task<Result<IReadOnlyList<BundleDto>>> GetAdminBundlesAsync(int categoryId, CancellationToken ct);
+    Task<Result<BundleDto?>> GetAdminBundleAsync(int categoryId, int id, CancellationToken ct);
 }
 
 /// <summary>
@@ -210,6 +245,25 @@ public sealed class CatalogService(
             return Invalid<int>("La clave solo admite minúsculas, números y guion bajo.");
         if (!CatalogCodes.DataTypes.Contains(input.DataType)) return Invalid<int>("Tipo de dato no válido.");
 
+        if (input.Id is { } id)
+        {
+            // B2.7: la clave no cambia (los botones la referencian) y no se rompe un botón activo que la usa.
+            var attributes = await repository.GetAttributesAsync(input.CategoryId, true, ct);
+            if (attributes.IsFailure) return Result<int>.Failure(attributes.Code, attributes.Message, attributes.Detail);
+            var current = attributes.Value.FirstOrDefault(a => a.Id == id);
+            if (current is null) return Result<int>.Failure(BusinessErrorCode.NotFound, "El atributo no existe en esta categoría.");
+            if (current.Key != input.Key) return Invalid<int>("La clave de un atributo no se puede cambiar.");
+
+            var actions = await repository.GetActionsAsync(input.CategoryId, false, ct);
+            if (actions.IsFailure) return Result<int>.Failure(actions.Code, actions.Message, actions.Detail);
+            var changed = new CategoryAttributeDto
+            {
+                Id = id, CategoryId = input.CategoryId, Key = input.Key, Label = input.Label, DataType = input.DataType,
+                IsFilterable = input.IsFilterable, IsMultiValue = input.IsMultiValue, IsActive = input.IsActive,
+            };
+            if (AttributeConflict(current, changed, actions.Value, attributes.Value) is { } conflict) return Invalid<int>(conflict);
+        }
+
         var saved = await repository.SaveAttributeAsync(input, userId, ct);
         return await AfterSaveAsync(saved, CatalogEvents.AttributeSaved, "CategoryAttribute", $"Atributo «{input.Label}» guardado.",
             new { input.CategoryId, input.Key, input.DataType, input.IsFilterable, input.IsMultiValue }, userId, ct);
@@ -335,6 +389,188 @@ public sealed class CatalogService(
         var saved = await repository.SaveBundleAsync(input, slug, userId, ct);
         return await AfterSaveAsync(saved, CatalogEvents.BundleSaved, "Bundle", $"Paquete «{input.Name.Trim()}» guardado.",
             new { input.CategoryId, slug, input.ItemCount, input.Price, input.Scope, items = input.ItemIds.Count, input.IsActive }, userId, ct);
+    }
+
+    /* ===== Administración (B2.7) ===== */
+
+    public Task<Result<IReadOnlyList<CategoryDto>>> GetAdminCategoriesAsync(CancellationToken ct) =>
+        repository.GetCategoriesAsync(true, ct);
+
+    public async Task<Result<CategoryView?>> GetAdminCategoryAsync(int categoryId, CancellationToken ct)
+    {
+        var categories = await repository.GetCategoriesAsync(true, ct);
+        if (categories.IsFailure) return Result<CategoryView?>.Failure(categories.Code, categories.Message, categories.Detail);
+        var category = categories.Value.FirstOrDefault(c => c.Id == categoryId);
+        if (category is null) return Result<CategoryView?>.Success(null);
+
+        var attributes = await repository.GetAttributesAsync(categoryId, true, ct);
+        if (attributes.IsFailure) return Result<CategoryView?>.Failure(attributes.Code, attributes.Message, attributes.Detail);
+        var actions = await repository.GetActionsAsync(categoryId, false, ct);
+        if (actions.IsFailure) return Result<CategoryView?>.Failure(actions.Code, actions.Message, actions.Detail);
+        return Result<CategoryView?>.Success(new CategoryView(category, attributes.Value, actions.Value));
+    }
+
+    public async Task<Result<bool>> MoveAsync(CatalogOrderable kind, int categoryId, int id, int direction, int? userId, CancellationToken ct)
+    {
+        if (direction is not (-1 or 1)) return Invalid<bool>("Dirección no válida.");
+        if (kind is CatalogOrderable.Item or CatalogOrderable.Promotion) return Invalid<bool>("Los elementos y las promociones no tienen orden propio.");
+        if (kind != CatalogOrderable.Category && await BelongsAsync(kind, categoryId, id, ct) is { } missing)
+            return Result<bool>.Failure(missing.Code, missing.Message, missing.Detail);
+
+        var moved = await repository.MoveAsync(kind, id, direction, userId, ct);
+        if (moved.IsFailure || !moved.Value) return moved;
+        cacheVersion.Invalidate();
+        await events.LogAsync(CatalogEvents.OrderChanged, kind.ToString(), id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            direction < 0 ? "Subió en el orden." : "Bajó en el orden.", new { categoryId, direction }, userId, ct);
+        return moved;
+    }
+
+    public async Task<Result> SetActiveAsync(CatalogOrderable kind, int categoryId, int id, bool isActive, int? userId, CancellationToken ct)
+    {
+        if (kind == CatalogOrderable.Category) categoryId = id;
+        var view = await GetAdminCategoryAsync(categoryId, ct);
+        if (view.IsFailure) return Result.Failure(view.Code, view.Message, view.Detail);
+        if (view.Value is null) return Result.Failure(BusinessErrorCode.NotFound, "La categoría no existe.");
+
+        string name;
+        switch (kind)
+        {
+            case CatalogOrderable.Attribute:
+                var attribute = view.Value.Attributes.FirstOrDefault(a => a.Id == id);
+                if (attribute is null) return Result.Failure(BusinessErrorCode.NotFound, "El atributo no existe en esta categoría.");
+                if (!isActive && AttributeConflict(attribute, null, view.Value.Actions, view.Value.Attributes) is { } conflict)
+                    return Result.Failure(BusinessErrorCode.InvalidData, conflict);
+                name = $"Atributo «{attribute.Label}»";
+                break;
+            case CatalogOrderable.Action:
+                var action = view.Value.Actions.FirstOrDefault(a => a.Id == id);
+                if (action is null) return Result.Failure(BusinessErrorCode.NotFound, "El botón no existe en esta categoría.");
+                if (isActive && ActionConfig.Validate(action.ActionTypeCode, action.Config, view.Value.Attributes) is { Count: > 0 } problems)
+                    return Result.Failure(BusinessErrorCode.InvalidData, $"Configura el botón «{action.Label}» antes de activarlo: {string.Join(" ", problems)}");
+                name = $"Botón «{action.Label}»";
+                break;
+            case CatalogOrderable.Item:
+                var item = await repository.GetItemByIdAsync(id, ct);
+                if (item.IsFailure) return Result.Failure(item.Code, item.Message, item.Detail);
+                if (item.Value is null || item.Value.CategoryId != categoryId) return Result.Failure(BusinessErrorCode.NotFound, "El elemento no existe en esta categoría.");
+                name = $"Elemento «{item.Value.Name}»";
+                break;
+            case CatalogOrderable.Promotion:
+                var promotion = await GetAdminPromotionAsync(categoryId, id, ct);
+                if (promotion.IsFailure) return Result.Failure(promotion.Code, promotion.Message, promotion.Detail);
+                if (promotion.Value is null) return Result.Failure(BusinessErrorCode.NotFound, "La promoción no existe en esta categoría.");
+                name = $"Promoción «{promotion.Value.Name}»";
+                break;
+            case CatalogOrderable.Bundle:
+                var bundle = await GetAdminBundleAsync(categoryId, id, ct);
+                if (bundle.IsFailure) return Result.Failure(bundle.Code, bundle.Message, bundle.Detail);
+                if (bundle.Value is null) return Result.Failure(BusinessErrorCode.NotFound, "El paquete no existe en esta categoría.");
+                name = $"Paquete «{bundle.Value.Name}»";
+                break;
+            default:
+                name = $"Categoría «{view.Value.Category.Name}»";
+                break;
+        }
+
+        var saved = await repository.SetActiveAsync(kind, id, isActive, userId, ct);
+        if (saved.IsFailure) return Result.Failure(saved.Code, saved.Message, saved.Detail);
+        cacheVersion.Invalidate();
+        await events.LogAsync(CatalogEvents.ActiveChanged, kind.ToString(), id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            $"{name} {(kind is CatalogOrderable.Category or CatalogOrderable.Promotion ? (isActive ? "activada" : "desactivada") : (isActive ? "activado" : "desactivado"))}.",
+            new { categoryId, isActive }, userId, ct);
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Si cambiar (<paramref name="changed"/>) o desactivar (changed null) un atributo deja inválido un botón activo que lo usa,
+    /// devuelve el motivo; si no, null.
+    /// </summary>
+    public static string? AttributeConflict(CategoryAttributeDto current, CategoryAttributeDto? changed,
+        IReadOnlyList<CategoryActionDto> actions, IReadOnlyList<CategoryAttributeDto> attributes)
+    {
+        var after = attributes.Where(a => a.Id != current.Id).ToList();
+        if (changed is { IsActive: true }) after.Add(changed);
+        foreach (var action in actions.Where(a => a.IsEnabled))
+        {
+            if (!ActionConfig.TryParse(action.Config, out var config) || config.Attribute != current.Key) continue;
+            if (ActionConfig.Validate(action.ActionTypeCode, action.Config, after).Count > 0)
+                return $"El botón «{action.Label}» usa este atributo. Desactiva o cambia ese botón primero.";
+        }
+
+        return null;
+    }
+
+    private async Task<Result?> BelongsAsync(CatalogOrderable kind, int categoryId, int id, CancellationToken ct)
+    {
+        if (kind == CatalogOrderable.Bundle)
+        {
+            var bundle = await GetAdminBundleAsync(categoryId, id, ct);
+            if (bundle.IsFailure) return Result.Failure(bundle.Code, bundle.Message, bundle.Detail);
+            return bundle.Value is null ? Result.Failure(BusinessErrorCode.NotFound, "El paquete no existe en esta categoría.") : null;
+        }
+
+        if (kind == CatalogOrderable.Attribute)
+        {
+            var attributes = await repository.GetAttributesAsync(categoryId, true, ct);
+            if (attributes.IsFailure) return Result.Failure(attributes.Code, attributes.Message, attributes.Detail);
+            return attributes.Value.Any(a => a.Id == id) ? null : Result.Failure(BusinessErrorCode.NotFound, "El atributo no existe en esta categoría.");
+        }
+
+        var actions = await repository.GetActionsAsync(categoryId, false, ct);
+        if (actions.IsFailure) return Result.Failure(actions.Code, actions.Message, actions.Detail);
+        return actions.Value.Any(a => a.Id == id) ? null : Result.Failure(BusinessErrorCode.NotFound, "El botón no existe en esta categoría.");
+    }
+
+    /* ===== Administración: elementos, promociones y paquetes (B2.7, entrega 2) ===== */
+
+    public async Task<Result<AdminItemPage>> GetAdminItemsAsync(AdminItemQuery query, CancellationToken ct)
+    {
+        if (query.Page < 1 || query.PageSize is < 1 or > ItemQuery.MaxPageSize || !AdminItemQuery.Statuses.Contains(query.Status)
+            || (query.Filter is not null && !AdminItemQuery.Filters.Contains(query.Filter)))
+            return Invalid<AdminItemPage>("Parámetros de la lista no válidos.");
+        var search = query.Search?.Trim();
+        if (search is { Length: > ItemQuery.MaxSearchLength }) search = search[..ItemQuery.MaxSearchLength];
+
+        var rows = await repository.GetAdminItemsAsync(query with { Search = string.IsNullOrEmpty(search) ? null : search }, ct);
+        if (rows.IsFailure) return Result<AdminItemPage>.Failure(rows.Code, rows.Message, rows.Detail);
+        var total = rows.Value.Count > 0 ? rows.Value[0].TotalCount : 0;
+        return Result<AdminItemPage>.Success(new AdminItemPage(rows.Value, total, query.Page, query.PageSize));
+    }
+
+    public async Task<Result<AdminItemView?>> GetAdminItemAsync(int categoryId, int itemId, CancellationToken ct)
+    {
+        var item = await repository.GetItemByIdAsync(itemId, ct);
+        if (item.IsFailure) return Result<AdminItemView?>.Failure(item.Code, item.Message, item.Detail);
+        if (item.Value is null || item.Value.CategoryId != categoryId) return Result<AdminItemView?>.Success(null);
+        var values = await repository.GetItemAttributesAsync(itemId, ct);
+        if (values.IsFailure) return Result<AdminItemView?>.Failure(values.Code, values.Message, values.Detail);
+        return Result<AdminItemView?>.Success(new AdminItemView(item.Value, values.Value));
+    }
+
+    public Task<Result<IReadOnlyList<ItemPickDto>>> GetItemPickListAsync(int categoryId, CancellationToken ct) =>
+        repository.GetItemPickListAsync(categoryId, ct);
+
+    public Task<Result<IReadOnlyList<AttributeSuggestionDto>>> GetAttributeSuggestionsAsync(int categoryId, CancellationToken ct) =>
+        repository.GetAttributeSuggestionsAsync(categoryId, ct);
+
+    public Task<Result<IReadOnlyList<PromotionDto>>> GetAdminPromotionsAsync(int categoryId, CancellationToken ct) =>
+        repository.GetAdminPromotionsAsync(categoryId, ct);
+
+    public async Task<Result<PromotionDto?>> GetAdminPromotionAsync(int categoryId, int id, CancellationToken ct)
+    {
+        var promotion = await repository.GetPromotionByIdAsync(id, ct);
+        if (promotion.IsFailure) return promotion;
+        return Result<PromotionDto?>.Success(promotion.Value?.CategoryId == categoryId ? promotion.Value : null);
+    }
+
+    public Task<Result<IReadOnlyList<BundleDto>>> GetAdminBundlesAsync(int categoryId, CancellationToken ct) =>
+        repository.GetAdminBundlesAsync(categoryId, ct);
+
+    public async Task<Result<BundleDto?>> GetAdminBundleAsync(int categoryId, int id, CancellationToken ct)
+    {
+        var bundle = await repository.GetBundleByIdAsync(id, ct);
+        if (bundle.IsFailure) return bundle;
+        return Result<BundleDto?>.Success(bundle.Value?.CategoryId == categoryId ? bundle.Value : null);
     }
 
     /* ===== Apoyo ===== */
