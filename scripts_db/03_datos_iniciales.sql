@@ -1,4 +1,4 @@
-/* 03_datos_iniciales.sql · F0/B0.3 · 2026-12-06 · actualizado F1/B1.5 · 2026-12-09
+/* 03_datos_iniciales.sql · F0/B0.3 · 2026-12-06 · actualizado F2/B2.1 · 2026-12-15
    Datos iniciales: roles, permisos, tipos de acción y configuración.
    Se ejecuta también en producción. Re-ejecutable (MERGE / IF NOT EXISTS).
    Al final registra en dbo.SchemaVersions los incrementales que ya incluyen los consolidados 01–03. */
@@ -9,7 +9,7 @@ SET QUOTED_IDENTIFIER ON;
 GO
 
 /* ===== Datos iniciales ===== */
--- Permisos base, roles y sus permisos (F1/B1.5). Catálogo y configuración llegan en F2.
+-- Permisos base, roles y sus permisos (F1/B1.5). Tipos de acción del catálogo (F2/B2.1); la configuración llega en B5.3.
 
 MERGE auth.Permissions AS t
 USING (VALUES
@@ -53,13 +53,35 @@ WHERE (r.Code = N'Developer'
 GO
 
 
+-- Los 9 tipos de acción del catálogo (F2/B2.1).
+
+MERGE catalog.ActionTypes AS t
+USING (VALUES
+    (1, N'Creator',     N'Creador',       N'Chip',         N'Filtra por un atributo de persona (director, artista, desarrollador).', N'Creador',            N'bi-person',          1),
+    (2, N'Genre',       N'Género',        N'ChipMenu',     N'Filtra por un atributo de clasificación (género, categoría).',           N'Género',             N'bi-tags',            2),
+    (3, N'Collections', N'Colecciones',   N'Chip',         N'Muestra conjuntos completos (series, discografías, suites, packs).',     N'Colecciones',        N'bi-collection',      3),
+    (4, N'New',         N'Novedades',     N'Chip',         N'Ordena por lo más reciente (año o versión, o fecha de alta).',           N'Novedades',          N'bi-stars',           4),
+    (5, N'Format',      N'Formato',       N'Segmented',    N'Filtra por un atributo de formato (calidad, plataforma).',              N'Formato',            N'bi-sliders',         5),
+    (6, N'Popular',     N'Populares',     N'Chip',         N'Ordena por número de pedidos.',                                         N'Más pedidos',        N'bi-graph-up-arrow',  6),
+    (7, N'Promotions',  N'Promociones',   N'FeaturedCard', N'Muestra los elementos en promoción (B2.6).',                            N'Promociones',        N'bi-percent',         7),
+    (8, N'Bundle',      N'Arma tu paquete', N'FeaturedCard', N'Abre el armador de paquetes (B2.6).',                                 N'Arma tu paquete',    N'bi-box-seam',        8),
+    (9, N'Recommend',   N'Recomiéndame',  N'IconButton',   N'Sugiere elementos destacados al azar.',                                  N'Recomiéndame algo',  N'bi-magic',           9)
+) AS s (Id, Code, Name, Design, Description, DefaultLabel, DefaultIcon, SortOrder)
+ON t.Id = s.Id
+WHEN MATCHED THEN UPDATE SET Code = s.Code, Name = s.Name, Design = s.Design, Description = s.Description,
+                             DefaultLabel = s.DefaultLabel, DefaultIcon = s.DefaultIcon, SortOrder = s.SortOrder
+WHEN NOT MATCHED THEN INSERT (Id, Code, Name, Design, Description, DefaultLabel, DefaultIcon, SortOrder)
+                      VALUES (s.Id, s.Code, s.Name, s.Design, s.Description, s.DefaultLabel, s.DefaultIcon, s.SortOrder);
+GO
+
 /* ===== Registro de incrementales incluidos en los consolidados 01–03 (decisión B1.1) =====
    Agrega una fila por cada script de scripts_db/historial/ que estos consolidados ya reflejan. */
 MERGE dbo.SchemaVersions AS t
 USING (VALUES
     (N'2026-12-06_001_F1-B1.1_base_inicial', N'B1.1', N'Esquemas, SchemaVersions y SPs de sistema (ping y versiones).'),
     (N'2026-12-06_002_F1-B1.3_logs', N'B1.3', N'Tablas logs.ErrorLogs, logs.EventLogs y logs.AnalyticsEvents con sus SPs.'),
-    (N'2026-12-09_003_F1-B1.5_auth', N'B1.5', N'Esquema auth (usuarios, roles, permisos), SPs de sesión y datos base.')
+    (N'2026-12-09_003_F1-B1.5_auth', N'B1.5', N'Esquema auth (usuarios, roles, permisos), SPs de sesión y datos base.'),
+    (N'2026-12-15_004_F2-B2.1_catalogo', N'B2.1', N'Esquema catalog (categorías, atributos, elementos, acciones), SPs y los 9 tipos de acción.')
 ) AS s (Id, Block, Description)
 ON t.Id = s.Id
 WHEN NOT MATCHED THEN

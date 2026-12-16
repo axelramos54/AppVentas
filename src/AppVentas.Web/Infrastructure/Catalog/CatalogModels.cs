@@ -1,0 +1,218 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+
+namespace AppVentas.Web.Infrastructure.Catalog;
+
+/// <summary>Códigos fijos del catálogo (coinciden con los CHECK y datos iniciales de la BD). F2/B2.1.</summary>
+public static class CatalogCodes
+{
+    /// <summary>Los 9 tipos de acción (catalog.ActionTypes.Code).</summary>
+    public static class ActionTypes
+    {
+        public const string Creator = "Creator";
+        public const string Genre = "Genre";
+        public const string Collections = "Collections";
+        public const string New = "New";
+        public const string Format = "Format";
+        public const string Popular = "Popular";
+        public const string Promotions = "Promotions";
+        public const string Bundle = "Bundle";
+        public const string Recommend = "Recommend";
+
+        public static readonly IReadOnlyList<string> All =
+            [Creator, Genre, Collections, New, Format, Popular, Promotions, Bundle, Recommend];
+
+        /// <summary>Tipos que filtran por un atributo y exigen {"attribute": clave filtrable}.</summary>
+        public static readonly IReadOnlySet<string> AttributeFilters = new HashSet<string>(StringComparer.Ordinal) { Creator, Genre, Format };
+    }
+
+    public static readonly IReadOnlyList<string> DeliveryTypes = ["File", "Key", "Link"];
+    public static readonly IReadOnlyList<string> GridSizes = ["S", "M", "L"];
+    public static readonly IReadOnlyList<string> DataTypes = ["Text", "Number", "Year"];
+
+    /// <summary>Prefijo de slug de las categorías creadas por checks y pruebas (equivale a __dev__).</summary>
+    public const string DevSlugPrefix = "dev-";
+}
+
+/// <summary>Orden del listado (usp_Items_GetPaged @Sort).</summary>
+public enum ItemSort
+{
+    Name,
+    Newest,
+    Popular,
+}
+
+/// <summary>Filtro por atributo: OR entre <see cref="Values"/>; AND entre filtros de claves distintas.</summary>
+public sealed record AttributeFilter(string Key, IReadOnlyList<string> Values);
+
+/// <summary>Consulta del grid de una categoría. Página desde 1; tamaño 1–100 (24 por defecto, B2.4).</summary>
+public sealed record ItemQuery
+{
+    public const int DefaultPageSize = 24;
+    public const int MaxPageSize = 100;
+    public const int MaxSearchLength = 100;
+
+    public int CategoryId { get; init; }
+    public string? Search { get; init; }
+    public IReadOnlyList<AttributeFilter> Filters { get; init; } = [];
+    public bool OnlyCollections { get; init; }
+    public bool OnlyFeatured { get; init; }
+    public ItemSort Sort { get; init; } = ItemSort.Name;
+
+    /// <summary>Con <see cref="ItemSort.Newest"/>: atributo numérico (año o versión); si no, fecha de alta.</summary>
+    public string? SortAttributeKey { get; init; }
+    public int Page { get; init; } = 1;
+    public int PageSize { get; init; } = DefaultPageSize;
+}
+
+/// <summary>Una página del grid.</summary>
+public sealed record ItemPage(IReadOnlyList<Models.Dtos.ItemSummaryDto> Items, int Page, int PageSize, int TotalCount)
+{
+    public bool HasMore => Page * PageSize < TotalCount;
+}
+
+/// <summary>Detalle de un elemento con sus atributos agrupados por clave.</summary>
+public sealed record ItemDetail(Models.Dtos.ItemDetailDto Item, IReadOnlyList<ItemAttributeGroup> Attributes);
+
+public sealed record ItemAttributeGroup(string Key, string Label, string DataType, IReadOnlyList<string> Values);
+
+/// <summary>Datos para crear o actualizar una categoría (B2.7). Slug vacío → se genera del nombre.</summary>
+public sealed record CategoryInput(int? Id, string Name, string? Slug, string? Description, int SortOrder, string GridSize, bool IsActive);
+
+/// <summary>Datos para crear o actualizar un atributo de categoría.</summary>
+public sealed record CategoryAttributeInput(int? Id, int CategoryId, string Key, string Label, string DataType,
+    bool IsFilterable, bool IsMultiValue, int SortOrder, bool IsActive);
+
+/// <summary>Datos para crear o actualizar un botón de categoría. Config: JSON según el tipo.</summary>
+public sealed record CategoryActionInput(int? Id, int CategoryId, string ActionTypeCode, string? Label, string? Icon,
+    bool IsEnabled, int SortOrder, string? Config);
+
+/// <summary>Datos para crear o actualizar un elemento. Price null solo con IsPriceOnRequest (decisión 7).</summary>
+public sealed record ItemInput(int? Id, int CategoryId, string Name, string? Slug, string? ShortDescription, string? Description,
+    decimal? Price, bool IsPriceOnRequest, string DeliveryType, bool IsCollection, bool IsFeatured, bool IsActive,
+    IReadOnlyList<AttributeFilter> AttributeValues);
+
+/// <summary>Genera slugs: minúsculas, sin acentos, guiones; solo a-z, 0-9 y "-".</summary>
+public static class Slug
+{
+    public const int MaxLength = 200;
+
+    public static string From(string? text, int maxLength = MaxLength)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return "";
+        var normalized = text.Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD);
+        var builder = new StringBuilder(normalized.Length);
+        var lastDash = true;
+        foreach (var ch in normalized)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.NonSpacingMark) continue;
+            if (ch is >= 'a' and <= 'z' or >= '0' and <= '9')
+            {
+                builder.Append(ch);
+                lastDash = false;
+            }
+            else if (ch == 'ñ')
+            {
+                builder.Append('n');
+                lastDash = false;
+            }
+            else if (!lastDash)
+            {
+                builder.Append('-');
+                lastDash = true;
+            }
+        }
+
+        var slug = builder.ToString().Trim('-');
+        return slug.Length <= maxLength ? slug : slug[..maxLength].TrimEnd('-');
+    }
+
+    public static bool IsValid(string? slug) =>
+        !string.IsNullOrEmpty(slug) && slug.Length <= MaxLength && slug.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-')
+        && !slug.StartsWith('-') && !slug.EndsWith('-');
+}
+
+/// <summary>
+/// Configuración de un botón (CategoryActions.Config). Validación por tipo:
+/// Creator/Genre/Format → {"attribute": clave filtrable de la categoría};
+/// New → {"attribute": clave Year/Number} opcional (sin ella, fecha de alta);
+/// Recommend → {"count": 1–12} opcional; los demás, sin configuración.
+/// </summary>
+public sealed record ActionConfig(string? Attribute, int? Count)
+{
+    public const int MaxRecommendCount = 12;
+
+    public static ActionConfig Empty { get; } = new(null, null);
+
+    public static bool TryParse(string? json, out ActionConfig config)
+    {
+        config = Empty;
+        if (string.IsNullOrWhiteSpace(json)) return true;
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) return false;
+            string? attribute = null;
+            int? count = null;
+            foreach (var property in doc.RootElement.EnumerateObject())
+            {
+                switch (property.Name)
+                {
+                    case "attribute" when property.Value.ValueKind == JsonValueKind.String:
+                        attribute = property.Value.GetString();
+                        break;
+                    case "count" when property.Value.TryGetInt32(out var n):
+                        count = n;
+                        break;
+                    default:
+                        return false; // propiedad desconocida o de tipo incorrecto
+                }
+            }
+
+            config = new ActionConfig(attribute, count);
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Lista de problemas (vacía si es válida) para el tipo dado y los atributos de la categoría.</summary>
+    public static IReadOnlyList<string> Validate(string actionTypeCode, string? json, IEnumerable<Models.Dtos.CategoryAttributeDto> attributes)
+    {
+        if (!TryParse(json, out var config))
+        {
+            return ["La configuración no es válida (solo se admiten \"attribute\" y \"count\")."];
+        }
+
+        var byKey = attributes.Where(a => a.IsActive).ToDictionary(a => a.Key, StringComparer.Ordinal);
+        var problems = new List<string>();
+        switch (actionTypeCode)
+        {
+            case var t when CatalogCodes.ActionTypes.AttributeFilters.Contains(t):
+                if (config.Attribute is null || !byKey.TryGetValue(config.Attribute, out var a))
+                    problems.Add("Elige un atributo de la categoría.");
+                else if (!a.IsFilterable)
+                    problems.Add($"El atributo «{a.Label}» no está marcado como filtrable.");
+                if (config.Count is not null) problems.Add("Este botón no usa \"count\".");
+                break;
+            case CatalogCodes.ActionTypes.New:
+                if (config.Attribute is not null && (!byKey.TryGetValue(config.Attribute, out var y) || y.DataType is not ("Year" or "Number")))
+                    problems.Add("«Novedades» solo puede ordenar por un atributo de año o número.");
+                if (config.Count is not null) problems.Add("Este botón no usa \"count\".");
+                break;
+            case CatalogCodes.ActionTypes.Recommend:
+                if (config.Attribute is not null) problems.Add("Este botón no usa \"attribute\".");
+                if (config.Count is { } c && (c < 1 || c > MaxRecommendCount))
+                    problems.Add($"La cantidad debe estar entre 1 y {MaxRecommendCount}.");
+                break;
+            default:
+                if (config != Empty) problems.Add("Este botón no lleva configuración.");
+                break;
+        }
+
+        return problems;
+    }
+}

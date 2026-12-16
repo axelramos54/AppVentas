@@ -655,3 +655,71 @@
 - **Por qué:** protocolo de cierre de bloque.
 - **Cómo revertir:** revertir el commit de B1.6.
 - **Commit:** `[F1/B1.6] Área de administración (base)`
+
+### 2026-12-15 16:15 · F1 · B1.7 · — · Decisión
+- **Qué:** el usuario decidió omitir la publicación de prueba B1.7 y pasar a F2 · B2.1. B1.7 queda marcado ⏭️ en Pasos; sus avisos (A-001, A-002, A-003, A-010, A-017) siguen abiertos para F7. La BD del hosting sigue sin los incrementales 002 y 003.
+- **Archivos:** `memoria/03_pasos.md`, `memoria/02_cambios.md`.
+- **BD:** —
+- **Por qué:** decisión del usuario («Pasar a B2.1»).
+- **Cómo revertir:** retomar B1.7 antes de F7.
+- **Commit:** `[F2/B2.1] Modelo del catálogo`
+
+### 2026-12-15 16:30 · F2 · B2.1 · T2.1.1 · Decisión
+- **Qué:** decisiones del modelo del catálogo (respuestas del usuario):
+  1. **A** — atributos con varios valores: una fila por valor en `ItemAttributeValues`.
+  2. **A** — «Colecciones»: indicador `IsCollection` en el elemento.
+  3. **A** — «Popular»: contador de pedidos en el elemento (F3 lo incrementa); antes, destacados y nombre.
+  4. **A con condición** — búsqueda por nombre y atributos sin distinguir acentos ni mayúsculas; **si MonsterASP tiene Full-Text, se usa Full-Text**. Verificado: el SQL Server Express local **no** tiene Full-Text instalado (`FULLTEXTSERVICEPROPERTY('IsFullTextInstalled') = 0`); falta confirmar el hosting.
+  5. **B** — reducir y crear miniaturas al subir (requiere aprobar un paquete de imágenes).
+  6. **A** — sin imágenes demo: marcador con degradado frío e iniciales.
+  7. **A por defecto con B configurable** — precio obligatorio por defecto; por elemento se puede elegir «Consultar precio».
+- **Archivos:** `memoria/02_cambios.md`.
+- **BD:** —
+- **Por qué:** regla de oro 3 (modelo de datos, librerías, flujos).
+- **Cómo revertir:** —
+- **Commit:** `[F2/B2.1] Modelo del catálogo`
+
+### 2026-12-15 16:45 · F2 · B2.1 · T2.1.1 · Decisión
+- **Qué:** puntos abiertos de B2.1 resueltos por el usuario:
+  - **Full-Text:** MonsterASP **no** lo tiene (confirmado por el usuario). La búsqueda es solo por nombre y atributos con intercalación sin acentos ni mayúsculas (`Latin1_General_100_CI_AI`). Sin doble camino.
+  - **Imágenes (5B):** se aprueba el paquete **SkiaSharp** (MIT). Al subir: validar por contenido (JPG/PNG/WebP, ≤ 2 MB), corregir orientación, convertir a WebP en 480 px (tarjeta) y 1200 px (detalle) sin agrandar; el original no se guarda.
+  - **«Consultar precio» (7):** el elemento sin precio muestra «Consultar precio» y **no** se agrega al carrito; su botón será «Preguntar» («Disponible pronto» hasta F6).
+- **Archivos:** `memoria/02_cambios.md`.
+- **BD:** —
+- **Por qué:** regla de oro 3 y 7 (paquete nuevo aprobado).
+- **Cómo revertir:** —
+- **Commit:** `[F2/B2.1] Modelo del catálogo`
+
+### 2026-12-15 17:40 · F2 · B2.1 · T2.1.2–T2.1.6 · Implementación
+- **Qué:** modelo del catálogo según las decisiones 1–7.
+  - **BD** (`2026-12-15_004_F2-B2.1_catalogo.sql`): tablas `catalog.Categories`, `CategoryAttributes`, `Items`, `ItemAttributeValues`, `ActionTypes`, `CategoryActions` con índices, FKs, CHECKs (slugs, entrega, grid, precio/«Consultar precio») y auditoría. 17 SPs:
+    - lectura: tipos de acción, categorías con conteo, atributos, valores de un atributo con conteo, botones, `usp_Items_GetPaged` (OFFSET/FETCH; orden Name/Newest/Popular con desempate por Id; búsqueda sin acentos ni mayúsculas en nombre, descripción corta y atributos con comodines escapados; filtros JSON con OR dentro de una clave y AND entre claves; solo colecciones/destacados; `TotalCount`), recomendados, detalle por slug/Id y valores de atributos;
+    - escritura: guardar categoría/atributo/botón/elemento (este con sus valores en una transacción), imagen de categoría/elemento (devuelve la anterior), activar/desactivar y `usp_Catalog_DeleteDev` (solo slugs `dev-`, para checks y pruebas).
+    - Datos iniciales: los 9 tipos de acción (`MERGE`).
+  - **Demo** (`04_datos_demo.sql`, solo local/pruebas, A-011): 4 categorías × 48 elementos ficticios, atributos y botones (Promociones y Arma tu paquete apagados hasta B2.6); re-ejecutable.
+  - **Código:** `CatalogRepository`; `CatalogService` (validación, slugs automáticos, configuración de botones por tipo con `ActionConfig`, caché en memoria con versión que se invalida al guardar, eventos `Catalog.*` en `logs.EventLogs`); `CatalogImageService` con **SkiaSharp 4.159.0** (validación por contenido, ≤ 2 MB y ≤ 12 MP, decodificación reducida, orientación EXIF, WebP 480/1200 sin agrandar, original no guardado; archivos en `almacen/catalogo/`); `MediaController` (`/media/catalogo/…`, caché `immutable` de 30 días); sección `Catalog` en `appsettings.json`.
+  - **Checks B2.1 (6):** conteo por categoría, paginado, búsqueda, filtros por tipo de acción (29 botones demo), imágenes WebP (en memoria), guardar en el catálogo (categoría `dev-` temporal, protegido por `DevWriteGuard`).
+  - **Pruebas:** unitarias B2.1 (slugs, configuración por tipo, imágenes) e integración B2.1 (cada SP, servicio, imagen servida y checks). Total **278/278**. Con la app real (HTTP + HTTPS): 24/24 checks en Correcto.
+  - **Corrección durante el bloque:** la decodificación reducida de JPEG podía quedar por debajo de 1200 px (1125); ahora elige la escala más chica que no baje del ancho pedido.
+  - **No verificado:** orientación EXIF con una foto real de teléfono (se probará al subir imágenes en B2.7).
+- **Archivos:** `scripts_db/historial/2026-12-15_004_F2-B2.1_catalogo.sql`, `scripts_db/01`–`04`, `Models/Dtos/CatalogDtos.cs`, `Data/Repositories/CatalogRepository.cs`, `Infrastructure/Catalog/*`, `Controllers/MediaController.cs`, `Infrastructure/DevChecks/B2_1_CatalogChecks.cs`, `DevCatalog.cs`, `Program.cs`, `appsettings.json`, `AppVentas.Web.csproj` (SkiaSharp), pruebas B2.1.
+- **BD:** incremental 004 aplicado a `AppVentas` y `AppVentas_Test`; demo aplicado a ambas; consolidados verificados con `recrear-bd.ps1` (objetos de `catalog` idénticos al incremental). Hosting: pendiente (sin 002–004).
+- **Por qué:** B2.1 del plan.
+- **Cómo revertir:** revertir el commit; en la BD, borrar el esquema `catalog` (tablas y SPs) y la fila 004 de `dbo.SchemaVersions`.
+- **Commit:** `[F2/B2.1] Modelo del catálogo`
+
+### 2026-12-15 17:45 · F2 · B2.1 · — · Aviso
+- **Qué:** nuevo **A-019**: NU1903 en `Microsoft.Bcl.Cryptography` 10.0.15, dependencia de `Microsoft.Data.SqlClient` 8.0.0 (no de SkiaSharp). Requiere aprobar un cambio de paquete.
+- **Archivos:** `memoria/04_avisos.md`, `memoria/02_cambios.md`.
+- **BD:** —
+- **Por qué:** advertencia de seguridad de `dotnet build`.
+- **Cómo revertir:** —
+- **Commit:** `[F2/B2.1] Modelo del catálogo`
+
+### 2026-12-15 17:55 · F2 · B2.1 · T2.1.1–T2.1.6 · Cierre
+- **Qué:** el usuario confirmó B2.1 («Sí, cierra B2.1»). Pasos T2.1.1–T2.1.6 ✅; Estado actual → último cerrado B2.1, siguiente B2.2. Pruebas 278/278; checks 24/24. A-019 sigue abierto (cambio de paquete pendiente de aprobación).
+- **Archivos:** `memoria/03_pasos.md`, `memoria/02_cambios.md`.
+- **BD:** —
+- **Por qué:** protocolo de cierre de bloque.
+- **Cómo revertir:** revertir el commit de B2.1.
+- **Commit:** `[F2/B2.1] Modelo del catálogo`

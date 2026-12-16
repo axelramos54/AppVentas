@@ -36,7 +36,7 @@ public static class DevCatalog
         ]),
         new("F2", "Catálogo",
         [
-            B("B2.1", "Modelo del catálogo"),
+            B("B2.1", "Modelo del catálogo", L("JSON de checks", "/dev/api/checks?bloque=B2.1")),
             B("B2.2", "Inicio"),
             B("B2.3", "Servicios (categorías)"),
             B("B2.4", "Página de categoría"),

@@ -11,8 +11,8 @@
 
 ## Estado actual
 
-- **Último bloque cerrado:** B1.6 — Área de administración (base) (2026-12-15)
-- **Bloque en curso / siguiente:** B1.7 — Publicación de prueba en MonsterASP (opcional, decide el usuario); si se omite, F2 · B2.1
+- **Último bloque cerrado:** B2.1 — Modelo del catálogo (2026-12-15)
+- **Bloque en curso / siguiente:** B2.2 — Inicio
 - **Fecha de inicio del proyecto:** 2026-12-05
 
 ---
@@ -97,7 +97,7 @@
 - [x] T1.6.2 Panel provisional y navegación según permisos. ✅ 2026-12-15
 - [x] T1.6.3 *Checks*. ✅ 2026-12-15
 
-### B1.7 — Publicación de prueba en MonsterASP (opcional, decide el usuario) ⚠️ A-001 ⚠️ A-002 ⚠️ A-003 ⚠️ A-010 ⚠️ A-017
+### B1.7 — Publicación de prueba en MonsterASP (opcional, decide el usuario) — ⏭️ omitido 2026-12-15 ⚠️ A-001 ⚠️ A-002 ⚠️ A-003 ⚠️ A-010 ⚠️ A-017
 - [ ] T1.7.1 Guiar al usuario para crear el sitio y la BD en MonsterASP.
 - [ ] T1.7.2 Ejecutar los scripts 01–03 en la BD del hosting.
 - [ ] T1.7.3 Configurar producción: cadena, secretos y `/dev` temporal.
@@ -108,13 +108,13 @@
 
 ## F2 — Catálogo
 
-### B2.1 — Modelo del catálogo
-- [ ] T2.1.1 Proponer el modelo (categorías, elementos, atributos por categoría, tipos de acción, acciones por categoría, tipo de entrega) y obtener aprobación.
-- [ ] T2.1.2 Tablas, índices y SPs: CRUD, paginado por nombre, búsqueda y filtros por acción.
-- [ ] T2.1.3 Almacenamiento de imágenes (carpeta, validación de tipo y tamaño).
-- [ ] T2.1.4 Datos iniciales (9 tipos de acción) y datos demo (4 categorías, ≥ 40 elementos cada una). ⚠️ A-011
-- [ ] T2.1.5 Repositorios y servicios del catálogo.
-- [ ] T2.1.6 Pruebas y *checks*.
+### B2.1 — Modelo del catálogo ⚠️ A-019
+- [x] T2.1.1 Proponer el modelo (categorías, elementos, atributos por categoría, tipos de acción, acciones por categoría, tipo de entrega) y obtener aprobación. ✅ 2026-12-15
+- [x] T2.1.2 Tablas, índices y SPs: CRUD, paginado por nombre, búsqueda y filtros por acción. ✅ 2026-12-15
+- [x] T2.1.3 Almacenamiento de imágenes (carpeta, validación de tipo y tamaño). ✅ 2026-12-15
+- [x] T2.1.4 Datos iniciales (9 tipos de acción) y datos demo (4 categorías, ≥ 40 elementos cada una). ⚠️ A-011 ✅ 2026-12-15
+- [x] T2.1.5 Repositorios y servicios del catálogo. ✅ 2026-12-15
+- [x] T2.1.6 Pruebas y *checks*. ✅ 2026-12-15
 
 ### B2.2 — Inicio
 - [ ] T2.2.1 Sección principal con descripción breve y botón a Servicios.

@@ -1,4 +1,4 @@
-/* 01_base_de_datos.sql · F0/B0.3 · 2026-12-06 · actualizado F1/B1.5 · 2026-12-09
+/* 01_base_de_datos.sql · F0/B0.3 · 2026-12-06 · actualizado F2/B2.1 · 2026-12-15
    Estado consolidado más reciente de esquemas, tablas e índices.
    Se ejecuta conectado a la BD de destino (sqlcmd -d). No menciona el nombre de la BD.
    Re-ejecutable: IF OBJECT_ID(...) IS NULL / IF NOT EXISTS. */
@@ -174,6 +174,152 @@ BEGIN
         CONSTRAINT PK_UserRoles PRIMARY KEY (UserId, RoleId)
     );
     CREATE INDEX IX_UserRoles_RoleId ON auth.UserRoles (RoleId);
+END
+GO
+
+
+/* ===== catalog (F2/B2.1) ===== */
+
+
+-- catalog.Categories: tipos de servicio. GridSize: S/M/L (tamaño mínimo de tarjeta en el grid, B2.4).
+IF OBJECT_ID(N'catalog.Categories', N'U') IS NULL
+BEGIN
+    CREATE TABLE catalog.Categories
+    (
+        Id          INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Categories PRIMARY KEY,
+        Name        NVARCHAR(100)  NOT NULL,
+        Slug        NVARCHAR(100)  NOT NULL CONSTRAINT UQ_Categories_Slug UNIQUE,
+        Description NVARCHAR(500)  NULL,
+        ImagePath   NVARCHAR(260)  NULL,
+        SortOrder   INT            NOT NULL CONSTRAINT DF_Categories_SortOrder DEFAULT 0,
+        GridSize    CHAR(1)        NOT NULL CONSTRAINT DF_Categories_GridSize DEFAULT 'M'
+                                   CONSTRAINT CK_Categories_GridSize CHECK (GridSize IN ('S', 'M', 'L')),
+        IsActive    BIT            NOT NULL CONSTRAINT DF_Categories_IsActive DEFAULT 1,
+        CreatedAt   DATETIME2(3)   NOT NULL CONSTRAINT DF_Categories_CreatedAt DEFAULT SYSUTCDATETIME(),
+        CreatedBy   INT            NULL,
+        UpdatedAt   DATETIME2(3)   NULL,
+        UpdatedBy   INT            NULL,
+        CONSTRAINT CK_Categories_Slug CHECK (Slug NOT LIKE N'%[^a-z0-9-]%' AND LEN(Slug) > 0)
+    );
+END
+GO
+
+-- catalog.CategoryAttributes: datos propios de cada categoría (director, artista, calidad…).
+-- DataType: Text | Number | Year. IsMultiValue: admite varios valores (una fila por valor, decisión 1A).
+IF OBJECT_ID(N'catalog.CategoryAttributes', N'U') IS NULL
+BEGIN
+    CREATE TABLE catalog.CategoryAttributes
+    (
+        Id           INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_CategoryAttributes PRIMARY KEY,
+        CategoryId   INT            NOT NULL CONSTRAINT FK_CategoryAttributes_Categories REFERENCES catalog.Categories (Id),
+        [Key]        NVARCHAR(50)   NOT NULL,
+        Label        NVARCHAR(100)  NOT NULL,
+        DataType     NVARCHAR(10)   NOT NULL CONSTRAINT DF_CategoryAttributes_DataType DEFAULT N'Text'
+                                    CONSTRAINT CK_CategoryAttributes_DataType CHECK (DataType IN (N'Text', N'Number', N'Year')),
+        IsFilterable BIT            NOT NULL CONSTRAINT DF_CategoryAttributes_IsFilterable DEFAULT 0,
+        IsMultiValue BIT            NOT NULL CONSTRAINT DF_CategoryAttributes_IsMultiValue DEFAULT 0,
+        SortOrder    INT            NOT NULL CONSTRAINT DF_CategoryAttributes_SortOrder DEFAULT 0,
+        IsActive     BIT            NOT NULL CONSTRAINT DF_CategoryAttributes_IsActive DEFAULT 1,
+        CreatedAt    DATETIME2(3)   NOT NULL CONSTRAINT DF_CategoryAttributes_CreatedAt DEFAULT SYSUTCDATETIME(),
+        CreatedBy    INT            NULL,
+        UpdatedAt    DATETIME2(3)   NULL,
+        UpdatedBy    INT            NULL,
+        CONSTRAINT UQ_CategoryAttributes_Key UNIQUE (CategoryId, [Key]),
+        CONSTRAINT CK_CategoryAttributes_Key CHECK ([Key] NOT LIKE N'%[^a-z0-9_]%' AND LEN([Key]) > 0)
+    );
+END
+GO
+
+-- catalog.Items: cada servicio. Precio en MXN; sin precio solo con IsPriceOnRequest = 1 («Consultar precio», decisión 7).
+-- DeliveryType: File | Key | Link. IsCollection: conjunto completo (decisión 2A). OrderCount: lo incrementa F3 (decisión 3A).
+IF OBJECT_ID(N'catalog.Items', N'U') IS NULL
+BEGIN
+    CREATE TABLE catalog.Items
+    (
+        Id               INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Items PRIMARY KEY,
+        CategoryId       INT            NOT NULL CONSTRAINT FK_Items_Categories REFERENCES catalog.Categories (Id),
+        Name             NVARCHAR(200)  NOT NULL,
+        Slug             NVARCHAR(200)  NOT NULL,
+        ShortDescription NVARCHAR(300)  NULL,
+        Description      NVARCHAR(4000) NULL,
+        ImagePath        NVARCHAR(260)  NULL,
+        Price            DECIMAL(10,2)  NULL CONSTRAINT CK_Items_Price CHECK (Price >= 0),
+        IsPriceOnRequest BIT            NOT NULL CONSTRAINT DF_Items_IsPriceOnRequest DEFAULT 0,
+        DeliveryType     NVARCHAR(10)   NOT NULL CONSTRAINT CK_Items_DeliveryType CHECK (DeliveryType IN (N'File', N'Key', N'Link')),
+        IsCollection     BIT            NOT NULL CONSTRAINT DF_Items_IsCollection DEFAULT 0,
+        IsFeatured       BIT            NOT NULL CONSTRAINT DF_Items_IsFeatured DEFAULT 0,
+        OrderCount       INT            NOT NULL CONSTRAINT DF_Items_OrderCount DEFAULT 0,
+        IsActive         BIT            NOT NULL CONSTRAINT DF_Items_IsActive DEFAULT 1,
+        CreatedAt        DATETIME2(3)   NOT NULL CONSTRAINT DF_Items_CreatedAt DEFAULT SYSUTCDATETIME(),
+        CreatedBy        INT            NULL,
+        UpdatedAt        DATETIME2(3)   NULL,
+        UpdatedBy        INT            NULL,
+        CONSTRAINT UQ_Items_Slug UNIQUE (CategoryId, Slug),
+        CONSTRAINT CK_Items_Slug CHECK (Slug NOT LIKE N'%[^a-z0-9-]%' AND LEN(Slug) > 0),
+        CONSTRAINT CK_Items_PriceMode CHECK ((IsPriceOnRequest = 1 AND Price IS NULL) OR (IsPriceOnRequest = 0 AND Price IS NOT NULL))
+    );
+    -- Listado paginado por nombre (orden estable Name + Id) y destacados.
+    CREATE INDEX IX_Items_Category_Name ON catalog.Items (CategoryId, IsActive, Name, Id)
+        INCLUDE (Slug, ShortDescription, ImagePath, Price, IsPriceOnRequest, DeliveryType, IsCollection, IsFeatured, OrderCount, CreatedAt);
+    CREATE INDEX IX_Items_Category_Featured ON catalog.Items (CategoryId, IsActive, IsFeatured);
+END
+GO
+
+-- catalog.ItemAttributeValues: valor de un atributo para un elemento; varias filas si el atributo es multivalor.
+IF OBJECT_ID(N'catalog.ItemAttributeValues', N'U') IS NULL
+BEGIN
+    CREATE TABLE catalog.ItemAttributeValues
+    (
+        Id          INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ItemAttributeValues PRIMARY KEY,
+        ItemId      INT            NOT NULL CONSTRAINT FK_ItemAttributeValues_Items REFERENCES catalog.Items (Id),
+        AttributeId INT            NOT NULL CONSTRAINT FK_ItemAttributeValues_Attributes REFERENCES catalog.CategoryAttributes (Id),
+        Value       NVARCHAR(200)  NOT NULL,
+        SortOrder   INT            NOT NULL CONSTRAINT DF_ItemAttributeValues_SortOrder DEFAULT 0,
+        CONSTRAINT UQ_ItemAttributeValues UNIQUE (ItemId, AttributeId, Value)
+    );
+    -- Filtros por atributo (valor → elementos).
+    CREATE INDEX IX_ItemAttributeValues_Attribute_Value ON catalog.ItemAttributeValues (AttributeId, Value) INCLUDE (ItemId);
+END
+GO
+
+-- catalog.ActionTypes: los 9 tipos de botón (datos iniciales). Design: cómo se dibuja; Code: comportamiento.
+IF OBJECT_ID(N'catalog.ActionTypes', N'U') IS NULL
+BEGIN
+    CREATE TABLE catalog.ActionTypes
+    (
+        Id           INT            NOT NULL CONSTRAINT PK_ActionTypes PRIMARY KEY,
+        Code         NVARCHAR(30)   NOT NULL CONSTRAINT UQ_ActionTypes_Code UNIQUE,
+        Name         NVARCHAR(100)  NOT NULL,
+        Design       NVARCHAR(20)   NOT NULL CONSTRAINT CK_ActionTypes_Design
+                                    CHECK (Design IN (N'Chip', N'ChipMenu', N'Segmented', N'FeaturedCard', N'IconButton')),
+        Description  NVARCHAR(300)  NOT NULL,
+        DefaultLabel NVARCHAR(60)   NOT NULL,
+        DefaultIcon  NVARCHAR(60)   NOT NULL,
+        SortOrder    INT            NOT NULL
+    );
+END
+GO
+
+-- catalog.CategoryActions: botones de cada categoría (puede repetirse un tipo, p. ej., Creador: Director y Reparto).
+-- Config: JSON según el tipo (p. ej., {"attribute":"director"}); lo valida el servicio.
+IF OBJECT_ID(N'catalog.CategoryActions', N'U') IS NULL
+BEGIN
+    CREATE TABLE catalog.CategoryActions
+    (
+        Id           INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_CategoryActions PRIMARY KEY,
+        CategoryId   INT            NOT NULL CONSTRAINT FK_CategoryActions_Categories REFERENCES catalog.Categories (Id),
+        ActionTypeId INT            NOT NULL CONSTRAINT FK_CategoryActions_ActionTypes REFERENCES catalog.ActionTypes (Id),
+        Label        NVARCHAR(60)   NOT NULL,
+        Icon         NVARCHAR(60)   NOT NULL,
+        IsEnabled    BIT            NOT NULL CONSTRAINT DF_CategoryActions_IsEnabled DEFAULT 1,
+        SortOrder    INT            NOT NULL CONSTRAINT DF_CategoryActions_SortOrder DEFAULT 0,
+        Config       NVARCHAR(1000) NULL CONSTRAINT CK_CategoryActions_Config CHECK (Config IS NULL OR ISJSON(Config) = 1),
+        CreatedAt    DATETIME2(3)   NOT NULL CONSTRAINT DF_CategoryActions_CreatedAt DEFAULT SYSUTCDATETIME(),
+        CreatedBy    INT            NULL,
+        UpdatedAt    DATETIME2(3)   NULL,
+        UpdatedBy    INT            NULL
+    );
+    CREATE INDEX IX_CategoryActions_Category ON catalog.CategoryActions (CategoryId, SortOrder);
 END
 GO
 

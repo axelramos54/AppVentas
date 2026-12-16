@@ -139,6 +139,14 @@
 - **Revisar en:** al planear B2.6 / B5.3 (o antes, si el usuario lo prioriza como bloque propio).
 - **Acción requerida:** Claude Code presenta opciones y una propuesta de bloque/tareas; el usuario decide y aprueba el cambio en Pasos.
 
+### A-019 · Vulnerabilidad NU1903 en Microsoft.Bcl.Cryptography (vía Microsoft.Data.SqlClient)
+- **Estado:** Abierto
+- **Origen:** F2/B2.1 (advertencia de `dotnet build`, 2026-12-15)
+- **Afecta a:** todo el proyecto (dependencia transitiva de `Microsoft.Data.SqlClient` 8.0.0); F7
+- **Detalle:** NuGet marca `Microsoft.Bcl.Cryptography` 10.0.15 con una vulnerabilidad alta (GHSA-jhxf-6qff-p2jg). No la trae SkiaSharp: llega por `Microsoft.Data.SqlClient`. Se corrige actualizando SqlClient o fijando una versión corregida de `Microsoft.Bcl.Cryptography`; cualquiera de las dos cambia paquetes y requiere aprobación (regla 7).
+- **Revisar en:** al cerrar B2.1 o antes de F7.
+- **Acción requerida:** Claude Code propone la versión corregida y prueba; el usuario aprueba el cambio de paquete.
+
 ---
 
 ## Avisos resueltos
