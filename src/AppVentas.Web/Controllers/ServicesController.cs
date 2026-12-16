@@ -33,7 +33,9 @@ public sealed class ServicesController(ICategoryPageService categories, IAnalyti
 
         await analytics.TrackAsync(AnalyticsEventTypes.PageView, new { page = "category", category = view!.Category.Slug }, ct: ct);
         await categories.TrackSearchAsync(view, model.Value.State, model.Value.TotalCount, ct);
-        ViewData["Title"] = view.Category.Name;
+        if (model.Value.ActiveBundle is { } bundle) // modo armado (B2.6 6A)
+            await analytics.TrackAsync(AnalyticsEventTypes.BundleStart, new { category = view.Category.Slug, bundle = bundle.Slug }, ct: ct);
+        ViewData["Title"] = model.Value.ActiveBundle is { } b ? $"{b.Name} · {view.Category.Name}" : view.Category.Name;
         ViewData["HideAside"] = true; // decisión B2.4 7A
         return View(model.Value);
     }

@@ -28,6 +28,8 @@ public static class CatalogCodes
     }
 
     public static readonly IReadOnlyList<string> DeliveryTypes = ["File", "Key", "Link"];
+    public static readonly IReadOnlyList<string> DiscountTypes = ["Percent", "FixedPrice"];
+    public static readonly IReadOnlyList<string> OfferScopes = ["Category", "Items"];
     public static readonly IReadOnlyList<string> GridSizes = ["S", "M", "L"];
     public static readonly IReadOnlyList<string> DataTypes = ["Text", "Number", "Year"];
 
@@ -58,6 +60,12 @@ public sealed record ItemQuery
     public IReadOnlyList<AttributeFilter> Filters { get; init; } = [];
     public bool OnlyCollections { get; init; }
     public bool OnlyFeatured { get; init; }
+
+    /// <summary>Solo elementos con una promoción vigente (botón Promociones, B2.6).</summary>
+    public bool OnlyPromotions { get; init; }
+
+    /// <summary>Solo los elegibles de este paquete vigente (modo armado, B2.6).</summary>
+    public string? BundleSlug { get; init; }
     public ItemSort Sort { get; init; } = ItemSort.Name;
 
     /// <summary>Con <see cref="ItemSort.Newest"/>: atributo numérico (año o versión); si no, fecha de alta.</summary>
@@ -92,6 +100,20 @@ public sealed record CategoryActionInput(int? Id, int CategoryId, string ActionT
 public sealed record ItemInput(int? Id, int CategoryId, string Name, string? Slug, string? ShortDescription, string? Description,
     decimal? Price, bool IsPriceOnRequest, string DeliveryType, bool IsCollection, bool IsFeatured, bool IsActive,
     IReadOnlyList<AttributeFilter> AttributeValues);
+
+/// <summary>Datos para crear o actualizar una promoción (B2.7). DiscountType: Percent | FixedPrice; Scope: Category | Items. Fechas en UTC.</summary>
+public sealed record PromotionInput(int? Id, int CategoryId, string Name, string? Description, string DiscountType, decimal DiscountValue,
+    string Scope, DateTime? StartsAt, DateTime? EndsAt, bool IsActive, IReadOnlyList<int> ItemIds, string? ThemeKey = null);
+
+/// <summary>Datos para crear o actualizar un paquete (B2.7): «Elige ItemCount por Price». Slug vacío → se genera del nombre.</summary>
+public sealed record BundleInput(int? Id, int CategoryId, string Name, string? Slug, string? Description, int ItemCount, decimal Price,
+    string Scope, DateTime? StartsAt, DateTime? EndsAt, int SortOrder, bool IsActive, IReadOnlyList<int> ItemIds);
+
+/// <summary>Promociones y paquetes vigentes de una categoría (B2.6).</summary>
+public sealed record CategoryOffers(IReadOnlyList<Models.Dtos.PromotionDto> Promotions, IReadOnlyList<Models.Dtos.BundleDto> Bundles)
+{
+    public static CategoryOffers None { get; } = new([], []);
+}
 
 /// <summary>Genera slugs: minúsculas, sin acentos, guiones; solo a-z, 0-9 y "-".</summary>
 public static class Slug

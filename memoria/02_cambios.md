@@ -899,3 +899,92 @@
 - **Archivos:** `memoria/03_pasos.md`, `memoria/02_cambios.md`.
 - **BD:** —
 - **Commit:** `[F2/B2.5] Panel de detalle`
+
+### 2026-12-16 00:20 · F2 · B2.6 · T2.6.1 · Decisión
+- **Qué:** reglas de promociones y paquetes. El usuario eligió A en todas:
+  1. **A** — promoción: nombre, descuento en porcentaje o precio final fijo, vigencia opcional (hora de México) y alcance (elementos elegidos o categoría completa).
+  2. **A** — el precio con porcentaje se redondea a pesos enteros.
+  3. **A** — si un elemento cae en dos promociones, gana el precio más bajo.
+  4. **A** — precio nuevo, anterior tachado e insignia «−15 %» en tarjetas, estantes y detalle; tarjeta destacada «Promociones» que filtra; promoción vigente en el `aside` del Inicio.
+  5. **A** — paquete: «Elige N de esta categoría por $X», de una sola categoría, con todos sus elementos con precio o una lista; ahorro = suma normal − $X.
+  6. **A** — modo armado sobre la página de categoría (`?paquete=slug`): botón por tarjeta, barra inferior con progreso, ahorro y «Agregar paquete al carrito» («Disponible pronto» hasta B3.2); la selección se guarda al ir y volver.
+  7. **A** — dentro del paquete manda su precio; el ahorro se calcula sobre los precios normales.
+  8. **A** — modelo, SPs y precio vigente para F3 en este bloque; datos demo; las pantallas de administración llegan en B2.7.
+  9. **A** — A-018 (editor de temas) queda fuera de B2.6; se deja preparada la columna `ThemeKey` en promociones.
+- **Archivos:** `memoria/02_cambios.md`.
+- **BD:** —
+- **Por qué:** T2.6.1 y regla de oro 3.
+- **Cómo revertir:** —
+- **Commit:** `[F2/B2.6] Promociones y paquetes`
+
+### 2026-12-16 01:40 · F2 · B2.6 · T2.6.2–T2.6.4 · Promociones y «Arma tu paquete»
+- **Qué:**
+  - **BD (script 007):**
+    - Tablas `catalog.Promotions`, `PromotionItems`, `Bundles` y `BundleItems`.
+    - Funciones `tvf_PromotionPrice`, `tvf_ItemPromotion` (mejor promoción vigente), `tvf_ActivePromotions` y `tvf_ActiveBundles`.
+    - SPs nuevos:
+      - `usp_Promotions_GetActiveByCategory`, `usp_Promotions_GetHighlighted` (aside), `usp_Bundles_GetActiveByCategory`;
+      - `usp_Bundles_Quote` (N exactos, sin repetidos, elegibles);
+      - `usp_Items_GetPrices` (para F3);
+      - `usp_Promotions_Save` y `usp_Bundles_Save` (para B2.7).
+    - `usp_Items_GetPaged` agrega `@OnlyPromotions` y `@BundleSlug`. Los SPs de elementos devuelven `PromoPrice`, `PromotionId` y `PromoEndsAt`. `usp_Catalog_DeleteDev` borra también ofertas.
+  - **Demo:**
+    - Películas: 20 % en dos sagas por 30 días.
+    - Música: 15 % en toda la categoría.
+    - Programas: Kora a $99 fijo más −10 % por 14 días.
+    - Aplicaciones: 30 % en una de cada cuatro por 7 días, más una vencida.
+    - Paquetes: Música «5 álbumes por $249»; Programas «3 programas por $349» y «Dúo Kora por $199».
+    - Botones encendidos donde hay ofertas.
+  - **Sitio:**
+    - precio tachado e insignia en tarjetas, estantes y detalle («Promoción hasta el …»);
+    - tarjetas «Promociones» (alterna `?promociones=1`) y una por paquete;
+    - modo armado con encabezado, botón por tarjeta, barra inferior fija («2 de 5 elegidos», medidor, elegidos quitables, ahorro o aviso «no ahorras»);
+    - cotización en el servidor `GET /api/catalogo/{categoria}/paquetes/{paquete}/cotizar?elementos=…`;
+    - promoción vigente en el `aside` con enlace al filtro.
+  - **Analítica:** `BundleStart` y `BundleComplete` (servidor); `BundleItemAdd` y `BundleItemRemove` (navegador, forma nueva con `bundle`); clic en las tarjetas como `ActionClick`.
+  - **Checks B2.6:** precio con promoción (reglas con categoría dev-), paquetes y cotización (7 casos), ofertas en el sitio (solo lectura).
+  - **Detalles internos:**
+    - Promociones y Paquete ya no se ocultan (`DeferredTypes` vacío); van como tarjeta destacada (`FeaturedTypes`), no en la barra.
+    - `ResolveStateAsync` descarta `promociones` sin ofertas y paquetes inexistentes.
+    - Ofertas y estantes con caché de 1 minuto como máximo por las vigencias.
+    - Una promoción siempre pertenece a una categoría; los elementos elegidos deben ser de ella y con precio.
+    - Si la selección no ahorra, no se puede agregar.
+    - `window.av.track()` queda expuesto en `site.js`.
+  - **Bloques cerrados ajustados por B2.6 (ya lo anunciaban «hasta B2.6»):**
+    - check de botones de B2.4: prueba Promociones y Paquete;
+    - prueba B2.1: 9 botones activos en Películas;
+    - comentario de la prueba de categoría vacía de B2.4.
+- **Archivos:**
+  - `scripts_db/historial/2026-12-16_007_F2-B2.6_promociones.sql` (nuevo), `scripts_db/01`–`04`
+  - `CatalogDtos.cs`, `CatalogModels.cs`, `CatalogBrowse.cs`, `ItemCard.cs`, `CatalogService.cs`, `CatalogRepository.cs`, `CategoryPageService.cs`, `HomeViewModels.cs`
+  - `ServicesController.cs`, `CatalogApiController.cs`, `AnalyticsController.cs`, `LogModels.cs`, `AsideViewComponent.cs`
+  - `Category.cshtml`, `_ItemCard.cshtml`, `_ItemGridItems.cshtml`, `_ItemDetail.cshtml`
+  - `site.css`, `site.js`, `catalog.js`
+  - `B2_6_OffersChecks.cs` (nuevo), `B2_4_CategoryPageChecks.cs`, `DevCatalog.cs`
+  - pruebas `B2_6_*` (nuevas), `B2_1_CatalogTests.cs`, `B2_4_CategoryPageTests.cs`
+- **BD:** incremental 007 aplicado a `AppVentas` y `AppVentas_Test` (re-ejecutable, probado dos veces); demo aplicada a `AppVentas`; `recrear-bd.ps1` OK (7 SchemaVersions, 6 promociones, 3 paquetes). El hosting sigue sin 002–007.
+- **Pruebas:**
+  - `dotnet test` 402/402.
+  - Checks en la app real 39/39 Ok.
+  - Navegador:
+    - 1280 claro: tarjetas de oferta; armado de «3 programas» (2→3 elegidos, ahorro $278, aviso «Disponible pronto»); búsqueda dentro del modo; selección conservada al recargar; salir; filtro Promociones; detalle con precio tachado; Inicio con insignias y `aside`.
+    - 375 oscuro: barra inferior sin desbordar.
+  - `AppVentas_Test` se recreó al final.
+- **Por qué:** B2.6, decisiones 1A–9A.
+- **Cómo revertir:** revertir el commit; en BD, borrar las 4 tablas, funciones y SPs nuevos y volver a crear los SPs de elementos desde 006.
+- **Commit:** `[F2/B2.6] Promociones y paquetes`
+
+### 2026-12-16 01:55 · F2 · B2.6 · Ajuste en bloque cerrado (B1.4)
+- **Qué:** `B1_4_DesignTests.Inicio_TieneNavAsideYPieConElNombreElegido` suponía que no había promoción vigente. Ahora exige la tarjeta del `aside` solo si `GetHighlightedPromotionAsync` devuelve una, y su ausencia en caso contrario. El diseño de B1.4 no cambia.
+- **Archivos:** `tests/AppVentas.Tests/Integration/B1_4_DesignTests.cs`.
+- **BD:** —
+- **Por qué:** regla de oro 8; el usuario aprobó el ajuste. Consecuencia de B2.6 4A (la demo trae promociones).
+- **Cómo revertir:** revertir el commit de B2.6.
+- **Pruebas:** `dotnet test` 402/402.
+- **Commit:** `[F2/B2.6] Promociones y paquetes`
+
+### 2026-12-16 02:05 · F2 · B2.6 · Cierre
+- **Qué:** el usuario confirmó el cierre de B2.6. T2.6.1–T2.6.4 marcadas en Pasos; «Estado actual» apunta a B2.7. A-018 sigue abierto: se propondrá como bloque propio junto a B5.3; B2.6 dejó `ThemeKey` en promociones.
+- **Archivos:** `memoria/03_pasos.md`, `memoria/04_avisos.md`, `memoria/02_cambios.md`.
+- **BD:** — (el hosting sigue sin 002–007)
+- **Commit:** `[F2/B2.6] Promociones y paquetes`

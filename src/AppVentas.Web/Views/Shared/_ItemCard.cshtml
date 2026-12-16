@@ -1,9 +1,12 @@
 @model AppVentas.Web.Infrastructure.Catalog.ItemCardModel
 @using AppVentas.Web.Infrastructure.Catalog
 @* Tarjeta de elemento (F2/B2.2; se reutiliza en el grid de B2.4). Toda la tarjeta es un enlace.
-   Sin imagen: marcador con degradado frío e iniciales (decisión B2.1 6A). *@
+   Sin imagen: marcador con degradado frío e iniciales (decisión B2.1 6A).
+   Con promoción (B2.6 4A): precio nuevo, anterior tachado e insignia «−15 %», en colores fríos (es información).
+   En el modo armado de un paquete se muestra el precio normal: dentro del paquete manda su precio (7A). *@
 @{
     var item = Model.Item;
+    var pricing = ViewData["BundleMode"] is true ? ItemPricing.From(item.Price, item.IsPriceOnRequest, null) : Model.Pricing;
 }
 <a class="av-card" href="@Model.Url" data-av-item="@item.Slug"
    data-av-track="@Model.TrackEvent" data-av-track-category="@(Model.TrackEvent is null ? null : Model.CategorySlug)" data-av-track-item="@(Model.TrackEvent is null ? null : item.Slug)">
@@ -21,7 +24,20 @@
         {
             <span class="av-card-badge">Colección</span>
         }
+        @if (pricing.BadgeText is { } badge)
+        {
+            <span class="av-card-badge av-card-badge--promo" data-av-promo-badge>@badge</span>
+        }
     </span>
     <h3 class="av-card-title">@item.Name</h3>
-    <p class="av-card-price @(item.IsPriceOnRequest ? "is-on-request" : null)">@Model.PriceText</p>
+    <p class="av-card-price @(pricing.OnRequest ? "is-on-request" : null) @(pricing.HasPromotion ? "has-promo" : null)">
+        @if (pricing.OriginalText is { } original)
+        {
+            <span class="visually-hidden">Precio con promoción: </span>@pricing.Text <del class="av-price-was"><span class="visually-hidden">antes </span>@original</del>
+        }
+        else
+        {
+            @pricing.Text
+        }
+    </p>
 </a>

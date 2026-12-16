@@ -9,12 +9,14 @@
     string Count(int total) => total == 0 ? "Sin resultados" : CategoryCardModel.CountLabel(total);
     var menuActions = Model.Toolbar.Where(t => t.Type is CatalogCodes.ActionTypes.Creator or CatalogCodes.ActionTypes.Genre && t.AttributeKey is not null).ToList();
     var filterKeys = CatalogState.FilterKeys(Model.Toolbar.Select(t => t.Action).ToList());
+    var bundle = Model.ActiveBundle;
 }
 
-<div class="av-catalog" data-av-catalog data-category="@slug"
+<div class="av-catalog @(bundle is null ? null : "is-bundle")" data-av-catalog data-category="@slug"
      data-endpoint="/api/catalogo/@slug/elementos" data-recommend-endpoint="/api/catalogo/@slug/recomendados"
      data-page="@Model.Page" data-has-more="@(Model.HasMore ? "true" : "false")" data-total="@Model.TotalCount"
-     data-filter-keys="@string.Join(",", filterKeys)">
+     data-filter-keys="@string.Join(",", filterKeys)"
+     data-bundle="@bundle?.Slug" data-bundle-count="@bundle?.ItemCount" data-bundle-price="@bundle?.Price.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)">
 
     <header class="av-catalog-head">
         <h1>@c.Name</h1>
@@ -154,6 +156,59 @@
         }
     </div>
 
+    @* Ofertas (B2.6): tarjeta «Promociones» (filtra, 4A) y una tarjeta por paquete (abre el modo armado, 6A). *@
+    @if (bundle is null && (Model.PromotionsAction is not null || Model.BundleAction is not null))
+    {
+        <section class="av-offers" aria-label="Ofertas de @c.Name" data-av-offers>
+            @if (Model.PromotionsAction is { } promoAction)
+            {
+                var on = Model.State.OnlyPromotions;
+                var promoCount = Model.Offers.Promotions.Count;
+                <button type="button" class="av-offer-card av-offer-card--promo @(on ? "is-active" : null)" data-av-toggle="@CatalogState.PromotionsParam"
+                        aria-pressed="@(on ? "true" : "false")"
+                        data-av-track="ActionClick" data-av-track-category="@slug" data-av-track-action="@promoAction.ActionTypeCode">
+                    <span class="av-offer-icon" aria-hidden="true"><i class="bi @(string.IsNullOrWhiteSpace(promoAction.Icon) ? "bi-percent" : promoAction.Icon)"></i></span>
+                    <span class="av-offer-text">
+                        <span class="av-offer-title">@promoAction.Label</span>
+                        <span class="av-offer-meta">
+                            Hasta −@Model.MaxPromotionPercent %@(promoCount > 1 ? $" · {promoCount} promociones" : $" · {Model.Offers.Promotions[0].Name}")@(Model.NextPromotionEnd is { } end ? $" · termina el {ItemCard.ShortDate(end)}" : null)
+                        </span>
+                    </span>
+                    <span class="av-offer-cta" aria-hidden="true">@(on ? "Ver todo" : "Ver ofertas") <i class="bi @(on ? "bi-x-lg" : "bi-arrow-right")"></i></span>
+                </button>
+            }
+            @if (Model.BundleAction is { } bundleAction)
+            {
+                foreach (var b in Model.Offers.Bundles)
+                {
+                    <a class="av-offer-card av-offer-card--bundle" href="/servicios/@slug?@CatalogState.BundleParam=@b.Slug"
+                       data-av-track="ActionClick" data-av-track-category="@slug" data-av-track-action="@bundleAction.ActionTypeCode">
+                        <span class="av-offer-icon" aria-hidden="true"><i class="bi @(string.IsNullOrWhiteSpace(bundleAction.Icon) ? "bi-box-seam" : bundleAction.Icon)"></i></span>
+                        <span class="av-offer-text">
+                            <span class="av-offer-title">@b.Name</span>
+                            <span class="av-offer-meta">@bundleAction.Label · elige @b.ItemCount@(b.MaxSavings > 0 ? $" · ahorra hasta {ItemCard.Money(b.MaxSavings)}" : null)</span>
+                        </span>
+                        <span class="av-offer-cta" aria-hidden="true">Armar <i class="bi bi-arrow-right"></i></span>
+                    </a>
+                }
+            }
+        </section>
+    }
+
+    @if (bundle is not null)
+    {
+        @* Modo armado (B2.6 6A): el grid muestra solo los elegibles; la barra inferior lleva el progreso y el ahorro. *@
+        <section class="av-bundle-head" aria-labelledby="paquete-titulo">
+            <span class="av-offer-icon" aria-hidden="true"><i class="bi bi-box-seam"></i></span>
+            <div class="av-bundle-head-text">
+                <p class="av-eyebrow mb-0">Arma tu paquete</p>
+                <h2 class="av-bundle-title" id="paquete-titulo">@bundle.Name</h2>
+                <p class="av-muted mb-0">@(bundle.Description ?? $"Elige {bundle.ItemCount} y paga {ItemCard.Money(bundle.Price)}.") Toca <i class="bi bi-plus-lg" aria-hidden="true"></i><span class="visually-hidden">el botón de agregar</span> en cada servicio.</p>
+            </div>
+            <a class="btn av-btn-secondary" href="/servicios/@slug" data-av-bundle-exit>Salir del paquete</a>
+        </section>
+    }
+
     <section class="av-recommend" id="sugerencias-@slug" aria-label="Sugerencias" data-av-recommend hidden>
         <div class="av-recommend-head">
             <h2 class="av-recommend-title"><i class="bi bi-magic" aria-hidden="true"></i> Te sugerimos</h2>
@@ -193,13 +248,32 @@
         </div>
 
         <ul class="av-item-grid" style="--av-card-min: @Model.CardMinVar" data-av-grid data-grid-size="@c.GridSize">
-            @await Html.PartialAsync("_ItemGridItems", new ItemGridFragment(slug, Model.Items))
+            @await Html.PartialAsync("_ItemGridItems", new ItemGridFragment(slug, Model.Items, bundle is not null))
         </ul>
 
         <div class="av-grid-foot">
             <div class="av-grid-sentinel" data-av-sentinel aria-hidden="true"></div>
             <button type="button" class="btn btn-outline-primary" data-av-more @(Model.HasMore ? null : "hidden")>Cargar más</button>
             <p class="av-grid-end" data-av-end @(!Model.HasMore && Model.TotalCount > 0 ? null : "hidden")>No hay más elementos</p>
+        </div>
+    }
+
+    @if (bundle is not null)
+    {
+        <div class="av-bundle-bar" role="region" aria-label="Tu paquete" data-av-bundle-bar>
+            <div class="av-bundle-bar-inner">
+                <div class="av-bundle-progress">
+                    <p class="av-bundle-count" aria-live="polite" data-av-bundle-count>0 de @bundle.ItemCount elegidos</p>
+                    <div class="av-bundle-meter" role="progressbar" aria-label="Avance del paquete" aria-valuemin="0" aria-valuemax="@bundle.ItemCount" aria-valuenow="0" data-av-bundle-meter>
+                        <span style="width: 0%"></span>
+                    </div>
+                    <p class="av-bundle-note" data-av-bundle-note>Paquete: @ItemCard.Money(bundle.Price)</p>
+                </div>
+                <ul class="av-bundle-chosen" aria-label="Elegidos" data-av-bundle-chosen></ul>
+                <button type="button" class="btn btn-primary av-bundle-add" data-av-bundle-add disabled>
+                    <i class="bi bi-bag-plus" aria-hidden="true"></i> Agregar paquete al carrito
+                </button>
+            </div>
         </div>
     }
 

@@ -74,7 +74,7 @@ public class B2_1_CatalogTests(TestDatabaseFixture db) : IAsyncLifetime
         var all = (await Repo.GetActionsAsync(id, false, default)).Value;
 
         Assert.Equal(["director", "actors", "genre", "year", "quality"], attributes.Select(a => a.Key));
-        Assert.Equal(8, enabled.Count);                       // Promociones y Arma tu paquete apagados hasta B2.6
+        Assert.Equal(9, enabled.Count);                       // B2.6: Promociones encendido en la demo; Arma tu paquete apagado (sin paquetes)
         Assert.Equal(10, all.Count);
         Assert.Equal(enabled.OrderBy(a => a.SortOrder).Select(a => a.Id), enabled.Select(a => a.Id));
     }

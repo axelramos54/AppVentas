@@ -11,8 +11,8 @@
 
 ## Estado actual
 
-- **Último bloque cerrado:** B2.5 — Panel de detalle (80 %) (2026-12-15)
-- **Bloque en curso / siguiente:** B2.6 — Promociones y "Arma tu paquete" ⚠️ A-018
+- **Último bloque cerrado:** B2.6 — Promociones y "Arma tu paquete" (2026-12-16)
+- **Bloque en curso / siguiente:** B2.7 — Administración del catálogo
 - **Fecha de inicio del proyecto:** 2026-12-05
 
 ---
@@ -150,10 +150,10 @@
 - [x] T2.5.7 *Checks* y lista responsiva. ✅ 2026-12-15
 
 ### B2.6 — Promociones y "Arma tu paquete" ⚠️ A-018
-- [ ] T2.6.1 Definir las reglas con el usuario.
-- [ ] T2.6.2 Modelo y SPs.
-- [ ] T2.6.3 Vistas en la página de categoría y en el detalle.
-- [ ] T2.6.4 Pruebas y *checks*.
+- [x] T2.6.1 Definir las reglas con el usuario. ✅ 2026-12-16
+- [x] T2.6.2 Modelo y SPs. ✅ 2026-12-16
+- [x] T2.6.3 Vistas en la página de categoría y en el detalle. ✅ 2026-12-16
+- [x] T2.6.4 Pruebas y *checks*. ✅ 2026-12-16
 
 ### B2.7 — Administración del catálogo
 - [ ] T2.7.1 Categorías: CRUD, slug, orden, activa y tamaño del grid.

@@ -179,7 +179,7 @@ public partial class B2_4_CategoryPageTests(TestDatabaseFixture db)
             Assert.Contains("data-av-empty-category", html);
             Assert.DoesNotContain("data-av-grid", html);
             Assert.Contains("data-av-toggle=\"populares\"", html);
-            Assert.DoesNotContain("data-av-track-action=\"Promotions\"", html);          // oculto hasta B2.6 (6A)
+            Assert.DoesNotContain("data-av-track-action=\"Promotions\"", html);          // sin promociones vigentes no hay tarjeta (B2.6 4A)
         }
         finally
         {

@@ -14,10 +14,13 @@ public sealed class ClientAnalyticsEvent
 
     /// <summary>Tipo de botón de categoría (catalog.ActionTypes.Code) en ActionClick.</summary>
     public string? Action { get; set; }
+
+    /// <summary>Slug del paquete en BundleItemAdd / BundleItemRemove (B2.6).</summary>
+    public string? Bundle { get; set; }
 }
 
 /// <summary>Qué datos lleva cada tipo de clic además de la categoría.</summary>
-public enum ClientEventShape { CategoryOnly, WithItem, WithAction }
+public enum ClientEventShape { CategoryOnly, WithItem, WithAction, WithBundleItem }
 
 /// <summary>
 /// POST /api/analitica: solo acepta los tipos de la lista (clics del Inicio) con slugs válidos; sin IP.
@@ -37,6 +40,8 @@ public sealed class AnalyticsController(IAnalyticsTracker tracker) : ControllerB
         [AnalyticsEventTypes.ShelfViewAll] = ClientEventShape.CategoryOnly,
         [AnalyticsEventTypes.CategoryClick] = ClientEventShape.CategoryOnly,
         [AnalyticsEventTypes.ActionClick] = ClientEventShape.WithAction,
+        [AnalyticsEventTypes.BundleItemAdd] = ClientEventShape.WithBundleItem,
+        [AnalyticsEventTypes.BundleItemRemove] = ClientEventShape.WithBundleItem,
     };
 
     /// <summary>Valida el evento: tipo permitido, categoría con formato de slug y solo los datos de su forma.</summary>
@@ -44,7 +49,8 @@ public sealed class AnalyticsController(IAnalyticsTracker tracker) : ControllerB
         e?.Type is { } type
         && AllowedTypes.TryGetValue(type, out var shape)
         && Slug.IsValid(e.Category) && e.Category!.Length <= 100
-        && (shape == ClientEventShape.WithItem ? Slug.IsValid(e.Item) : e.Item is null)
+        && (shape is ClientEventShape.WithItem or ClientEventShape.WithBundleItem ? Slug.IsValid(e.Item) : e.Item is null)
+        && (shape == ClientEventShape.WithBundleItem ? Slug.IsValid(e.Bundle) && e.Bundle!.Length <= 100 : e.Bundle is null)
         && (shape == ClientEventShape.WithAction ? CatalogCodes.ActionTypes.All.Contains(e.Action) : e.Action is null);
 
     [HttpPost("")]
@@ -70,6 +76,7 @@ public sealed class AnalyticsController(IAnalyticsTracker tracker) : ControllerB
         {
             ClientEventShape.WithItem => new { category = e.Category, item = e.Item },
             ClientEventShape.WithAction => new { category = e.Category, action = e.Action },
+            ClientEventShape.WithBundleItem => new { category = e.Category, bundle = e.Bundle, item = e.Item },
             _ => new { category = e.Category },
         };
         await tracker.TrackAsync(e.Type!, data, ct: ct);

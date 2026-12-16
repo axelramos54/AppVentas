@@ -1,9 +1,22 @@
 @model AppVentas.Web.Models.ViewModels.ItemGridFragment
 @using AppVentas.Web.Infrastructure.Catalog
-@* Celdas del grid de categoría (F2/B2.4): primera carga, páginas siguientes y recomendaciones. *@
+@* Celdas del grid de categoría (F2/B2.4): primera carga, páginas siguientes y recomendaciones.
+   Modo armado de un paquete (B2.6 6A): cada celda lleva el botón para agregar o quitar el elemento. *@
+@{
+    if (Model.BundleMode) ViewData["BundleMode"] = true;
+}
 @foreach (var item in Model.Items)
 {
+    var card = new ItemCardModel(item, Model.CategorySlug);
     <li class="av-item-cell" data-av-item-cell>
-        @await Html.PartialAsync("_ItemCard", new ItemCardModel(item, Model.CategorySlug))
+        @await Html.PartialAsync("_ItemCard", card, ViewData)
+        @if (Model.BundleMode && card.CanJoinBundle)
+        {
+            <button type="button" class="av-bundle-toggle" aria-pressed="false" aria-label="Agregar «@item.Name» al paquete"
+                    data-av-bundle-toggle="@item.Slug" data-name="@item.Name"
+                    data-price="@item.Price!.Value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i>
+            </button>
+        }
     </li>
 }

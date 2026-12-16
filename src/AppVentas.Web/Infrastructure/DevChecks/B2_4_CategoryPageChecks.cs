@@ -96,7 +96,7 @@ public sealed class CategoryActionsBehaviorCheck(ICatalogService catalog, ICateg
 {
     public string Block => "B2.4";
     public string Name => "Botones de acción";
-    public string Description => "Ejecuta cada botón activo de cada categoría: Creador/Género/Formato filtran por su primer valor; Colecciones solo trae colecciones; Más pedidos ordena por pedidos; Estrenos ordena; Recomiéndame devuelve destacados. Avisa si Promociones o Paquete están activos (se muestran en B2.6).";
+    public string Description => "Ejecuta cada botón activo de cada categoría: Creador/Género/Formato filtran por su primer valor; Colecciones solo trae colecciones; Más pedidos ordena por pedidos; Estrenos ordena; Recomiéndame devuelve destacados; Promociones solo trae elementos con promoción vigente; Paquete solo sus elegibles con precio (B2.6).";
 
     public async Task<DevCheckResult> RunAsync(CancellationToken ct)
     {
@@ -169,6 +169,26 @@ public sealed class CategoryActionsBehaviorCheck(ICatalogService catalog, ICateg
                 var items = await catalog.GetRecommendedAsync(id, count, ct);
                 return items.IsSuccess && items.Value.Count is > 0 && items.Value.Count <= count && items.Value.All(i => i.IsFeatured)
                     ? null : "no devuelve destacados.";
+            }
+            case CatalogCodes.ActionTypes.Promotions:
+            {
+                var offers = await catalog.GetOffersAsync(id, ct);
+                if (offers.IsFailure) return "no se pudieron leer las promociones.";
+                if (offers.Value.Promotions.Count == 0) return null; // sin promociones vigentes la tarjeta no se muestra
+                var page = await pages.GetPagesAsync(view, CatalogState.Empty with { OnlyPromotions = true }, 1, 1, ct);
+                return page.IsSuccess && page.Value.Items.Count > 0 && page.Value.Items.All(i => i.PromoPrice < i.Price) ? null : "no trae solo elementos en promoción.";
+            }
+            case CatalogCodes.ActionTypes.Bundle:
+            {
+                var offers = await catalog.GetOffersAsync(id, ct);
+                if (offers.IsFailure) return "no se pudieron leer los paquetes.";
+                foreach (var bundle in offers.Value.Bundles)
+                {
+                    var page = await pages.GetPagesAsync(view, CatalogState.Empty with { Bundle = bundle.Slug }, 1, 1, ct);
+                    if (page.IsFailure || page.Value.TotalCount != bundle.EligibleCount || page.Value.Items.Any(i => i.IsPriceOnRequest))
+                        return $"«{bundle.Name}» debía mostrar {bundle.EligibleCount} elegibles.";
+                }
+                return null;
             }
             default:
                 return $"tipo desconocido «{action.ActionTypeCode}».";

@@ -46,8 +46,11 @@ public class B1_4_DesignTests(TestDatabaseFixture db)
         Assert.Contains("¿Necesitas ayuda?", html);
         Assert.Contains("class=\"av-footer\"", html);
         Assert.Contains("aria-current=\"page\"", html); // Inicio marcado
-        // Sin promoción vigente ni horario configurado, no se muestran.
-        Assert.DoesNotContain("data-av-promotion", html);
+        // La tarjeta de promoción aparece solo si hay una vigente (B2.6 4A; la demo la trae). Sin horario configurado, no se muestra.
+        using var scope = factory.Services.CreateScope();
+        var highlighted = await scope.ServiceProvider.GetRequiredService<AppVentas.Web.Infrastructure.Catalog.ICatalogService>().GetHighlightedPromotionAsync(default);
+        Assert.True(highlighted.IsSuccess, highlighted.Message);
+        Assert.Equal(highlighted.Value is not null, html.Contains("data-av-promotion", StringComparison.Ordinal));
         Assert.DoesNotContain("data-av-support-hours", html);
     }
 

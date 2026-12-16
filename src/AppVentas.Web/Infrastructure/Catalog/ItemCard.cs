@@ -6,13 +6,35 @@ namespace AppVentas.Web.Infrastructure.Catalog;
 /// <summary>
 /// Tarjeta de un elemento (Inicio en B2.2; grid de B2.4). Toda la tarjeta es un enlace al detalle.
 /// Sin imagen, muestra un marcador con degradado frío e iniciales (decisión B2.1 6A).
+/// Con promoción vigente: precio nuevo, anterior tachado e insignia «−15 %» (B2.6 4A).
 /// </summary>
 public sealed record ItemCardModel(ItemSummaryDto Item, string CategorySlug, string? TrackEvent = null)
 {
     public string Url => ItemCard.DetailUrl(CategorySlug, Item.Slug);
     public string Initials => ItemCard.Initials(Item.Name);
     public int PlaceholderTone => ItemCard.Tone(Item.Slug);
-    public string PriceText => ItemCard.Price(Item.Price, Item.IsPriceOnRequest);
+    public ItemPricing Pricing => ItemPricing.From(Item.Price, Item.IsPriceOnRequest, Item.PromoPrice);
+    public string PriceText => Pricing.Text;
+
+    /// <summary>En el modo armado de un paquete (B2.6 6A) la celda lleva el botón para agregar o quitar.</summary>
+    public bool CanJoinBundle => !Item.IsPriceOnRequest && Item.Price is not null;
+}
+
+/// <summary>Precio que se muestra: vigente, anterior (si hay promoción) y porcentaje de descuento.</summary>
+public sealed record ItemPricing(decimal? Current, decimal? Original, int? Percent, bool OnRequest)
+{
+    public bool HasPromotion => Original is not null;
+    public string Text => ItemCard.Price(Current, OnRequest);
+    public string? OriginalText => Original is { } o ? ItemCard.Money(o) : null;
+    public string? BadgeText => Percent is { } p ? $"−{p} %" : null;
+
+    /// <summary>Promoción solo si su precio es menor que el normal (el SP ya lo garantiza).</summary>
+    public static ItemPricing From(decimal? price, bool onRequest, decimal? promoPrice)
+    {
+        if (onRequest || price is null) return new ItemPricing(null, null, null, true);
+        if (promoPrice is not { } promo || promo >= price.Value) return new ItemPricing(price, null, null, false);
+        return new ItemPricing(promo, price, ItemCard.DiscountPercent(price.Value, promo), false);
+    }
 }
 
 public static class ItemCard
@@ -55,5 +77,25 @@ public static class ItemCard
 
     /// <summary>Precio en MXN con formato es-MX («$1,299.00»), o «Consultar precio».</summary>
     public static string Price(decimal? price, bool onRequest) =>
-        onRequest || price is null ? PriceOnRequestText : price.Value.ToString("C2", Mx);
+        onRequest || price is null ? PriceOnRequestText : Money(price.Value);
+
+    public static string Money(decimal value) => value.ToString("C2", Mx);
+
+    /// <summary>Porcentaje de descuento redondeado (59 → 50 = 15 %). Igual que catalog.tvf_ActivePromotions.</summary>
+    public static int DiscountPercent(decimal price, decimal promo) =>
+        price <= 0 ? 0 : (int)Math.Round((price - promo) * 100 / price, 0, MidpointRounding.AwayFromZero);
+
+    /// <summary>Fecha corta en hora de México («31 dic»). Las fechas de la BD están en UTC.</summary>
+    public static string ShortDate(DateTime utc)
+    {
+        var zone = MexicoTime.Zone;
+        var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone);
+        return local.ToString("d 'de' MMMM", Mx);
+    }
+}
+
+/// <summary>Zona horaria del sitio (America/Mexico_City).</summary>
+public static class MexicoTime
+{
+    public static TimeZoneInfo Zone { get; } = TimeZoneInfo.FindSystemTimeZoneById("America/Mexico_City");
 }

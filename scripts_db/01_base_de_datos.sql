@@ -1,4 +1,4 @@
-/* 01_base_de_datos.sql · F0/B0.3 · 2026-12-06 · actualizado F2/B2.2 · 2026-12-15
+/* 01_base_de_datos.sql · F0/B0.3 · 2026-12-06 · actualizado F2/B2.6 · 2026-12-16
    Estado consolidado más reciente de esquemas, tablas e índices.
    Se ejecuta conectado a la BD de destino (sqlcmd -d). No menciona el nombre de la BD.
    Re-ejecutable: IF OBJECT_ID(...) IS NULL / IF NOT EXISTS. */
@@ -323,6 +323,92 @@ BEGIN
 END
 GO
 
+
+/* ===== catalog: promociones y paquetes (F2/B2.6) ===== */
+
+-- catalog.Promotions: descuento en porcentaje (redondeado a pesos enteros) o precio final fijo, con vigencia opcional (UTC).
+-- Scope: Category (toda la categoría) | Items (los de catalog.PromotionItems). Si un elemento cae en dos, gana el precio más bajo.
+-- ThemeKey: enlace preparado a un tema de colores (A-018); aún no se usa.
+IF OBJECT_ID(N'catalog.Promotions', N'U') IS NULL
+BEGIN
+    CREATE TABLE catalog.Promotions
+    (
+        Id            INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Promotions PRIMARY KEY,
+        CategoryId    INT            NOT NULL CONSTRAINT FK_Promotions_Categories REFERENCES catalog.Categories (Id),
+        Name          NVARCHAR(120)  NOT NULL,
+        Description   NVARCHAR(300)  NULL,
+        DiscountType  NVARCHAR(10)   NOT NULL CONSTRAINT CK_Promotions_DiscountType CHECK (DiscountType IN (N'Percent', N'FixedPrice')),
+        DiscountValue DECIMAL(10,2)  NOT NULL CONSTRAINT CK_Promotions_DiscountValue CHECK (DiscountValue > 0),
+        Scope         NVARCHAR(10)   NOT NULL CONSTRAINT CK_Promotions_Scope CHECK (Scope IN (N'Category', N'Items')),
+        StartsAt      DATETIME2(0)   NULL,
+        EndsAt        DATETIME2(0)   NULL,
+        ThemeKey      NVARCHAR(50)   NULL,
+        IsActive      BIT            NOT NULL CONSTRAINT DF_Promotions_IsActive DEFAULT 1,
+        CreatedAt     DATETIME2(3)   NOT NULL CONSTRAINT DF_Promotions_CreatedAt DEFAULT SYSUTCDATETIME(),
+        CreatedBy     INT            NULL,
+        UpdatedAt     DATETIME2(3)   NULL,
+        UpdatedBy     INT            NULL,
+        CONSTRAINT CK_Promotions_Percent CHECK (DiscountType = N'FixedPrice' OR DiscountValue < 100),
+        CONSTRAINT CK_Promotions_Dates CHECK (StartsAt IS NULL OR EndsAt IS NULL OR EndsAt > StartsAt)
+    );
+    CREATE INDEX IX_Promotions_Category ON catalog.Promotions (CategoryId, IsActive);
+END
+GO
+
+-- catalog.PromotionItems: elementos de una promoción con Scope = Items (de la misma categoría).
+IF OBJECT_ID(N'catalog.PromotionItems', N'U') IS NULL
+BEGIN
+    CREATE TABLE catalog.PromotionItems
+    (
+        PromotionId INT NOT NULL CONSTRAINT FK_PromotionItems_Promotions REFERENCES catalog.Promotions (Id),
+        ItemId      INT NOT NULL CONSTRAINT FK_PromotionItems_Items REFERENCES catalog.Items (Id),
+        CONSTRAINT PK_PromotionItems PRIMARY KEY (PromotionId, ItemId)
+    );
+    CREATE INDEX IX_PromotionItems_Item ON catalog.PromotionItems (ItemId);
+END
+GO
+
+-- catalog.Bundles: «Elige N de esta categoría por $X». Entran los elementos con precio (todos o los de catalog.BundleItems).
+-- El ahorro se calcula sobre los precios normales (sin promociones, decisión B2.6 7A).
+IF OBJECT_ID(N'catalog.Bundles', N'U') IS NULL
+BEGIN
+    CREATE TABLE catalog.Bundles
+    (
+        Id          INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Bundles PRIMARY KEY,
+        CategoryId  INT            NOT NULL CONSTRAINT FK_Bundles_Categories REFERENCES catalog.Categories (Id),
+        Name        NVARCHAR(120)  NOT NULL,
+        Slug        NVARCHAR(100)  NOT NULL,
+        Description NVARCHAR(300)  NULL,
+        ItemCount   INT            NOT NULL CONSTRAINT CK_Bundles_ItemCount CHECK (ItemCount BETWEEN 2 AND 20),
+        Price       DECIMAL(10,2)  NOT NULL CONSTRAINT CK_Bundles_Price CHECK (Price > 0),
+        Scope       NVARCHAR(10)   NOT NULL CONSTRAINT CK_Bundles_Scope CHECK (Scope IN (N'Category', N'Items')),
+        StartsAt    DATETIME2(0)   NULL,
+        EndsAt      DATETIME2(0)   NULL,
+        SortOrder   INT            NOT NULL CONSTRAINT DF_Bundles_SortOrder DEFAULT 0,
+        IsActive    BIT            NOT NULL CONSTRAINT DF_Bundles_IsActive DEFAULT 1,
+        CreatedAt   DATETIME2(3)   NOT NULL CONSTRAINT DF_Bundles_CreatedAt DEFAULT SYSUTCDATETIME(),
+        CreatedBy   INT            NULL,
+        UpdatedAt   DATETIME2(3)   NULL,
+        UpdatedBy   INT            NULL,
+        CONSTRAINT UQ_Bundles_Slug UNIQUE (CategoryId, Slug),
+        CONSTRAINT CK_Bundles_Slug CHECK (Slug NOT LIKE N'%[^a-z0-9-]%' AND LEN(Slug) > 0),
+        CONSTRAINT CK_Bundles_Dates CHECK (StartsAt IS NULL OR EndsAt IS NULL OR EndsAt > StartsAt)
+    );
+END
+GO
+
+-- catalog.BundleItems: elementos elegibles de un paquete con Scope = Items.
+IF OBJECT_ID(N'catalog.BundleItems', N'U') IS NULL
+BEGIN
+    CREATE TABLE catalog.BundleItems
+    (
+        BundleId INT NOT NULL CONSTRAINT FK_BundleItems_Bundles REFERENCES catalog.Bundles (Id),
+        ItemId   INT NOT NULL CONSTRAINT FK_BundleItems_Items REFERENCES catalog.Items (Id),
+        CONSTRAINT PK_BundleItems PRIMARY KEY (BundleId, ItemId)
+    );
+    CREATE INDEX IX_BundleItems_Item ON catalog.BundleItems (ItemId);
+END
+GO
 
 /* ===== dbo: configuración del sitio (F2/B2.2) ===== */
 

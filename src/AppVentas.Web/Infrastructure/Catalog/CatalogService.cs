@@ -15,6 +15,8 @@ public static class CatalogEvents
     public const string ItemSaved = "Catalog.ItemSaved";
     public const string ItemActiveChanged = "Catalog.ItemActiveChanged";
     public const string ImageChanged = "Catalog.ImageChanged";
+    public const string PromotionSaved = "Catalog.PromotionSaved";
+    public const string BundleSaved = "Catalog.BundleSaved";
 }
 
 /// <summary>Categoría con sus atributos y botones (lo que necesita la página de categoría, B2.4).</summary>
@@ -48,6 +50,23 @@ public interface ICatalogService
     Task<Result> SetItemActiveAsync(int itemId, bool isActive, int? userId, CancellationToken ct);
     Task<Result<string>> SetItemImageAsync(int itemId, Stream content, int? userId, CancellationToken ct);
     Task<Result<string>> SetCategoryImageAsync(int categoryId, Stream content, int? userId, CancellationToken ct);
+
+    // B2.6 · promociones y paquetes
+
+    /// <summary>Promociones y paquetes vigentes de una categoría. Caché corta (vigencias).</summary>
+    Task<Result<CategoryOffers>> GetOffersAsync(int categoryId, CancellationToken ct);
+
+    /// <summary>La promoción vigente para el aside del Inicio (o null). Caché corta.</summary>
+    Task<Result<PromotionDto?>> GetHighlightedPromotionAsync(CancellationToken ct);
+
+    /// <summary>Cotiza un paquete con los slugs elegidos (N exactos, elegibles). Sin ahorro → InvalidData.</summary>
+    Task<Result<BundleQuoteDto>> QuoteBundleAsync(int categoryId, string bundleSlug, IReadOnlyList<string> itemSlugs, CancellationToken ct);
+
+    /// <summary>Precio normal y vigente de varios elementos (F3 congela el precio del pedido con esto).</summary>
+    Task<Result<IReadOnlyList<ItemPriceDto>>> GetItemPricesAsync(IReadOnlyList<int> itemIds, CancellationToken ct);
+
+    Task<Result<int>> SavePromotionAsync(PromotionInput input, int? userId, CancellationToken ct);
+    Task<Result<int>> SaveBundleAsync(BundleInput input, int? userId, CancellationToken ct);
 }
 
 /// <summary>
@@ -63,6 +82,10 @@ public sealed class CatalogService(
     IOptions<CatalogOptions> options) : ICatalogService
 {
     private TimeSpan CacheDuration => TimeSpan.FromMinutes(Math.Max(0, options.Value.CacheMinutes));
+
+    /// <summary>Las ofertas cambian con la hora (vigencias): caché de 1 minuto como máximo.</summary>
+    private TimeSpan OffersCacheDuration => CacheDuration < OffersMaxCache ? CacheDuration : OffersMaxCache;
+    private static readonly TimeSpan OffersMaxCache = TimeSpan.FromMinutes(1);
 
     private string Key(string name) => $"catalog:{cacheVersion.Current}:{name}";
 
@@ -146,7 +169,7 @@ public sealed class CatalogService(
                 PageSize = Math.Clamp(max, 1, ItemQuery.MaxPageSize),
             }, ct);
             return page;
-        });
+        }, OffersCacheDuration); // llevan el precio de promoción (B2.6)
 
     public Task<Result<IReadOnlyList<AttributeValueCountDto>>> GetFilterValuesAsync(int categoryId, string attributeKey, CancellationToken ct) =>
         CachedAsync(Key($"values:{categoryId}:{attributeKey}"), () => repository.GetAttributeValuesAsync(categoryId, attributeKey, ct));
@@ -245,6 +268,75 @@ public sealed class CatalogService(
         SetImageAsync(CatalogImageService.CategoriesKind, categoryId, content, userId,
             (path, c) => repository.SetCategoryImageAsync(categoryId, path, userId, c), ct);
 
+    /* ===== Promociones y paquetes (B2.6) ===== */
+
+    public const int MaxBundleSelection = 20;
+
+    public Task<Result<CategoryOffers>> GetOffersAsync(int categoryId, CancellationToken ct) =>
+        CachedAsync(Key($"offers:{categoryId}"), async () =>
+        {
+            var promotions = await repository.GetActivePromotionsAsync(categoryId, ct);
+            if (promotions.IsFailure) return Result<CategoryOffers>.Failure(promotions.Code, promotions.Message, promotions.Detail);
+            var bundles = await repository.GetActiveBundlesAsync(categoryId, ct);
+            if (bundles.IsFailure) return Result<CategoryOffers>.Failure(bundles.Code, bundles.Message, bundles.Detail);
+            return Result<CategoryOffers>.Success(new CategoryOffers(promotions.Value, bundles.Value));
+        }, OffersCacheDuration);
+
+    public Task<Result<PromotionDto?>> GetHighlightedPromotionAsync(CancellationToken ct) =>
+        CachedAsync(Key("promotion:highlighted"), () => repository.GetHighlightedPromotionAsync(ct), OffersCacheDuration);
+
+    public async Task<Result<BundleQuoteDto>> QuoteBundleAsync(int categoryId, string bundleSlug, IReadOnlyList<string> itemSlugs, CancellationToken ct)
+    {
+        if (!Slug.IsValid(bundleSlug)) return Result<BundleQuoteDto>.Failure(BusinessErrorCode.NotFound, "El paquete no existe.");
+        if (itemSlugs.Count is 0 or > MaxBundleSelection || itemSlugs.Any(s => !Slug.IsValid(s)))
+            return Invalid<BundleQuoteDto>("Selección no válida.");
+
+        var quote = await repository.QuoteBundleAsync(categoryId, bundleSlug, itemSlugs, ct);
+        if (quote.IsFailure) return Result<BundleQuoteDto>.Failure(quote.Code, quote.Message, quote.Detail);
+        if (quote.Value is null) return Invalid<BundleQuoteDto>("Selección no válida.");
+        return quote.Value.Savings > 0
+            ? Result<BundleQuoteDto>.Success(quote.Value)
+            : Invalid<BundleQuoteDto>("Con esta selección no ahorras: te conviene comprarlos por separado.");
+    }
+
+    public Task<Result<IReadOnlyList<ItemPriceDto>>> GetItemPricesAsync(IReadOnlyList<int> itemIds, CancellationToken ct) =>
+        itemIds.Count == 0
+            ? Task.FromResult(Result<IReadOnlyList<ItemPriceDto>>.Success([]))
+            : repository.GetItemPricesAsync(itemIds.Distinct().ToList(), ct);
+
+    public async Task<Result<int>> SavePromotionAsync(PromotionInput input, int? userId, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(input.Name)) return Invalid<int>("El nombre es obligatorio.");
+        if (!CatalogCodes.DiscountTypes.Contains(input.DiscountType)) return Invalid<int>("Tipo de descuento no válido.");
+        if (!CatalogCodes.OfferScopes.Contains(input.Scope)) return Invalid<int>("Alcance no válido.");
+        if (input.DiscountValue <= 0 || (input.DiscountType == "Percent" && input.DiscountValue >= 100))
+            return Invalid<int>("El descuento no es válido.");
+        if (input.Scope == "Items" && input.ItemIds.Count == 0) return Invalid<int>("Elige los elementos de la promoción.");
+        if (input.StartsAt is { } s && input.EndsAt is { } e && e <= s) return Invalid<int>("La vigencia termina antes de empezar.");
+
+        var saved = await repository.SavePromotionAsync(input, userId, ct);
+        return await AfterSaveAsync(saved, CatalogEvents.PromotionSaved, "Promotion", $"Promoción «{input.Name.Trim()}» guardada.",
+            new { input.CategoryId, input.DiscountType, input.DiscountValue, input.Scope, items = input.ItemIds.Count, input.StartsAt, input.EndsAt, input.IsActive },
+            userId, ct);
+    }
+
+    public async Task<Result<int>> SaveBundleAsync(BundleInput input, int? userId, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(input.Name)) return Invalid<int>("El nombre es obligatorio.");
+        if (input.ItemCount is < 2 or > MaxBundleSelection) return Invalid<int>($"Un paquete lleva de 2 a {MaxBundleSelection} elementos.");
+        if (input.Price <= 0) return Invalid<int>("El precio no es válido.");
+        if (!CatalogCodes.OfferScopes.Contains(input.Scope)) return Invalid<int>("Alcance no válido.");
+        if (input.Scope == "Items" && input.ItemIds.Count < input.ItemCount)
+            return Invalid<int>("Elige al menos tantos elementos como los que lleva el paquete.");
+        if (input.StartsAt is { } s && input.EndsAt is { } e && e <= s) return Invalid<int>("La vigencia termina antes de empezar.");
+        var slug = string.IsNullOrWhiteSpace(input.Slug) ? Slug.From(input.Name, 100) : input.Slug.Trim();
+        if (!Slug.IsValid(slug) || slug.Length > 100) return Invalid<int>("La dirección (slug) solo admite minúsculas, números y guiones.");
+
+        var saved = await repository.SaveBundleAsync(input, slug, userId, ct);
+        return await AfterSaveAsync(saved, CatalogEvents.BundleSaved, "Bundle", $"Paquete «{input.Name.Trim()}» guardado.",
+            new { input.CategoryId, slug, input.ItemCount, input.Price, input.Scope, items = input.ItemIds.Count, input.IsActive }, userId, ct);
+    }
+
     /* ===== Apoyo ===== */
 
     private async Task<Result<string>> SetImageAsync(string kind, int ownerId, Stream content, int? userId,
@@ -277,11 +369,12 @@ public sealed class CatalogService(
     }
 
     /// <summary>Cachea solo resultados correctos (un error de BD no se queda en caché).</summary>
-    private async Task<Result<T>> CachedAsync<T>(string key, Func<Task<Result<T>>> load)
+    private async Task<Result<T>> CachedAsync<T>(string key, Func<Task<Result<T>>> load, TimeSpan? duration = null)
     {
         if (cache.TryGetValue(key, out Result<T>? cached) && cached is not null) return cached;
         var result = await load();
-        if (result.IsSuccess && CacheDuration > TimeSpan.Zero) cache.Set(key, result, CacheDuration);
+        var keep = duration ?? CacheDuration;
+        if (result.IsSuccess && keep > TimeSpan.Zero) cache.Set(key, result, keep);
         return result;
     }
 

@@ -41,7 +41,7 @@ public static class DevCatalog
             B("B2.3", "Servicios (categorías)", L("Servicios", "/servicios"), L("JSON de checks", "/dev/api/checks?bloque=B2.3")),
             B("B2.4", "Página de categoría", L("Películas", "/servicios/peliculas"), L("Página 2 (fragmento)", "/api/catalogo/peliculas/elementos?pagina=2"), L("JSON de checks", "/dev/api/checks?bloque=B2.4")),
             B("B2.5", "Panel de detalle (80 %)", L("Detalle directo", "/servicios/peliculas/ecos-de-ambar"), L("Fragmento de la hoja", "/api/catalogo/peliculas/detalle/ecos-de-ambar"), L("JSON de checks", "/dev/api/checks?bloque=B2.5")),
-            B("B2.6", "Promociones y \"Arma tu paquete\""),
+            B("B2.6", "Promociones y \"Arma tu paquete\"", L("Promociones de Programas", "/servicios/programas?promociones=1"), L("Armar «3 programas por $349»", "/servicios/programas?paquete=tres-programas"), L("Cotizar (ejemplo)", "/api/catalogo/programas/paquetes/tres-programas/cotizar?elementos=kora-editor,kora-lab,kora-studio"), L("JSON de checks", "/dev/api/checks?bloque=B2.6")),
             B("B2.7", "Administración del catálogo"),
         ]),
         new("F3", "Carrito y pedidos",

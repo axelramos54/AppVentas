@@ -136,7 +136,7 @@
 - **Origen:** F1/B1.4 (petición del usuario al revisar `/dev/diseno`, 2026-12-09)
 - **Afecta a:** B2.6 (promociones), B5.3 (herramientas del sitio); posible bloque nuevo
 - **Detalle:** el usuario quiere crear y editar **paletas y estilos** (temporadas, promociones) desde el sitio, sin tocar el CSS. B1.4 ya lo deja preparado: todos los colores, radios y tipografía son variables `--av-*` en `tokens.css`, así que un tema es un conjunto de valores que sobrescribe esas variables. Idea de implementación (por decidir): tabla de temas con sus tokens en JSON (claro y oscuro) + SPs; un CSS generado (`/tema.css`) que se carga después de `tokens.css`; tema activo por fechas (inicio/fin) o ligado a una promoción; vista previa en vivo reutilizando los componentes de `/dev/diseno`; validación de contraste AA con `DesignCatalog`/`Contrast` antes de guardar y regla del coral (cálidos solo en interactivos). A decidir con el usuario: dónde vive el editor (`/dev/diseno` o el admin con un permiso como `Settings.Manage`), qué se puede modificar (solo colores, o también radios, tipografía y textos) y si hay programación por fechas.
-- **Revisar en:** al planear B2.6 / B5.3 (o antes, si el usuario lo prioriza como bloque propio).
+- **Revisar en:** junto a B5.3, como bloque propio que Claude Code propondrá (decisión B2.6 9A, 2026-12-16). B2.6 dejó preparada la columna `catalog.Promotions.ThemeKey` para ligar un tema a una promoción.
 - **Acción requerida:** Claude Code presenta opciones y una propuesta de bloque/tareas; el usuario decide y aprueba el cambio en Pasos.
 
 ### A-019 · Vulnerabilidad NU1903 en Microsoft.Bcl.Cryptography (vía Microsoft.Data.SqlClient)

@@ -1,4 +1,6 @@
 using AppVentas.Web.Infrastructure.Catalog;
+using AppVentas.Web.Infrastructure;
+using AppVentas.Web.Infrastructure.Logging;
 using AppVentas.Web.Models.ViewModels;
 using AppVentas.Web.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -10,7 +12,7 @@ namespace AppVentas.Web.Controllers.Api;
 /// Totales en cabeceras X-Av-Total, X-Av-Page y X-Av-Has-More. 404 si la categoría no existe; 503 si el catálogo falla.
 /// </summary>
 [Route("api/catalogo/{categoria}")]
-public sealed class CatalogApiController(ICategoryPageService categories, ICatalogService catalog) : Controller
+public sealed class CatalogApiController(ICategoryPageService categories, ICatalogService catalog, IAnalyticsTracker analytics) : Controller
 {
     /// <summary>GET …/elementos?{estado}&amp;pagina=n[&amp;paginas=m]. Con «paginas» (restaurar) no se registra la búsqueda.</summary>
     [HttpGet("elementos")]
@@ -21,16 +23,17 @@ public sealed class CatalogApiController(ICategoryPageService categories, ICatal
         var (lookup, view) = await categories.FindAsync(categoria, ct);
         if (lookup != CategoryLookup.Found) return Failure(lookup);
 
-        var state = CatalogState.Parse(Request.Query, view!.Actions);
-        var pages = await categories.GetPagesAsync(view, state, pagina, paginas ?? 1, ct);
+        var category = view!;
+        var (state, _) = await categories.ResolveStateAsync(category, Request.Query, ct);
+        var pages = await categories.GetPagesAsync(category, state, pagina, paginas ?? 1, ct);
         if (pages.IsFailure) return StatusCode(StatusCodes.Status503ServiceUnavailable);
-        if (pagina == 1 && paginas is null) await categories.TrackSearchAsync(view, state, pages.Value.TotalCount, ct);
+        if (pagina == 1 && paginas is null) await categories.TrackSearchAsync(category, state, pages.Value.TotalCount, ct);
 
         Response.Headers["X-Av-Total"] = pages.Value.TotalCount.ToString(System.Globalization.CultureInfo.InvariantCulture);
         Response.Headers["X-Av-Page"] = pages.Value.LastPage.ToString(System.Globalization.CultureInfo.InvariantCulture);
         Response.Headers["X-Av-Has-More"] = pages.Value.HasMore ? "1" : "0";
         Response.Headers.CacheControl = "no-store";
-        return PartialView("_ItemGridItems", new ItemGridFragment(view.Category.Slug, pages.Value.Items));
+        return PartialView("_ItemGridItems", new ItemGridFragment(category.Category.Slug, pages.Value.Items, state.Bundle is not null));
     }
 
     /// <summary>GET …/recomendados: N destacados al azar según «Recomiéndame algo» (decisión 5A).</summary>
@@ -62,6 +65,38 @@ public sealed class CatalogApiController(ICategoryPageService categories, ICatal
         await categories.TrackItemViewAsync(detail, CategoryPageService.SourceSheet, ct);
         Response.Headers.CacheControl = "no-store";
         return PartialView("_ItemDetail", detail);
+    }
+
+    /// <summary>
+    /// GET …/paquetes/{paquete}/cotizar?elementos=a,b,c: valida la selección con catalog.usp_Bundles_Quote (N exactos, elegibles, con ahorro)
+    /// y registra BundleComplete (B2.6). 200 {name, price, normalTotal, savings}; 400 {message}; 404 si el paquete no está vigente.
+    /// </summary>
+    [HttpGet("paquetes/{paquete}/cotizar")]
+    public async Task<IActionResult> QuoteBundle(string categoria, string paquete, [FromQuery] string? elementos, CancellationToken ct)
+    {
+        var (lookup, view) = await categories.FindAsync(categoria, ct);
+        if (lookup != CategoryLookup.Found) return Failure(lookup);
+        if (!view!.Actions.Any(a => a.ActionTypeCode == CatalogCodes.ActionTypes.Bundle)) return NotFound();
+
+        var slugs = (elementos ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var quote = await catalog.QuoteBundleAsync(view.Category.Id, paquete, slugs, ct);
+        Response.Headers.CacheControl = "no-store";
+        if (quote.IsFailure)
+        {
+            return quote.Code switch
+            {
+                BusinessErrorCode.NotFound => NotFound(new { message = "Este paquete ya no está disponible." }),
+                // El SP explica el motivo en Detail (p. ej., «Este paquete lleva exactamente 5 elementos.»).
+                BusinessErrorCode.InvalidData => BadRequest(new { message = quote.Detail ?? quote.Message }),
+                _ => StatusCode(StatusCodes.Status503ServiceUnavailable),
+            };
+        }
+
+        var q = quote.Value;
+        await analytics.TrackAsync(AnalyticsEventTypes.BundleComplete,
+            new { category = view.Category.Slug, bundle = paquete, items = slugs.Length, savings = q.Savings }, ct: ct);
+        return Ok(new { name = q.Name, itemCount = q.ItemCount, price = q.Price, normalTotal = q.NormalTotal, savings = q.Savings,
+            priceText = ItemCard.Money(q.Price), savingsText = ItemCard.Money(q.Savings) });
     }
 
     private IActionResult Failure(CategoryLookup lookup) =>

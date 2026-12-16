@@ -32,6 +32,7 @@ function setupCatalog(root) {
     const clearBtn = root.querySelector('[data-av-search-clear]');
     const activeRow = root.querySelector('[data-av-active-filters]');
     const filterKeys = (root.dataset.filterKeys || '').split(',').filter(Boolean);
+    const bundleSlug = root.dataset.bundle || null;
 
     let page = Number(root.dataset.page) || 1;
     let hasMore = root.dataset.hasMore === 'true';
@@ -56,6 +57,8 @@ function setupCatalog(root) {
         if (params.get('colecciones') === '1') out.set('colecciones', '1');
         const sort = params.get('orden');
         if (sort === 'nuevos' || sort === 'populares') out.set('orden', sort);
+        if (params.get('promociones') === '1') out.set('promociones', '1');
+        if (bundleSlug) out.set('paquete', bundleSlug); // el modo armado se conserva al buscar y filtrar (B2.6)
         return out;
     };
 
@@ -218,8 +221,8 @@ function setupCatalog(root) {
         button.addEventListener('click', () => {
             const params = currentParams();
             const value = button.dataset.avToggle;
-            if (value === 'colecciones') {
-                if (params.get('colecciones') === '1') params.delete('colecciones'); else params.set('colecciones', '1');
+            if (value === 'colecciones' || value === 'promociones') {
+                if (params.get(value) === '1') params.delete(value); else params.set(value, '1');
             } else if (params.get('orden') === value) {
                 params.delete('orden');
             } else {
@@ -372,9 +375,11 @@ function setupCatalog(root) {
 
         root.querySelectorAll('[data-av-toggle]').forEach((button) => {
             const value = button.dataset.avToggle;
-            const on = value === 'colecciones' ? params.get('colecciones') === '1' : params.get('orden') === value;
+            const on = value === 'colecciones' || value === 'promociones' ? params.get(value) === '1' : params.get('orden') === value;
             button.classList.toggle('is-active', on);
             button.setAttribute('aria-pressed', String(on));
+            const cta = button.querySelector('.av-offer-cta'); // tarjeta «Promociones» (B2.6)
+            if (cta) cta.innerHTML = on ? 'Ver todo <i class="bi bi-x-lg"></i>' : 'Ver ofertas <i class="bi bi-arrow-right"></i>';
         });
 
         root.querySelectorAll('[data-av-segment]').forEach((group) => {
@@ -533,6 +538,11 @@ function setupCatalog(root) {
         params.append(key, value);
         apply(params);
     });
+
+    // ===== Modo armado de un paquete (B2.6 6A) =====
+    if (bundleSlug) {
+        setupBundle(root, grid);
+    }
 
     restore();
 }
@@ -763,4 +773,155 @@ function setupDetailSheet(root, applyFilter) {
         history.replaceState({ avDetail: location.pathname, direct: true }, '', location.pathname + location.search);
         modal.show();
     }
+}
+
+// ===== B2.6 · Modo armado de un paquete =====
+// «Elige N por $X»: botón + en cada elegible, barra inferior con progreso («2 de 5 elegidos»), los elegidos y el ahorro
+// sobre los precios normales (decisión 7A). La selección vive en sessionStorage para ir al detalle o a otra página y volver.
+// «Agregar paquete al carrito» valida en el servidor (…/paquetes/{slug}/cotizar) y avisa «Disponible pronto» hasta B3.2.
+function setupBundle(root, grid) {
+    const category = root.dataset.category;
+    const bundle = root.dataset.bundle;
+    const needed = Number(root.dataset.bundleCount) || 0;
+    const price = Number(root.dataset.bundlePrice) || 0;
+    const bar = document.querySelector('[data-av-bundle-bar]');
+    if (!bar || !needed) {
+        return;
+    }
+
+    const countEl = bar.querySelector('[data-av-bundle-count]');
+    const meter = bar.querySelector('[data-av-bundle-meter]');
+    const note = bar.querySelector('[data-av-bundle-note]');
+    const chosenList = bar.querySelector('[data-av-bundle-chosen]');
+    const addBtn = bar.querySelector('[data-av-bundle-add]');
+    const storeKey = `av-paquete:${category}:${bundle}`;
+    const money = (n) => n.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
+
+    let chosen = [];
+    try {
+        const saved = JSON.parse(readStorage(sessionStorage, storeKey) || '[]');
+        chosen = Array.isArray(saved) ? saved.filter((c) => c && typeof c.slug === 'string' && Number.isFinite(c.price)).slice(0, needed) : [];
+    } catch {
+        chosen = [];
+    }
+
+    const save = () => writeStorage(sessionStorage, storeKey, JSON.stringify(chosen));
+    const isChosen = (slug) => chosen.some((c) => c.slug === slug);
+    const track = (type, item) => window.av?.track?.({ type, category, bundle, item });
+
+    function render() {
+        const count = chosen.length;
+        const complete = count === needed;
+        const normal = chosen.reduce((sum, c) => sum + c.price, 0);
+        const savings = Math.round((normal - price) * 100) / 100;
+
+        countEl.textContent = `${count} de ${needed} elegidos`;
+        meter.setAttribute('aria-valuenow', String(count));
+        meter.firstElementChild.style.width = `${(count / needed) * 100}%`;
+
+        note.classList.remove('is-saving', 'is-warning');
+        if (!complete) {
+            const left = needed - count;
+            note.textContent = `Te ${left === 1 ? 'falta' : 'faltan'} ${left} · paquete: ${money(price)}`;
+        } else if (savings > 0) {
+            note.textContent = `Pagas ${money(price)} en lugar de ${money(normal)} · ahorras ${money(savings)}`;
+            note.classList.add('is-saving');
+        } else {
+            note.textContent = 'Con esta selección no ahorras: cambia alguno por uno de mayor precio.';
+            note.classList.add('is-warning');
+        }
+        addBtn.disabled = !complete || savings <= 0;
+
+        chosenList.replaceChildren(...chosen.map((c) => {
+            const li = document.createElement('li');
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'av-chip is-active';
+            button.dataset.avBundleRemove = c.slug;
+            button.setAttribute('aria-label', `Quitar «${c.name}» del paquete`);
+            button.append(c.name);
+            const x = document.createElement('i');
+            x.className = 'bi bi-x';
+            x.setAttribute('aria-hidden', 'true');
+            button.append(x);
+            li.append(button);
+            return li;
+        }));
+
+        syncToggles();
+    }
+
+    function syncToggles() {
+        const full = chosen.length >= needed;
+        grid?.querySelectorAll('[data-av-bundle-toggle]').forEach((toggle) => {
+            const on = isChosen(toggle.dataset.avBundleToggle);
+            toggle.setAttribute('aria-pressed', String(on));
+            toggle.setAttribute('aria-label', `${on ? 'Quitar' : 'Agregar'} «${toggle.dataset.name}» ${on ? 'del' : 'al'} paquete`);
+            toggle.querySelector('i').className = `bi ${on ? 'bi-check-lg' : 'bi-plus-lg'}`;
+            toggle.closest('[data-av-item-cell]')?.classList.toggle('is-chosen', on);
+            if (!on && full) toggle.setAttribute('aria-disabled', 'true'); else toggle.removeAttribute('aria-disabled');
+        });
+    }
+
+    function remove(slug) {
+        chosen = chosen.filter((c) => c.slug !== slug);
+        save();
+        render();
+        track('BundleItemRemove', slug);
+    }
+
+    grid?.addEventListener('click', (event) => {
+        const toggle = event.target.closest('[data-av-bundle-toggle]');
+        if (!toggle) {
+            return;
+        }
+        const slug = toggle.dataset.avBundleToggle;
+        if (isChosen(slug)) {
+            remove(slug);
+            return;
+        }
+        if (chosen.length >= needed) {
+            window.av?.toast?.(`Ya elegiste ${needed}. Quita uno para cambiarlo.`, { icon: 'bi-info-circle' });
+            return;
+        }
+        chosen.push({ slug, name: toggle.dataset.name, price: Number(toggle.dataset.price) });
+        save();
+        render();
+        track('BundleItemAdd', slug);
+        if (chosen.length === needed) {
+            addBtn.focus({ preventScroll: true });
+        }
+    });
+
+    chosenList.addEventListener('click', (event) => {
+        const chip = event.target.closest('[data-av-bundle-remove]');
+        if (chip) {
+            remove(chip.dataset.avBundleRemove);
+        }
+    });
+
+    addBtn.addEventListener('click', async () => {
+        addBtn.disabled = true;
+        try {
+            const query = encodeURIComponent(chosen.map((c) => c.slug).join(','));
+            const response = await fetch(`/api/catalogo/${category}/paquetes/${bundle}/cotizar?elementos=${query}`, { headers: { Accept: 'application/json' } });
+            const data = await response.json().catch(() => ({}));
+            if (response.ok) {
+                window.av?.toast?.(`Paquete listo: ahorras ${data.savingsText}. Disponible pronto.`, { icon: 'bi-bag-check' });
+            } else {
+                window.av?.toast?.(data.message || 'No se pudo revisar el paquete. Intenta de nuevo.', { icon: 'bi-exclamation-circle' });
+            }
+        } catch {
+            window.av?.toast?.('No se pudo revisar el paquete. Intenta de nuevo.', { icon: 'bi-wifi-off' });
+        } finally {
+            render();
+        }
+    });
+
+    // Las páginas nuevas del grid (carga por partes o filtros) llegan sin estado: se sincronizan al entrar.
+    if (grid) {
+        new MutationObserver(syncToggles).observe(grid, { childList: true });
+    }
+
+    render();
 }

@@ -107,7 +107,7 @@ export function toast(message, { icon = 'bi-check-circle', delay = 3500 } = {}) 
     new window.bootstrap.Toast(element, { delay }).show();
 }
 
-window.av = Object.assign(window.av ?? {}, { toast, setTheme: setThemeChoice });
+window.av = Object.assign(window.av ?? {}, { toast, setTheme: setThemeChoice, track: (data) => sendEvent(data) });
 
 applyTheme(readThemeChoice());
 
@@ -181,12 +181,17 @@ function track(element) {
         return;
     }
 
-    const payload = JSON.stringify({
+    sendEvent({
         type,
         category: element.dataset.avTrackCategory || null,
         item: element.dataset.avTrackItem || null,
         action: element.dataset.avTrackAction || null,
     });
+}
+
+// También desde otros módulos (B2.6, armado de paquetes): window.av.track({ type, category, item, bundle }).
+function sendEvent(data) {
+    const payload = JSON.stringify(data);
     try {
         const blob = new Blob([payload], { type: 'application/json' });
         if (!navigator.sendBeacon?.('/api/analitica', blob)) {

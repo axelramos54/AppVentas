@@ -29,7 +29,23 @@
             <span class="av-detail-badge"><i class="bi bi-collection" aria-hidden="true"></i> Colección completa</span>
         }
 
-        <p class="av-detail-price @(Model.CanAddToCart ? null : "is-on-request")" data-av-detail-price>@Model.PriceText</p>
+        @* Promoción (B2.6 4A): precio nuevo, anterior tachado e insignia; colores fríos (información). *@
+        <p class="av-detail-price @(Model.CanAddToCart ? null : "is-on-request")" data-av-detail-price>
+            @if (Model.Pricing.OriginalText is { } original)
+            {
+                <span class="visually-hidden">Precio con promoción: </span>@Model.PriceText
+                <del class="av-price-was"><span class="visually-hidden">antes </span>@original</del>
+                <span class="av-promo-pill">@Model.Pricing.BadgeText</span>
+            }
+            else
+            {
+                @Model.PriceText
+            }
+        </p>
+        @if (Model.PromotionEndText is { } promoEnd)
+        {
+            <p class="av-detail-promo-end"><i class="bi bi-clock" aria-hidden="true"></i> @promoEnd</p>
+        }
         <p class="av-detail-delivery"><i class="bi @delivery.Icon" aria-hidden="true"></i> @delivery.Text</p>
 
         <div class="av-detail-actions">

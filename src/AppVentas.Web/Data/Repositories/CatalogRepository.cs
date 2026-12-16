@@ -27,6 +27,15 @@ public interface ICatalogRepository
     Task<Result<string?>> SetItemImageAsync(int id, string? imagePath, int? userId, CancellationToken ct);
     Task<Result<int>> SetItemActiveAsync(int id, bool isActive, int? userId, CancellationToken ct);
     Task<Result<int>> DeleteDevCategoryAsync(int categoryId, CancellationToken ct);
+
+    // B2.6 · promociones y paquetes
+    Task<Result<IReadOnlyList<PromotionDto>>> GetActivePromotionsAsync(int categoryId, CancellationToken ct);
+    Task<Result<PromotionDto?>> GetHighlightedPromotionAsync(CancellationToken ct);
+    Task<Result<IReadOnlyList<BundleDto>>> GetActiveBundlesAsync(int categoryId, CancellationToken ct);
+    Task<Result<BundleQuoteDto?>> QuoteBundleAsync(int categoryId, string bundleSlug, IReadOnlyList<string> itemSlugs, CancellationToken ct);
+    Task<Result<IReadOnlyList<ItemPriceDto>>> GetItemPricesAsync(IReadOnlyList<int> itemIds, CancellationToken ct);
+    Task<Result<int>> SavePromotionAsync(PromotionInput input, int? userId, CancellationToken ct);
+    Task<Result<int>> SaveBundleAsync(BundleInput input, string slug, int? userId, CancellationToken ct);
 }
 
 public sealed class CatalogRepository(ISqlConnectionFactory connectionFactory)
@@ -64,6 +73,8 @@ public sealed class CatalogRepository(ISqlConnectionFactory connectionFactory)
             Filters = FiltersJson(query.Filters),
             query.OnlyCollections,
             query.OnlyFeatured,
+            query.OnlyPromotions,
+            BundleSlug = string.IsNullOrWhiteSpace(query.BundleSlug) ? null : query.BundleSlug,
             Sort = query.Sort.ToString(),
             query.SortAttributeKey,
             query.Page,
@@ -155,4 +166,62 @@ public sealed class CatalogRepository(ISqlConnectionFactory connectionFactory)
 
     public Task<Result<int>> DeleteDevCategoryAsync(int categoryId, CancellationToken ct) =>
         ExecuteAsync("catalog.usp_Catalog_DeleteDev", new { CategoryId = categoryId }, ct);
+    /* ===== B2.6 · promociones y paquetes ===== */
+
+    public Task<Result<IReadOnlyList<PromotionDto>>> GetActivePromotionsAsync(int categoryId, CancellationToken ct) =>
+        QueryAsync<PromotionDto>("catalog.usp_Promotions_GetActiveByCategory", new { CategoryId = categoryId }, ct);
+
+    public Task<Result<PromotionDto?>> GetHighlightedPromotionAsync(CancellationToken ct) =>
+        QuerySingleOrDefaultAsync<PromotionDto>("catalog.usp_Promotions_GetHighlighted", null, ct);
+
+    public Task<Result<IReadOnlyList<BundleDto>>> GetActiveBundlesAsync(int categoryId, CancellationToken ct) =>
+        QueryAsync<BundleDto>("catalog.usp_Bundles_GetActiveByCategory", new { CategoryId = categoryId }, ct);
+
+    public Task<Result<BundleQuoteDto?>> QuoteBundleAsync(int categoryId, string bundleSlug, IReadOnlyList<string> itemSlugs, CancellationToken ct) =>
+        QuerySingleOrDefaultAsync<BundleQuoteDto>("catalog.usp_Bundles_Quote", new
+        {
+            CategoryId = categoryId,
+            BundleSlug = bundleSlug,
+            ItemSlugs = JsonSerializer.Serialize(itemSlugs, Json),
+        }, ct);
+
+    public Task<Result<IReadOnlyList<ItemPriceDto>>> GetItemPricesAsync(IReadOnlyList<int> itemIds, CancellationToken ct) =>
+        QueryAsync<ItemPriceDto>("catalog.usp_Items_GetPrices", new { ItemIds = JsonSerializer.Serialize(itemIds, Json) }, ct);
+
+    public Task<Result<int>> SavePromotionAsync(PromotionInput input, int? userId, CancellationToken ct) =>
+        QuerySingleOrDefaultAsync<int>("catalog.usp_Promotions_Save", new
+        {
+            input.Id,
+            input.CategoryId,
+            Name = input.Name.Trim(),
+            Description = string.IsNullOrWhiteSpace(input.Description) ? null : input.Description.Trim(),
+            input.DiscountType,
+            input.DiscountValue,
+            input.Scope,
+            input.StartsAt,
+            input.EndsAt,
+            input.ThemeKey,
+            input.IsActive,
+            ItemIds = input.Scope == "Items" ? JsonSerializer.Serialize(input.ItemIds, Json) : null,
+            UserId = userId,
+        }, ct);
+
+    public Task<Result<int>> SaveBundleAsync(BundleInput input, string slug, int? userId, CancellationToken ct) =>
+        QuerySingleOrDefaultAsync<int>("catalog.usp_Bundles_Save", new
+        {
+            input.Id,
+            input.CategoryId,
+            Name = input.Name.Trim(),
+            Slug = slug,
+            Description = string.IsNullOrWhiteSpace(input.Description) ? null : input.Description.Trim(),
+            input.ItemCount,
+            input.Price,
+            input.Scope,
+            input.StartsAt,
+            input.EndsAt,
+            input.SortOrder,
+            input.IsActive,
+            ItemIds = input.Scope == "Items" ? JsonSerializer.Serialize(input.ItemIds, Json) : null,
+            UserId = userId,
+        }, ct);
 }

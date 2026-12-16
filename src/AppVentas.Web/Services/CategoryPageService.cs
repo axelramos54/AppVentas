@@ -18,6 +18,9 @@ public interface ICategoryPageService
     Task<(CategoryLookup Lookup, CategoryView? View)> FindAsync(string slug, CancellationToken ct);
     Task<Result<CategoryPageViewModel>> BuildAsync(CategoryView view, IQueryCollection query, CancellationToken ct);
 
+    /// <summary>Lee la dirección y descarta lo que no está vigente: «promociones» sin promociones y un paquete que no existe (B2.6).</summary>
+    Task<(CatalogState State, CategoryOffers Offers)> ResolveStateAsync(CategoryView view, IQueryCollection query, CancellationToken ct);
+
     /// <summary>Páginas <paramref name="firstPage"/>…<paramref name="firstPage"/>+<paramref name="pages"/>-1 (restaurar, B2.4 7A).</summary>
     Task<Result<ItemPages>> GetPagesAsync(CategoryView view, CatalogState state, int firstPage, int pages, CancellationToken ct);
 
@@ -36,8 +39,11 @@ public sealed class CategoryPageService(ICatalogService catalog, IAnalyticsTrack
     /// <summary>Máximo de páginas que se recargan de una vez al volver a la categoría.</summary>
     public const int MaxRestorePages = 10;
 
-    /// <summary>Tipos que aún no se muestran aunque estén activos (B2.6, decisión 6A).</summary>
-    public static readonly IReadOnlySet<string> DeferredTypes = new HashSet<string>(StringComparer.Ordinal)
+    /// <summary>Tipos que aún no se muestran aunque estén activos. Vacío desde B2.6 (antes: Promociones y Paquete).</summary>
+    public static readonly IReadOnlySet<string> DeferredTypes = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>Tipos que se dibujan como tarjeta destacada sobre el grid y no en la barra (B2.6 4A y 6A).</summary>
+    public static readonly IReadOnlySet<string> FeaturedTypes = new HashSet<string>(StringComparer.Ordinal)
         { CatalogCodes.ActionTypes.Promotions, CatalogCodes.ActionTypes.Bundle };
 
     public async Task<(CategoryLookup Lookup, CategoryView? View)> FindAsync(string slug, CancellationToken ct)
@@ -50,12 +56,12 @@ public sealed class CategoryPageService(ICatalogService catalog, IAnalyticsTrack
 
     public async Task<Result<CategoryPageViewModel>> BuildAsync(CategoryView view, IQueryCollection query, CancellationToken ct)
     {
-        var state = CatalogState.Parse(query, view.Actions);
+        var (state, offers) = await ResolveStateAsync(view, query, ct);
         var first = await GetPagesAsync(view, state, 1, 1, ct);
         if (first.IsFailure) return Result<CategoryPageViewModel>.Failure(first.Code, first.Message, first.Detail);
 
         var toolbar = new List<ToolbarAction>();
-        foreach (var action in view.Actions.Where(a => !DeferredTypes.Contains(a.ActionTypeCode)))
+        foreach (var action in view.Actions.Where(a => !DeferredTypes.Contains(a.ActionTypeCode) && !FeaturedTypes.Contains(a.ActionTypeCode)))
         {
             ActionConfig.TryParse(action.Config, out var config);
             var key = CatalogCodes.ActionTypes.AttributeFilters.Contains(action.ActionTypeCode) ? config.Attribute : null;
@@ -79,8 +85,27 @@ public sealed class CategoryPageService(ICatalogService catalog, IAnalyticsTrack
 
         var hidden = view.Actions.Where(a => DeferredTypes.Contains(a.ActionTypeCode)).Select(a => a.Label).ToList();
         var page = first.Value;
+        bool Enabled(string type) => view.Actions.Any(a => a.ActionTypeCode == type);
         return Result<CategoryPageViewModel>.Success(new CategoryPageViewModel(
-            view.Category, state, toolbar, page.Items, page.LastPage, page.TotalCount, page.HasMore, hidden));
+            view.Category, state, toolbar, page.Items, page.LastPage, page.TotalCount, page.HasMore, hidden)
+        {
+            PromotionsAction = Enabled(CatalogCodes.ActionTypes.Promotions) && offers.Promotions.Count > 0
+                ? view.Actions.First(a => a.ActionTypeCode == CatalogCodes.ActionTypes.Promotions) : null,
+            BundleAction = Enabled(CatalogCodes.ActionTypes.Bundle) && offers.Bundles.Count > 0
+                ? view.Actions.First(a => a.ActionTypeCode == CatalogCodes.ActionTypes.Bundle) : null,
+            Offers = offers,
+            ActiveBundle = state.Bundle is { } b ? offers.Bundles.First(x => x.Slug == b) : null,
+        });
+    }
+
+    public async Task<(CatalogState State, CategoryOffers Offers)> ResolveStateAsync(CategoryView view, IQueryCollection query, CancellationToken ct)
+    {
+        var state = CatalogState.Parse(query, view.Actions);
+        var read = await catalog.GetOffersAsync(view.Category.Id, ct);
+        var offers = read.IsSuccess ? read.Value : CategoryOffers.None; // sin ofertas la página sigue funcionando
+        if (state.OnlyPromotions && offers.Promotions.Count == 0) state = state with { OnlyPromotions = false };
+        if (state.Bundle is { } slug && !offers.Bundles.Any(b => b.Slug == slug)) state = state with { Bundle = null };
+        return (state, offers);
     }
 
     public async Task<Result<ItemPages>> GetPagesAsync(CategoryView view, CatalogState state, int firstPage, int pages, CancellationToken ct)

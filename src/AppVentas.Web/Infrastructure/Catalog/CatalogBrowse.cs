@@ -7,7 +7,7 @@ namespace AppVentas.Web.Infrastructure.Catalog;
 
 /// <summary>
 /// Estado de la página de categoría en la dirección (F2/B2.4, decisión 2A):
-/// <c>?q=…&amp;{atributo}=v1&amp;{atributo}=v2&amp;colecciones=1&amp;orden=nuevos|populares</c>.
+/// <c>?q=…&amp;{atributo}=v1&amp;{atributo}=v2&amp;colecciones=1&amp;orden=nuevos|populares&amp;promociones=1&amp;paquete={slug}</c>.|populares</c>.
 /// Solo se aceptan los parámetros de los botones activos de la categoría; lo demás se ignora.
 /// </summary>
 public sealed record CatalogState(
@@ -23,18 +23,26 @@ public sealed record CatalogState(
     public const string PagesParam = "paginas";
     public const string SortNewest = "nuevos";
     public const string SortPopular = "populares";
+    public const string PromotionsParam = "promociones";
+    public const string BundleParam = "paquete";
 
     /// <summary>Nombres que no pueden usarse como clave de atributo en la dirección.</summary>
     public static readonly IReadOnlySet<string> Reserved = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        { SearchParam, SortParam, CollectionsParam, PageParam, PagesParam };
+        { SearchParam, SortParam, CollectionsParam, PageParam, PagesParam, PromotionsParam, BundleParam };
 
     public const int MaxValuesPerKey = 20;
     public const int MaxValueLength = 200;
 
     public static CatalogState Empty { get; } = new(null, new Dictionary<string, IReadOnlyList<string>>(), false, ItemSort.Name);
 
-    public bool HasFilters => Filters.Count > 0 || OnlyCollections;
-    public bool IsDefault => Search is null && !HasFilters && Sort == ItemSort.Name;
+    /// <summary>Solo elementos con promoción vigente (tarjeta «Promociones», B2.6 4A).</summary>
+    public bool OnlyPromotions { get; init; }
+
+    /// <summary>Paquete en armado (modo armado, B2.6 6A): el grid muestra solo sus elementos elegibles.</summary>
+    public string? Bundle { get; init; }
+
+    public bool HasFilters => Filters.Count > 0 || OnlyCollections || OnlyPromotions;
+    public bool IsDefault => Search is null && !HasFilters && Sort == ItemSort.Name && Bundle is null;
 
     public IReadOnlyList<string> ValuesFor(string key) => Filters.TryGetValue(key, out var v) ? v : [];
 
@@ -64,7 +72,11 @@ public sealed record CatalogState(
         };
         var collections = query[CollectionsParam] == "1" && Has(CatalogCodes.ActionTypes.Collections);
 
-        return new CatalogState(search.Length == 0 ? null : search, filters, collections, sort);
+        return new CatalogState(search.Length == 0 ? null : search, filters, collections, sort)
+        {
+            OnlyPromotions = query[PromotionsParam] == "1" && Has(CatalogCodes.ActionTypes.Promotions),
+            Bundle = Has(CatalogCodes.ActionTypes.Bundle) && query[BundleParam].ToString() is { Length: > 0 and <= 100 } b && Slug.IsValid(b) ? b : null,
+        };
     }
 
     /// <summary>Claves de atributo que admiten los botones de filtro activos (Creator, Genre, Format).</summary>
@@ -92,6 +104,8 @@ public sealed record CatalogState(
             Search = Search,
             Filters = Filters.Select(f => new AttributeFilter(f.Key, f.Value)).ToList(),
             OnlyCollections = OnlyCollections,
+            OnlyPromotions = OnlyPromotions,
+            BundleSlug = Bundle,
             Sort = Sort,
             SortAttributeKey = sortKey,
             Page = page,
@@ -108,6 +122,8 @@ public sealed record CatalogState(
             parts.AddRange(values.Select(v => $"{Uri.EscapeDataString(key)}={Uri.EscapeDataString(v)}"));
         if (OnlyCollections) parts.Add($"{CollectionsParam}=1");
         if (Sort != ItemSort.Name) parts.Add($"{SortParam}={(Sort == ItemSort.Newest ? SortNewest : SortPopular)}");
+        if (OnlyPromotions) parts.Add($"{PromotionsParam}=1");
+        if (Bundle is not null) parts.Add($"{BundleParam}={Uri.EscapeDataString(Bundle)}");
         return string.Join("&", parts);
     }
 }

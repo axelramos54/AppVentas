@@ -85,6 +85,10 @@ public static class AnalyticsEventTypes
     public const string ShelfItemClick = "ShelfItemClick";   // B2.2 · clic en una tarjeta de un estante del Inicio
     public const string ShelfViewAll = "ShelfViewAll";       // B2.2 · clic en «Ver todo» de un estante
     public const string CategoryClick = "CategoryClick";     // B2.3 · clic en una tarjeta de categoría de /servicios
+    public const string BundleStart = "BundleStart";         // B2.6 · se abrió el modo armado de un paquete
+    public const string BundleItemAdd = "BundleItemAdd";     // B2.6 · elemento agregado al paquete
+    public const string BundleItemRemove = "BundleItemRemove"; // B2.6 · elemento quitado del paquete
+    public const string BundleComplete = "BundleComplete";   // B2.6 · paquete completo y cotizado («Agregar paquete al carrito»)
 }
 
 /// <summary>Prefijo de los datos de prueba de los checks (05_instrucciones §1.10).</summary>
