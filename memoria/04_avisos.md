@@ -131,6 +131,7 @@
 - **Acción requerida:** el **usuario** desarrolla con la BD local (terminal sin la variable) y decide cuándo sincronizar el hosting; Claude Code indica qué incrementales faltan en cada bloque con BD.
 - **Nota (2026-12-06, B1.3):** al hosting le falta `2026-12-06_002_F1-B1.3_logs.sql` (tiene solo `001`). Desde B1.3, `DevWriteGuard` omite con advertencia los checks que escriben datos `__dev__` cuando el servidor no es local.
 - **Nota (2026-12-16, B2.7):** el usuario consultó `SchemaVersions` del hosting: tiene `001`–`007` (002–005 aplicados el 2026-12-16 01:13; 006 y 007 a las 04:58). Le faltan `2026-12-16_008_F2-B2.7_admin_catalogo.sql` y `2026-12-16_009_F2-B2.7_admin_elementos_ofertas.sql`, en ese orden.
+- **Nota (2026-12-16, B3.1):** se suma `2026-12-16_010_F3-B3.1_ventas.sql`. Faltan 008, 009 y 010, en ese orden.
 
 ### A-018 · Editor de temas (paletas por temporada o promoción)
 - **Estado:** Abierto
@@ -139,6 +140,14 @@
 - **Detalle:** el usuario quiere crear y editar **paletas y estilos** (temporadas, promociones) desde el sitio, sin tocar el CSS. B1.4 ya lo deja preparado: todos los colores, radios y tipografía son variables `--av-*` en `tokens.css`, así que un tema es un conjunto de valores que sobrescribe esas variables. Idea de implementación (por decidir): tabla de temas con sus tokens en JSON (claro y oscuro) + SPs; un CSS generado (`/tema.css`) que se carga después de `tokens.css`; tema activo por fechas (inicio/fin) o ligado a una promoción; vista previa en vivo reutilizando los componentes de `/dev/diseno`; validación de contraste AA con `DesignCatalog`/`Contrast` antes de guardar y regla del coral (cálidos solo en interactivos). A decidir con el usuario: dónde vive el editor (`/dev/diseno` o el admin con un permiso como `Settings.Manage`), qué se puede modificar (solo colores, o también radios, tipografía y textos) y si hay programación por fechas.
 - **Revisar en:** junto a B5.3, como bloque propio que Claude Code propondrá (decisión B2.6 9A, 2026-12-16). B2.6 dejó preparada la columna `catalog.Promotions.ThemeKey` para ligar un tema a una promoción.
 - **Acción requerida:** Claude Code presenta opciones y una propuesta de bloque/tareas; el usuario decide y aprueba el cambio en Pasos.
+
+### A-020 · Respaldar las llaves de cifrado (`almacen/llaves`)
+- **Estado:** Abierto
+- **Origen:** F3/B3.1 (decisión 6A, 2026-12-16)
+- **Afecta a:** B3.6, B7.1, B7.2
+- **Detalle:** las claves entregadas se guardan cifradas con Data Protection; sus llaves viven en `{Storage:RootPath}/llaves` (fuera del repositorio). Si esa carpeta se pierde o no se copia al publicar, las claves ya entregadas no se pueden descifrar (habría que capturarlas otra vez) y se cierran las sesiones. En el hosting la carpeta debe persistir entre publicaciones y respaldarse.
+- **Revisar en:** B7.1 (ruta de almacenamiento) y en cada publicación.
+- **Acción requerida:** Claude Code verifica en B7.1 que la publicación no borre `almacen/`; el **usuario** respalda la carpeta del hosting.
 
 ### A-019 · Vulnerabilidad NU1903 en Microsoft.Bcl.Cryptography (vía Microsoft.Data.SqlClient)
 - **Estado:** Abierto

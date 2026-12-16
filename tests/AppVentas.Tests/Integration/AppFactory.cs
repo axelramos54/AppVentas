@@ -130,6 +130,13 @@ public sealed partial class AppFactory : WebApplicationFactory<Program>
 
     public static string AntiforgeryToken(string html) => TokenRegex().Match(html).Groups[1].Value;
 
+    /// <summary>Id del usuario __dev__ con esos roles, sin iniciar sesión (B3.1: acciones de una persona del equipo).</summary>
+    public async Task<int> EnsureDevUserIdAsync(params string[] roles)
+    {
+        await EnsureDevUserAsync(roles.Length == 0 ? [Roles.Developer] : roles);
+        return _devUserId!.Value;
+    }
+
     private async Task EnsureDevUserAsync(IEnumerable<string> roles)
     {
         await _devUserLock.WaitAsync();

@@ -38,6 +38,17 @@ public abstract class RepositoryBase(ISqlConnectionFactory connectionFactory)
             connection.ExecuteAsync(Command(procedure, parameters, ct)));
     }
 
+    /// <summary>Varios resultados de un SP (p. ej., un pedido con sus líneas). F3/B3.1.</summary>
+    protected async Task<Result<T>> QueryMultipleAsync<T>(
+        string procedure, object? parameters, Func<SqlMapper.GridReader, Task<T>> read, CancellationToken ct)
+    {
+        return await RunAsync(ct, async connection =>
+        {
+            await using var grid = await connection.QueryMultipleAsync(Command(procedure, parameters, ct));
+            return await read(grid);
+        });
+    }
+
     private static CommandDefinition Command(string procedure, object? parameters, CancellationToken ct) =>
         new(procedure, parameters, commandType: CommandType.StoredProcedure,
             commandTimeout: DefaultTimeoutSeconds, cancellationToken: ct);

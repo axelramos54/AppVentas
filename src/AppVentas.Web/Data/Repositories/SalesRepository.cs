@@ -1,0 +1,106 @@
+using Dapper;
+using System.Text.Json;
+using AppVentas.Web.Infrastructure;
+using AppVentas.Web.Infrastructure.Sales;
+using AppVentas.Web.Models.Dtos;
+
+namespace AppVentas.Web.Data.Repositories;
+
+/// <summary>Acceso a datos de ventas (esquema sales), solo por SPs. F3/B3.1.</summary>
+public interface ISalesRepository
+{
+    Task<Result<OrderStateMachine>> GetStateMachineAsync(CancellationToken ct);
+    Task<Result<OrderCreatedRow?>> CreateOrderAsync(string code, byte[] accessTokenHash, OrderCreateInput input, string phone, CancellationToken ct);
+    Task<Result<OrderDetail?>> GetOrderByIdAsync(int orderId, CancellationToken ct);
+    Task<Result<OrderDetail?>> GetOrderByTokenAsync(string code, byte[] accessTokenHash, CancellationToken ct);
+    Task<Result<string?>> ChangeStatusAsync(int orderId, string toStatus, string? comment, int? userId, string source, byte[]? rowVersion, CancellationToken ct);
+    Task<Result<int>> AddReceiptAsync(int orderId, ReceiptInput receipt, int? userId, CancellationToken ct);
+    Task<Result<int>> SaveDeliveryAsync(int orderItemId, string deliveryType, string value, bool isProtected, string? fileName, int? userId, CancellationToken ct);
+    Task<Result> SetAccessTokenAsync(int orderId, byte[] accessTokenHash, int? userId, CancellationToken ct);
+}
+
+public sealed class SalesRepository(ISqlConnectionFactory connectionFactory) : RepositoryBase(connectionFactory), ISalesRepository
+{
+    public Task<Result<OrderStateMachine>> GetStateMachineAsync(CancellationToken ct) =>
+        QueryMultipleAsync("sales.usp_OrderStatuses_GetAll", null, async grid =>
+            new OrderStateMachine((await grid.ReadAsync<OrderStatusDto>()).AsList(), (await grid.ReadAsync<OrderTransitionDto>()).AsList()), ct);
+
+    public Task<Result<OrderCreatedRow?>> CreateOrderAsync(string code, byte[] accessTokenHash, OrderCreateInput input, string phone, CancellationToken ct)
+    {
+        var lines = JsonSerializer.Serialize(input.Lines.Select(l => l.BundleId is { } bundleId
+            ? (object)new { bundleId, itemIds = l.ItemIds ?? [] }
+            : new { itemId = l.ItemId }));
+        return QuerySingleOrDefaultAsync<OrderCreatedRow>("sales.usp_Orders_Create", new
+        {
+            Code = code,
+            AccessTokenHash = accessTokenHash,
+            input.UserId,
+            input.CustomerName,
+            Phone = phone,
+            input.Email,
+            input.Notes,
+            Lines = lines,
+            input.PaymentMethod,
+            input.Channel,
+        }, ct);
+    }
+
+    public Task<Result<OrderDetail?>> GetOrderByIdAsync(int orderId, CancellationToken ct) =>
+        QueryMultipleAsync("sales.usp_Orders_GetDetail", new { Id = orderId }, ReadDetailAsync, ct);
+
+    public Task<Result<OrderDetail?>> GetOrderByTokenAsync(string code, byte[] accessTokenHash, CancellationToken ct) =>
+        QueryMultipleAsync("sales.usp_Orders_GetDetail", new { Code = code, AccessTokenHash = accessTokenHash }, ReadDetailAsync, ct);
+
+    private static async Task<OrderDetail?> ReadDetailAsync(Dapper.SqlMapper.GridReader grid)
+    {
+        var order = await grid.ReadSingleOrDefaultAsync<OrderDto>();
+        var items = (await grid.ReadAsync<OrderItemDto>()).AsList();
+        var history = (await grid.ReadAsync<OrderHistoryDto>()).AsList();
+        var receipts = (await grid.ReadAsync<PaymentReceiptDto>()).AsList();
+        var deliveries = (await grid.ReadAsync<DeliveryDto>()).AsList();
+        return order is null ? null : new OrderDetail(order, items, history, receipts, deliveries);
+    }
+
+    public Task<Result<string?>> ChangeStatusAsync(int orderId, string toStatus, string? comment, int? userId, string source, byte[]? rowVersion, CancellationToken ct) =>
+        QuerySingleOrDefaultAsync<string>("sales.usp_Orders_ChangeStatus", new
+        {
+            OrderId = orderId,
+            ToStatus = toStatus,
+            Comment = comment,
+            UserId = userId,
+            Source = source,
+            RowVersion = rowVersion,
+        }, ct);
+
+    public async Task<Result<int>> AddReceiptAsync(int orderId, ReceiptInput receipt, int? userId, CancellationToken ct)
+    {
+        var id = await QuerySingleOrDefaultAsync<int>("sales.usp_PaymentReceipts_Add", new
+        {
+            OrderId = orderId,
+            receipt.FilePath,
+            receipt.OriginalName,
+            receipt.ContentType,
+            receipt.SizeBytes,
+            receipt.Source,
+            UserId = userId,
+        }, ct);
+        return id.IsSuccess ? Result<int>.Success(id.Value) : Result<int>.Failure(id.Code, id.Message, id.Detail);
+    }
+
+    public async Task<Result<int>> SaveDeliveryAsync(int orderItemId, string deliveryType, string value, bool isProtected, string? fileName, int? userId, CancellationToken ct)
+    {
+        var id = await QuerySingleOrDefaultAsync<int>("sales.usp_Deliveries_Save", new
+        {
+            OrderItemId = orderItemId,
+            DeliveryType = deliveryType,
+            Value = value,
+            IsProtected = isProtected,
+            FileName = fileName,
+            UserId = userId,
+        }, ct);
+        return id.IsSuccess ? Result<int>.Success(id.Value) : Result<int>.Failure(id.Code, id.Message, id.Detail);
+    }
+
+    public async Task<Result> SetAccessTokenAsync(int orderId, byte[] accessTokenHash, int? userId, CancellationToken ct) =>
+        await QuerySingleOrDefaultAsync<int>("sales.usp_Orders_SetAccessToken", new { OrderId = orderId, AccessTokenHash = accessTokenHash, UserId = userId }, ct);
+}

@@ -1,4 +1,4 @@
-/* 02_procedimientos.sql · F0/B0.3 · 2026-12-06 · actualizado F2/B2.7 · 2026-12-16
+/* 02_procedimientos.sql · F0/B0.3 · 2026-12-06 · actualizado F3/B3.1 · 2026-12-16
    Estado consolidado más reciente de todos los procedimientos almacenados y funciones.
    Re-ejecutable: CREATE OR ALTER PROCEDURE. */
 
@@ -1737,9 +1737,9 @@ END
 GO
 
 
-/* catalog.usp_Catalog_DeleteDev · F2/B2.1 · 2026-12-15 · actualizado F2/B2.6 · 2026-12-16
-   Borra físicamente una categoría __dev__ (creada por checks o pruebas) con todo su contenido.
-   Solo actúa si el slug empieza con "dev-" (equivalente a __dev__ en slugs). */
+/* catalog.usp_Catalog_DeleteDev · F2/B2.1 · 2026-12-15 · actualizado F3/B3.1 · 2026-12-16
+   Borra físicamente una categoría de prueba (dev-) con todo lo suyo, incluidos los pedidos y carritos que la usan.
+   Cualquier otra → 50005. */
 CREATE OR ALTER PROCEDURE catalog.usp_Catalog_DeleteDev
     @CategoryId INT
 AS
@@ -1750,6 +1750,24 @@ BEGIN
         THROW 50005, N'Solo se pueden borrar categorías de prueba (dev-).', 1;
 
     BEGIN TRANSACTION;
+    -- Pedidos y carritos con elementos o paquetes de esta categoría (solo existen en pruebas).
+    DECLARE @Orders TABLE (Id INT PRIMARY KEY);
+    INSERT INTO @Orders (Id)
+    SELECT DISTINCT oi.OrderId FROM sales.OrderItems oi
+    LEFT JOIN catalog.Items i ON i.Id = oi.ItemId
+    LEFT JOIN catalog.Bundles b ON b.Id = oi.BundleId
+    WHERE i.CategoryId = @CategoryId OR b.CategoryId = @CategoryId;
+    DELETE d FROM sales.Deliveries d JOIN sales.OrderItems oi ON oi.Id = d.OrderItemId WHERE oi.OrderId IN (SELECT Id FROM @Orders);
+    DELETE FROM sales.PaymentReceipts WHERE OrderId IN (SELECT Id FROM @Orders);
+    DELETE FROM sales.Payments WHERE OrderId IN (SELECT Id FROM @Orders);
+    DELETE FROM sales.OrderStatusHistory WHERE OrderId IN (SELECT Id FROM @Orders);
+    DELETE FROM sales.OrderItems WHERE OrderId IN (SELECT Id FROM @Orders) AND ParentOrderItemId IS NOT NULL;
+    DELETE FROM sales.OrderItems WHERE OrderId IN (SELECT Id FROM @Orders);
+    DELETE FROM sales.Orders WHERE Id IN (SELECT Id FROM @Orders);
+    DELETE c FROM sales.CartItemComponents c JOIN catalog.Items i ON i.Id = c.ItemId WHERE i.CategoryId = @CategoryId;
+    DELETE ci FROM sales.CartItems ci LEFT JOIN catalog.Items i ON i.Id = ci.ItemId LEFT JOIN catalog.Bundles b ON b.Id = ci.BundleId
+    WHERE i.CategoryId = @CategoryId OR b.CategoryId = @CategoryId;
+
     DELETE pi FROM catalog.PromotionItems pi JOIN catalog.Promotions p ON p.Id = pi.PromotionId WHERE p.CategoryId = @CategoryId;
     DELETE FROM catalog.Promotions WHERE CategoryId = @CategoryId;
     DELETE bi FROM catalog.BundleItems bi JOIN catalog.Bundles b ON b.Id = bi.BundleId WHERE b.CategoryId = @CategoryId;
@@ -1799,3 +1817,358 @@ BEGIN
 END
 GO
 
+
+
+/* ===== sales: modelo de ventas (F3/B3.1) ===== */
+
+/* sales.usp_OrderStatuses_GetAll · F3/B3.1 · 2026-12-16
+   Estados con su nombre y transiciones permitidas (dos resultados). */
+CREATE OR ALTER PROCEDURE sales.usp_OrderStatuses_GetAll
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT Code, Name, SortOrder, IsFinal FROM sales.OrderStatuses ORDER BY SortOrder;
+    SELECT FromStatus, ToStatus, Permission, AllowSystem, RequiresComment, ActionLabel
+    FROM sales.OrderStatusTransitions ORDER BY FromStatus, ToStatus;
+END
+GO
+
+/* sales.usp_Orders_Create · F3/B3.1 · 2026-12-16
+   Crea un pedido «Pendiente de pago» con precios calculados aquí, nunca los del navegador.
+   @Lines: JSON [{"itemId":1},{"bundleId":3,"itemIds":[4,5,6]}]. Un elemento no puede repetirse (ni dentro de paquetes).
+   Elementos: activos, con precio (5A); precio vigente con la mejor promoción. Paquetes: vigentes, N elementos elegibles (4A).
+   Código repetido → 50004 (la app genera otro); datos no válidos → 50002. Devuelve Id, Code, Subtotal y Total. */
+CREATE OR ALTER PROCEDURE sales.usp_Orders_Create
+    @Code            NVARCHAR(12),
+    @AccessTokenHash BINARY(32),
+    @UserId          INT = NULL,
+    @CustomerName    NVARCHAR(120),
+    @Phone           NVARCHAR(16),
+    @Email           NVARCHAR(256) = NULL,
+    @Notes           NVARCHAR(500) = NULL,
+    @Lines           NVARCHAR(MAX),
+    @PaymentMethod   NVARCHAR(10) = N'Transfer',
+    @Channel         NVARCHAR(10) = N'Web'
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    SET @CustomerName = NULLIF(LTRIM(RTRIM(@CustomerName)), N'');
+    SET @Email = NULLIF(LTRIM(RTRIM(@Email)), N'');
+    SET @Notes = NULLIF(LTRIM(RTRIM(@Notes)), N'');
+    IF @CustomerName IS NULL THROW 50002, N'Escribe tu nombre.', 1;
+    IF @Phone IS NULL OR @Phone NOT LIKE N'+[1-9]%' OR LEN(@Phone) NOT BETWEEN 9 AND 16 OR @Phone LIKE N'+%[^0-9]%'
+        THROW 50002, N'El teléfono no es válido.', 1;
+    IF @Code IS NULL OR @Code NOT LIKE N'AV-[0-9][0-9][0-9][0-9]-____' THROW 50002, N'Código de pedido no válido.', 1;
+    IF @AccessTokenHash IS NULL OR DATALENGTH(@AccessTokenHash) <> 32 THROW 50002, N'Token no válido.', 1;
+    IF @PaymentMethod NOT IN (N'Transfer', N'Gateway') OR @Channel NOT IN (N'Web', N'Telegram', N'WhatsApp')
+        THROW 50002, N'Método de pago o canal no válido.', 1;
+    IF @Lines IS NULL OR ISJSON(@Lines) = 0 THROW 50002, N'El pedido no tiene líneas válidas.', 1;
+    IF @UserId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM auth.Users WHERE Id = @UserId) THROW 50001, N'El usuario no existe.', 1;
+
+    DECLARE @Now DATETIME2(3) = SYSUTCDATETIME();
+
+    -- Líneas pedidas: Line = posición; ItemId (suelto) o BundleId con sus componentes.
+    DECLARE @Requested TABLE (Line INT NOT NULL PRIMARY KEY, ItemId INT NULL, BundleId INT NULL, Components NVARCHAR(MAX) NULL);
+    INSERT INTO @Requested (Line, ItemId, BundleId, Components)
+    SELECT CAST([key] AS INT) + 1, TRY_CAST(JSON_VALUE(value, N'$.itemId') AS INT), TRY_CAST(JSON_VALUE(value, N'$.bundleId') AS INT),
+           JSON_QUERY(value, N'$.itemIds')
+    FROM OPENJSON(@Lines);
+    IF NOT EXISTS (SELECT 1 FROM @Requested) THROW 50002, N'El pedido está vacío.', 1;
+    IF EXISTS (SELECT 1 FROM @Requested WHERE (ItemId IS NULL AND BundleId IS NULL) OR (ItemId IS NOT NULL AND BundleId IS NOT NULL)
+                                          OR (BundleId IS NOT NULL AND (Components IS NULL OR ISJSON(Components) = 0)))
+        THROW 50002, N'El pedido tiene líneas no válidas.', 1;
+
+    -- Todos los elementos (sueltos y de paquetes), cada uno una sola vez.
+    DECLARE @All TABLE (Line INT NOT NULL, ItemId INT NULL);
+    INSERT INTO @All (Line, ItemId) SELECT Line, ItemId FROM @Requested WHERE ItemId IS NOT NULL;
+    INSERT INTO @All (Line, ItemId)
+    SELECT r.Line, TRY_CAST(c.value AS INT) FROM @Requested r CROSS APPLY OPENJSON(r.Components) c WHERE r.BundleId IS NOT NULL;
+    IF EXISTS (SELECT 1 FROM @All WHERE ItemId IS NULL) THROW 50002, N'El pedido tiene elementos no válidos.', 1;
+    IF EXISTS (SELECT ItemId FROM @All GROUP BY ItemId HAVING COUNT(*) > 1) THROW 50002, N'Un elemento aparece más de una vez en el pedido.', 1;
+
+    -- Precios vigentes de cada elemento.
+    DECLARE @Priced TABLE (ItemId INT NOT NULL PRIMARY KEY, CategoryId INT NOT NULL, Name NVARCHAR(200) NOT NULL, CategoryName NVARCHAR(100) NOT NULL,
+                           Price DECIMAL(10,2) NOT NULL, FinalPrice DECIMAL(10,2) NOT NULL, PromotionId INT NULL, PromotionName NVARCHAR(120) NULL,
+                           DeliveryType NVARCHAR(10) NOT NULL);
+    INSERT INTO @Priced (ItemId, CategoryId, Name, CategoryName, Price, FinalPrice, PromotionId, PromotionName, DeliveryType)
+    SELECT i.Id, i.CategoryId, i.Name, c.Name, i.Price, COALESCE(pr.PromoPrice, i.Price), pr.PromotionId, p.Name, i.DeliveryType
+    FROM @All a
+    JOIN catalog.Items i ON i.Id = a.ItemId
+    JOIN catalog.Categories c ON c.Id = i.CategoryId
+    OUTER APPLY catalog.tvf_ItemPromotion(i.Id, i.CategoryId, i.Price, @Now) pr
+    LEFT JOIN catalog.Promotions p ON p.Id = pr.PromotionId
+    WHERE i.IsActive = 1 AND c.IsActive = 1 AND i.IsPriceOnRequest = 0 AND i.Price IS NOT NULL;
+    IF (SELECT COUNT(*) FROM @Priced) <> (SELECT COUNT(*) FROM @All)
+        THROW 50002, N'Algún elemento ya no está disponible o no tiene precio.', 1;
+
+    -- Paquetes: vigentes, exactamente N componentes, todos elegibles y de su categoría.
+    DECLARE @Bundles TABLE (Line INT NOT NULL PRIMARY KEY, BundleId INT NOT NULL, Name NVARCHAR(120) NOT NULL, CategoryName NVARCHAR(100) NOT NULL, Price DECIMAL(10,2) NOT NULL);
+    INSERT INTO @Bundles (Line, BundleId, Name, CategoryName, Price)
+    SELECT r.Line, b.Id, b.Name, c.Name, b.Price
+    FROM @Requested r
+    JOIN catalog.Bundles b ON b.Id = r.BundleId
+    JOIN catalog.Categories c ON c.Id = b.CategoryId
+    WHERE b.IsActive = 1 AND c.IsActive = 1
+      AND (b.StartsAt IS NULL OR b.StartsAt <= @Now) AND (b.EndsAt IS NULL OR b.EndsAt > @Now)
+      AND b.ItemCount = (SELECT COUNT(*) FROM @All a WHERE a.Line = r.Line)
+      AND NOT EXISTS (SELECT 1 FROM @All a JOIN @Priced x ON x.ItemId = a.ItemId
+                      WHERE a.Line = r.Line
+                        AND (x.CategoryId <> b.CategoryId
+                             OR (b.Scope = N'Items' AND NOT EXISTS (SELECT 1 FROM catalog.BundleItems bi WHERE bi.BundleId = b.Id AND bi.ItemId = x.ItemId))));
+    IF (SELECT COUNT(*) FROM @Bundles) <> (SELECT COUNT(*) FROM @Requested WHERE BundleId IS NOT NULL)
+        THROW 50002, N'Algún paquete ya no está vigente o su selección no es válida.', 1;
+
+    -- Totales: los sueltos con su precio vigente; los paquetes con su precio (los componentes cuentan su precio normal en el subtotal).
+    DECLARE @Subtotal DECIMAL(10,2) = (SELECT SUM(Price) FROM @Priced);
+    DECLARE @Total DECIMAL(10,2) = ISNULL((SELECT SUM(x.FinalPrice) FROM @Requested r JOIN @Priced x ON x.ItemId = r.ItemId), 0)
+                                 + ISNULL((SELECT SUM(Price) FROM @Bundles), 0);
+    IF @Total <= 0 THROW 50002, N'El total del pedido debe ser mayor que cero.', 1;
+    IF EXISTS (SELECT 1 FROM sales.Orders WHERE Code = @Code) THROW 50004, N'El código de pedido ya existe.', 1;
+
+    BEGIN TRANSACTION;
+    INSERT INTO sales.Orders (Code, AccessTokenHash, UserId, CustomerName, Phone, Email, Notes, Status, Subtotal, Total,
+                              PaymentMethod, Channel, StatusChangedAt, CreatedAt, CreatedBy)
+    VALUES (@Code, @AccessTokenHash, @UserId, @CustomerName, @Phone, @Email, @Notes, N'PendingPayment', @Subtotal, @Total,
+            @PaymentMethod, @Channel, @Now, @Now, @UserId);
+    DECLARE @OrderId INT = SCOPE_IDENTITY();
+
+    -- Elementos sueltos.
+    INSERT INTO sales.OrderItems (OrderId, ItemId, Name, CategoryName, NormalPrice, UnitPrice, PromotionId, PromotionName, DeliveryType, SortOrder)
+    SELECT @OrderId, x.ItemId, x.Name, x.CategoryName, x.Price, x.FinalPrice, x.PromotionId, x.PromotionName, x.DeliveryType, r.Line * 100
+    FROM @Requested r JOIN @Priced x ON x.ItemId = r.ItemId;
+
+    -- Paquetes: la línea padre y sus componentes a $0 (sin promociones: el paquete usa precios normales).
+    INSERT INTO sales.OrderItems (OrderId, BundleId, Name, CategoryName, NormalPrice, UnitPrice, SortOrder)
+    SELECT @OrderId, b.BundleId, b.Name, b.CategoryName,
+           (SELECT SUM(x.Price) FROM @All a JOIN @Priced x ON x.ItemId = a.ItemId WHERE a.Line = b.Line), b.Price, b.Line * 100
+    FROM @Bundles b;
+    INSERT INTO sales.OrderItems (OrderId, ParentOrderItemId, ItemId, Name, CategoryName, NormalPrice, UnitPrice, DeliveryType, SortOrder)
+    SELECT @OrderId, parent.Id, x.ItemId, x.Name, x.CategoryName, x.Price, 0, x.DeliveryType,
+           b.Line * 100 + ROW_NUMBER() OVER (PARTITION BY b.Line ORDER BY x.Name, x.ItemId)
+    FROM @Bundles b
+    JOIN sales.OrderItems parent ON parent.OrderId = @OrderId AND parent.BundleId = b.BundleId AND parent.SortOrder = b.Line * 100
+    JOIN @All a ON a.Line = b.Line
+    JOIN @Priced x ON x.ItemId = a.ItemId;
+
+    INSERT INTO sales.OrderStatusHistory (OrderId, FromStatus, ToStatus, Source, UserId, CreatedAt)
+    VALUES (@OrderId, NULL, N'PendingPayment', @Channel, @UserId, @Now);
+    COMMIT TRANSACTION;
+
+    SELECT @OrderId AS Id, @Code AS Code, @Subtotal AS Subtotal, @Total AS Total;
+END
+GO
+
+/* sales.usp_Orders_GetDetail · F3/B3.1 · 2026-12-16
+   Un pedido con todo lo suyo (cinco resultados: pedido, líneas, línea de tiempo, comprobantes y entregas).
+   Por @Id (admin) o por @Code + @AccessTokenHash (ticket del cliente). Si no coincide no devuelve filas: la app responde 404. */
+CREATE OR ALTER PROCEDURE sales.usp_Orders_GetDetail
+    @Id              INT = NULL,
+    @Code            NVARCHAR(12) = NULL,
+    @AccessTokenHash BINARY(32) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @OrderId INT =
+        CASE WHEN @Id IS NOT NULL THEN (SELECT Id FROM sales.Orders WHERE Id = @Id AND IsDeleted = 0)
+             ELSE (SELECT Id FROM sales.Orders WHERE Code = @Code AND AccessTokenHash = @AccessTokenHash AND IsDeleted = 0 AND @AccessTokenHash IS NOT NULL)
+        END;
+
+    SELECT o.Id, o.Code, o.UserId, o.CustomerName, o.Phone, o.Email, o.Notes, o.Status, s.Name AS StatusName, s.IsFinal,
+           o.Subtotal, o.Discount, o.Total, o.PaymentMethod, o.Channel, o.StatusChangedAt, o.CreatedAt, o.RowVer
+    FROM sales.Orders o JOIN sales.OrderStatuses s ON s.Code = o.Status
+    WHERE o.Id = @OrderId;
+
+    SELECT Id, ParentOrderItemId, ItemId, BundleId, Name, CategoryName, NormalPrice, UnitPrice, PromotionId, PromotionName, DeliveryType, SortOrder
+    FROM sales.OrderItems WHERE OrderId = @OrderId ORDER BY SortOrder, Id;
+
+    SELECT h.Id, h.FromStatus, h.ToStatus, s.Name AS ToStatusName, h.Comment, h.Source, h.UserId, h.CreatedAt
+    FROM sales.OrderStatusHistory h JOIN sales.OrderStatuses s ON s.Code = h.ToStatus
+    WHERE h.OrderId = @OrderId ORDER BY h.Id;
+
+    SELECT Id, FilePath, OriginalName, ContentType, SizeBytes, Source, Status, ReviewComment, CreatedAt, CreatedBy, ReviewedAt, ReviewedBy
+    FROM sales.PaymentReceipts WHERE OrderId = @OrderId ORDER BY Id;
+
+    SELECT d.Id, d.OrderItemId, d.DeliveryType, d.Value, d.IsProtected, d.FileName, d.CreatedAt, d.UpdatedAt
+    FROM sales.Deliveries d JOIN sales.OrderItems i ON i.Id = d.OrderItemId
+    WHERE i.OrderId = @OrderId ORDER BY i.SortOrder, d.Id;
+END
+GO
+
+/* sales.usp_Orders_ChangeStatus · F3/B3.1 · 2026-12-16
+   Cambia el estado si la transición existe (si no, 50003). Con @UserId exige el permiso de la transición (50005);
+   sin usuario solo las marcadas AllowSystem. Motivo obligatorio donde se pide (50002). @RowVersion vieja → 50004.
+   Reglas extra: «Enviada» exige una entrega en cada elemento; confirmar o rechazar resuelve los comprobantes pendientes;
+   la primera confirmación suma 1 a OrderCount de cada elemento (cancelar después lo resta). Devuelve el estado nuevo. */
+CREATE OR ALTER PROCEDURE sales.usp_Orders_ChangeStatus
+    @OrderId    INT,
+    @ToStatus   NVARCHAR(20),
+    @Comment    NVARCHAR(500) = NULL,
+    @UserId     INT = NULL,
+    @Source     NVARCHAR(10) = N'Admin',
+    @RowVersion BINARY(8) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    SET @Comment = NULLIF(LTRIM(RTRIM(@Comment)), N'');
+    IF @Source NOT IN (N'Web', N'Admin', N'Telegram', N'WhatsApp', N'Gateway', N'System') THROW 50002, N'Origen no válido.', 1;
+    IF @ToStatus = N'ReceiptReceived' THROW 50003, N'Este estado se alcanza registrando un comprobante.', 1;
+
+    BEGIN TRANSACTION;
+    DECLARE @From NVARCHAR(20), @Version BINARY(8);
+    SELECT @From = Status, @Version = RowVer FROM sales.Orders WITH (UPDLOCK, HOLDLOCK) WHERE Id = @OrderId AND IsDeleted = 0;
+    IF @From IS NULL THROW 50001, N'El pedido no existe.', 1;
+    IF @RowVersion IS NOT NULL AND @RowVersion <> @Version
+        THROW 50004, N'Otra persona cambió este pedido mientras lo veías. Actualiza la página e intenta de nuevo.', 1;
+
+    DECLARE @Permission NVARCHAR(50), @AllowSystem BIT, @RequiresComment BIT;
+    SELECT @Permission = Permission, @AllowSystem = AllowSystem, @RequiresComment = RequiresComment
+    FROM sales.OrderStatusTransitions WHERE FromStatus = @From AND ToStatus = @ToStatus;
+    IF @Permission IS NULL
+    BEGIN
+        DECLARE @Message NVARCHAR(300) = CONCAT(N'No se puede pasar de «', (SELECT Name FROM sales.OrderStatuses WHERE Code = @From),
+            N'» a «', ISNULL((SELECT Name FROM sales.OrderStatuses WHERE Code = @ToStatus), @ToStatus), N'».');
+        THROW 50003, @Message, 1;
+    END
+    IF @UserId IS NULL AND @AllowSystem = 0 THROW 50005, N'Esta acción la hace una persona del equipo.', 1;
+    IF @UserId IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM auth.UserRoles ur
+        JOIN auth.RolePermissions rp ON rp.RoleId = ur.RoleId
+        JOIN auth.Permissions p ON p.Id = rp.PermissionId
+        WHERE ur.UserId = @UserId AND p.Code = @Permission)
+        THROW 50005, N'No tienes permiso para esta acción.', 1;
+    IF @RequiresComment = 1 AND @Comment IS NULL THROW 50002, N'Escribe el motivo.', 1;
+    IF @ToStatus = N'Sent' AND EXISTS (
+        SELECT 1 FROM sales.OrderItems i
+        WHERE i.OrderId = @OrderId AND i.ItemId IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM sales.Deliveries d WHERE d.OrderItemId = i.Id))
+        THROW 50003, N'Falta registrar la entrega de algún elemento.', 1;
+
+    DECLARE @Now DATETIME2(3) = SYSUTCDATETIME();
+    DECLARE @WasConfirmed BIT = CASE WHEN EXISTS (SELECT 1 FROM sales.OrderStatusHistory WHERE OrderId = @OrderId AND ToStatus = N'ToFulfill') THEN 1 ELSE 0 END;
+
+    UPDATE sales.Orders SET Status = @ToStatus, StatusChangedAt = @Now, UpdatedAt = @Now, UpdatedBy = @UserId WHERE Id = @OrderId;
+    INSERT INTO sales.OrderStatusHistory (OrderId, FromStatus, ToStatus, Comment, Source, UserId, CreatedAt)
+    VALUES (@OrderId, @From, @ToStatus, @Comment, @Source, @UserId, @Now);
+
+    -- Comprobantes pendientes: aceptados al confirmar el pago, rechazados con el motivo.
+    IF @ToStatus IN (N'ToFulfill', N'Rejected') AND @From IN (N'PendingPayment', N'ReceiptReceived')
+        UPDATE sales.PaymentReceipts
+        SET Status = CASE @ToStatus WHEN N'ToFulfill' THEN N'Accepted' ELSE N'Rejected' END,
+            ReviewComment = @Comment, ReviewedAt = @Now, ReviewedBy = @UserId
+        WHERE OrderId = @OrderId AND Status = N'Pending';
+
+    -- «Más pedidos» (botón Populares): cuenta cada pedido pagado una sola vez.
+    IF @ToStatus = N'ToFulfill' AND @WasConfirmed = 0
+        UPDATE ci SET OrderCount = ci.OrderCount + 1
+        FROM catalog.Items ci WHERE ci.Id IN (SELECT ItemId FROM sales.OrderItems WHERE OrderId = @OrderId AND ItemId IS NOT NULL);
+    IF @ToStatus = N'Cancelled' AND @WasConfirmed = 1
+        UPDATE ci SET OrderCount = CASE WHEN ci.OrderCount > 0 THEN ci.OrderCount - 1 ELSE 0 END
+        FROM catalog.Items ci WHERE ci.Id IN (SELECT ItemId FROM sales.OrderItems WHERE OrderId = @OrderId AND ItemId IS NOT NULL);
+    COMMIT TRANSACTION;
+
+    SELECT @ToStatus;
+END
+GO
+
+/* sales.usp_PaymentReceipts_Add · F3/B3.1 · 2026-12-16
+   Registra un comprobante (el archivo ya está guardado) y pasa el pedido a «Comprobante recibido».
+   Solo desde «Pendiente de pago» o «Rechazada» (si no, 50003). Admin con Orders.Confirm o un bot (sin usuario). Devuelve el Id. */
+CREATE OR ALTER PROCEDURE sales.usp_PaymentReceipts_Add
+    @OrderId      INT,
+    @FilePath     NVARCHAR(260),
+    @OriginalName NVARCHAR(200) = NULL,
+    @ContentType  NVARCHAR(100),
+    @SizeBytes    INT,
+    @Source       NVARCHAR(10) = N'Admin',
+    @UserId       INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    IF @Source NOT IN (N'Admin', N'Telegram', N'WhatsApp') OR NULLIF(@FilePath, N'') IS NULL OR @SizeBytes IS NULL OR @SizeBytes <= 0
+        THROW 50002, N'Comprobante no válido.', 1;
+    IF @UserId IS NULL AND @Source = N'Admin' THROW 50005, N'Falta el usuario que registra el comprobante.', 1;
+    IF @UserId IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM auth.UserRoles ur JOIN auth.RolePermissions rp ON rp.RoleId = ur.RoleId JOIN auth.Permissions p ON p.Id = rp.PermissionId
+        WHERE ur.UserId = @UserId AND p.Code = N'Orders.Confirm')
+        THROW 50005, N'No tienes permiso para esta acción.', 1;
+
+    BEGIN TRANSACTION;
+    DECLARE @From NVARCHAR(20) = (SELECT Status FROM sales.Orders WITH (UPDLOCK, HOLDLOCK) WHERE Id = @OrderId AND IsDeleted = 0);
+    IF @From IS NULL THROW 50001, N'El pedido no existe.', 1;
+    IF NOT EXISTS (SELECT 1 FROM sales.OrderStatusTransitions WHERE FromStatus = @From AND ToStatus = N'ReceiptReceived')
+        THROW 50003, N'Este pedido ya no espera comprobante.', 1;
+
+    DECLARE @Now DATETIME2(3) = SYSUTCDATETIME();
+    INSERT INTO sales.PaymentReceipts (OrderId, FilePath, OriginalName, ContentType, SizeBytes, Source, CreatedAt, CreatedBy)
+    VALUES (@OrderId, @FilePath, @OriginalName, @ContentType, @SizeBytes, @Source, @Now, @UserId);
+    DECLARE @ReceiptId INT = SCOPE_IDENTITY();
+    UPDATE sales.Orders SET Status = N'ReceiptReceived', StatusChangedAt = @Now, UpdatedAt = @Now, UpdatedBy = @UserId WHERE Id = @OrderId;
+    INSERT INTO sales.OrderStatusHistory (OrderId, FromStatus, ToStatus, Source, UserId, CreatedAt)
+    VALUES (@OrderId, @From, N'ReceiptReceived', @Source, @UserId, @Now);
+    COMMIT TRANSACTION;
+
+    SELECT @ReceiptId;
+END
+GO
+
+/* sales.usp_Deliveries_Save · F3/B3.1 · 2026-12-16
+   Guarda (o reemplaza) la entrega de una línea de elemento mientras el pedido está «Por realizar» (si no, 50003).
+   Una clave debe llegar cifrada (@IsProtected = 1). Devuelve el Id. */
+CREATE OR ALTER PROCEDURE sales.usp_Deliveries_Save
+    @OrderItemId  INT,
+    @DeliveryType NVARCHAR(10),
+    @Value        NVARCHAR(2000),
+    @IsProtected  BIT,
+    @FileName     NVARCHAR(200) = NULL,
+    @UserId       INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    IF @DeliveryType NOT IN (N'File', N'Key', N'Link') OR NULLIF(LTRIM(RTRIM(@Value)), N'') IS NULL THROW 50002, N'Entrega no válida.', 1;
+    IF @DeliveryType = N'Key' AND @IsProtected = 0 THROW 50002, N'Una clave no se guarda sin cifrar.', 1;
+    IF @DeliveryType = N'Link' AND @Value NOT LIKE N'https://%' AND @Value NOT LIKE N'http://%' THROW 50002, N'El enlace debe empezar con https://.', 1;
+
+    BEGIN TRANSACTION;
+    DECLARE @Status NVARCHAR(20), @IsItem BIT;
+    SELECT @Status = o.Status, @IsItem = CASE WHEN i.ItemId IS NULL THEN 0 ELSE 1 END
+    FROM sales.OrderItems i JOIN sales.Orders o WITH (UPDLOCK, HOLDLOCK) ON o.Id = i.OrderId
+    WHERE i.Id = @OrderItemId AND o.IsDeleted = 0;
+    IF @Status IS NULL THROW 50001, N'La línea del pedido no existe.', 1;
+    IF @IsItem = 0 THROW 50002, N'Un paquete se entrega elemento por elemento.', 1;
+    IF @Status <> N'ToFulfill' THROW 50003, N'Las entregas se registran con el pedido «Por realizar».', 1;
+
+    DECLARE @Now DATETIME2(3) = SYSUTCDATETIME();
+    UPDATE sales.Deliveries
+    SET DeliveryType = @DeliveryType, Value = @Value, IsProtected = @IsProtected, FileName = @FileName, UpdatedAt = @Now, UpdatedBy = @UserId
+    WHERE OrderItemId = @OrderItemId;
+    IF @@ROWCOUNT = 0
+        INSERT INTO sales.Deliveries (OrderItemId, DeliveryType, Value, IsProtected, FileName, CreatedAt, CreatedBy)
+        VALUES (@OrderItemId, @DeliveryType, @Value, @IsProtected, @FileName, @Now, @UserId);
+    UPDATE sales.Orders SET UpdatedAt = @Now, UpdatedBy = @UserId
+    WHERE Id = (SELECT OrderId FROM sales.OrderItems WHERE Id = @OrderItemId);
+    COMMIT TRANSACTION;
+
+    SELECT Id FROM sales.Deliveries WHERE OrderItemId = @OrderItemId;
+END
+GO
+
+/* sales.usp_Orders_SetAccessToken · F3/B3.1 · 2026-12-16
+   Reemplaza el hash del token del ticket (3A): el enlace anterior deja de funcionar. */
+CREATE OR ALTER PROCEDURE sales.usp_Orders_SetAccessToken
+    @OrderId         INT,
+    @AccessTokenHash BINARY(32),
+    @UserId          INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @AccessTokenHash IS NULL OR DATALENGTH(@AccessTokenHash) <> 32 THROW 50002, N'Token no válido.', 1;
+    UPDATE sales.Orders SET AccessTokenHash = @AccessTokenHash, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+    WHERE Id = @OrderId AND IsDeleted = 0;
+    IF @@ROWCOUNT = 0 THROW 50001, N'El pedido no existe.', 1;
+    SELECT 1;
+END
+GO

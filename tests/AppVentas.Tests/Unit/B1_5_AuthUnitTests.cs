@@ -90,12 +90,16 @@ public class B1_5_AuthUnitTests
     }
 
     [Fact]
-    public void Permissions_All_TieneLos12CodigosSinRepetir()
+    public void Permissions_All_TieneLosCodigosEsperadosSinRepetir()
     {
-        Assert.Equal(12, Permissions.All.Count);
+        // B1.5 definió 12; B3.1 agregó Orders.Cancel. Se compara por nombre para que un permiso nuevo sea explícito.
+        string[] expected =
+        [
+            "Admin.Access", "Catalog.Edit", "Catalog.View", "Dev.Access", "Logs.View", "Orders.Cancel", "Orders.Confirm",
+            "Orders.Deliver", "Orders.View", "Roles.Manage", "Settings.Manage", "Stats.View", "Users.Manage",
+        ];
+        Assert.Equal(expected, Permissions.All);
         Assert.Equal(Permissions.All.Count, Permissions.All.Distinct().Count());
-        Assert.Contains("Dev.Access", Permissions.All);
-        Assert.Contains("Roles.Manage", Permissions.All);
     }
 
     [Fact]

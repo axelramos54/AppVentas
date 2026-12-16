@@ -10,6 +10,7 @@ using AppVentas.Web.Infrastructure.DevChecks;
 using AppVentas.Web.Infrastructure.Design;
 using AppVentas.Web.Infrastructure.Logging;
 using AppVentas.Web.Infrastructure.Settings;
+using AppVentas.Web.Infrastructure.Sales;
 using AppVentas.Web.Controllers.Api;
 using Microsoft.AspNetCore.Localization;
 
@@ -39,6 +40,7 @@ builder.Services.AddAppAuth(builder.Configuration, builder.Environment); // B1.5
 builder.Services.AddCatalog(builder.Configuration); // B2.1
 builder.Services.AddSiteSettings(); // B2.2
 builder.Services.AddClientAnalytics(); // B2.2 · /api/analitica
+builder.Services.AddSales(builder.Configuration, builder.Environment); // B3.1: pedidos, Data Protection con llaves en almacen/llaves
 
 var app = builder.Build();
 

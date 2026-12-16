@@ -1,0 +1,118 @@
+namespace AppVentas.Web.Models.Dtos;
+
+// F3/B3.1 · Filas de los SPs de ventas (esquema sales).
+
+/// <summary>Estado del pedido (sales.OrderStatuses).</summary>
+public sealed class OrderStatusDto
+{
+    public string Code { get; init; } = "";
+    public string Name { get; init; } = "";
+    public int SortOrder { get; init; }
+    public bool IsFinal { get; init; }
+}
+
+/// <summary>Transición permitida (sales.OrderStatusTransitions).</summary>
+public sealed class OrderTransitionDto
+{
+    public string FromStatus { get; init; } = "";
+    public string ToStatus { get; init; } = "";
+    public string Permission { get; init; } = "";
+    public bool AllowSystem { get; init; }
+    public bool RequiresComment { get; init; }
+    public string ActionLabel { get; init; } = "";
+}
+
+/// <summary>Resultado de crear un pedido (sales.usp_Orders_Create).</summary>
+public sealed class OrderCreatedRow
+{
+    public int Id { get; init; }
+    public string Code { get; init; } = "";
+    public decimal Subtotal { get; init; }
+    public decimal Total { get; init; }
+}
+
+/// <summary>Encabezado de un pedido.</summary>
+public sealed class OrderDto
+{
+    public int Id { get; init; }
+    public string Code { get; init; } = "";
+    public int? UserId { get; init; }
+    public string CustomerName { get; init; } = "";
+    public string Phone { get; init; } = "";
+    public string? Email { get; init; }
+    public string? Notes { get; init; }
+    public string Status { get; init; } = "";
+    public string StatusName { get; init; } = "";
+    public bool IsFinal { get; init; }
+    public decimal Subtotal { get; init; }
+    public decimal Discount { get; init; }
+    public decimal Total { get; init; }
+    public string PaymentMethod { get; init; } = "";
+    public string Channel { get; init; } = "";
+    public DateTime StatusChangedAt { get; init; }
+    public DateTime CreatedAt { get; init; }
+    public byte[] RowVer { get; init; } = [];
+}
+
+/// <summary>Línea del pedido: elemento suelto, paquete (BundleId) o componente de un paquete (ParentOrderItemId).</summary>
+public sealed class OrderItemDto
+{
+    public int Id { get; init; }
+    public int? ParentOrderItemId { get; init; }
+    public int? ItemId { get; init; }
+    public int? BundleId { get; init; }
+    public string Name { get; init; } = "";
+    public string CategoryName { get; init; } = "";
+    public decimal NormalPrice { get; init; }
+    public decimal UnitPrice { get; init; }
+    public int? PromotionId { get; init; }
+    public string? PromotionName { get; init; }
+    public string? DeliveryType { get; init; }
+    public int SortOrder { get; init; }
+
+    public bool IsBundle => BundleId is not null;
+    public bool IsComponent => ParentOrderItemId is not null;
+}
+
+/// <summary>Cambio de estado en la línea de tiempo.</summary>
+public sealed class OrderHistoryDto
+{
+    public int Id { get; init; }
+    public string? FromStatus { get; init; }
+    public string ToStatus { get; init; } = "";
+    public string ToStatusName { get; init; } = "";
+    public string? Comment { get; init; }
+    public string Source { get; init; } = "";
+    public int? UserId { get; init; }
+    public DateTime CreatedAt { get; init; }
+}
+
+/// <summary>Comprobante de transferencia.</summary>
+public sealed class PaymentReceiptDto
+{
+    public int Id { get; init; }
+    public string FilePath { get; init; } = "";
+    public string? OriginalName { get; init; }
+    public string ContentType { get; init; } = "";
+    public int SizeBytes { get; init; }
+    public string Source { get; init; } = "";
+    public string Status { get; init; } = "";
+    public string? ReviewComment { get; init; }
+    public DateTime CreatedAt { get; init; }
+    public int? CreatedBy { get; init; }
+    public DateTime? ReviewedAt { get; init; }
+    public int? ReviewedBy { get; init; }
+}
+
+/// <summary>Entrega de una línea. Value de una clave va cifrado (IsProtected); se descifra solo al mostrarla (B3.6).</summary>
+public sealed class DeliveryDto
+{
+    public int Id { get; init; }
+    public int OrderItemId { get; init; }
+    public string DeliveryType { get; init; } = "";
+    public string Value { get; init; } = "";
+    public bool IsProtected { get; init; }
+    public string? FileName { get; init; }
+    public DateTime CreatedAt { get; init; }
+    public DateTime? UpdatedAt { get; init; }
+}

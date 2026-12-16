@@ -1070,3 +1070,59 @@
 - **BD:** —
 - **Cómo revertir:** `git tag -d fase-N` y `git push origin :refs/tags/fase-N`.
 - **Commit:** `[F2] Registro de etiquetas de fase`
+
+### 2026-12-16 07:55 · F3 · B3.1 · Decisión
+- **Qué:** reglas del modelo de ventas. El usuario eligió A en todas:
+  1. **A** — «Rechazada» es un estado visible con motivo; un comprobante nuevo la regresa a «Comprobante recibido».
+  2. **A** — código `AV-AAMM-XXXX` (4 caracteres sin 0/O/1/I); el token del enlace es lo que protege el ticket.
+  3. **A** — el enlace del ticket no caduca; el admin puede regenerarlo (invalida el anterior).
+  4. **A** — paquete = línea padre con su precio + componentes a $0 con el precio normal; cada componente con su entrega.
+  5. **A** — los elementos «Consultar precio» no entran al carrito.
+  6. **A** — Data Protection con llaves en `almacen/llaves` (también conserva sesiones tras reiniciar); respaldar la carpeta.
+  7. **A** — los pedidos sin pagar no se cancelan solos; la lista marca los de más de 48 h (B3.4).
+  8. **A** — datos de transferencia como marcadores en datos iniciales; los reales se capturan en el servidor.
+  9. **A** — nuevo permiso `Orders.Cancel` para cancelar.
+- **Máquina de estados:** Pendiente de pago → Comprobante recibido | Por realizar | Cancelada; Comprobante recibido → Por realizar | Rechazada | Cancelada; Rechazada → Comprobante recibido | Cancelada; Por realizar → Enviada | Cancelada; Enviada → Terminada | Por realizar. Terminada y Cancelada son finales.
+- **Archivos:** `memoria/02_cambios.md`.
+- **BD:** —
+- **Commit:** `[F3/B3.1] Modelo de ventas`
+
+### 2026-12-16 08:30 · F3 · B3.1 · Modelo de ventas
+- **Qué:** base de carritos y pedidos para B3.2–B3.6 (sin pantallas públicas):
+  - **Tablas `sales`:** `OrderStatuses`, `OrderStatusTransitions` (permiso, «sistema» y motivo por transición), `Carts`, `CartItems`, `CartItemComponents`, `Orders`, `OrderItems` (paquete = línea padre + componentes a $0), `OrderStatusHistory`, `PaymentReceipts`, `Deliveries` (una clave nunca sin cifrar: restricción en la BD) y `Payments` (preparada, A-014).
+  - **SPs:** crear pedido con precios calculados en la BD (mejor promoción vigente; paquetes vigentes con N elementos elegibles; sin «Consultar precio» ni repetidos), detalle por Id o por código + hash del token, cambio de estado (transición 50003, permiso del usuario 50005, motivo 50002, versión 50004), comprobantes, entregas y regenerar el enlace.
+  - **App:** `IOrderService` (código `AV-AAMM-XXXX` con reintento si se repite, token de 43 caracteres del que solo se guarda el SHA-256, teléfono en E.164), `IDeliveryProtector` con Data Protection y llaves en `almacen/llaves`, `IPaymentGateway` con `NotImplementedPaymentGateway` (desactivada, `PaymentGateway:Enabled = false`).
+- **Decisiones de detalle:**
+  - a «Comprobante recibido» solo se llega registrando un comprobante; confirmar o rechazar resuelve los comprobantes pendientes;
+  - bots y pasarela (sin usuario) solo pueden registrar comprobantes y confirmar el pago; rechazar, cancelar, enviar y terminar los hace una persona con su permiso;
+  - «Enviada» exige una entrega en cada elemento (los paquetes se entregan por componente); las entregas solo se registran con el pedido «Por realizar»;
+  - `OrderCount` (botón Populares) suma al confirmar el pago por primera vez y resta si después se cancela;
+  - las llaves de Data Protection se resuelven con la configuración final (en pruebas, la carpeta temporal de cada instancia);
+  - `usp_Catalog_DeleteDev` borra también los pedidos y carritos de la categoría dev- (solo pruebas y checks).
+- **Archivos:** `Infrastructure/Sales/{SalesModels,OrderCodes,OrderService,DeliveryProtector,PaymentGateway,SalesServiceCollectionExtensions}.cs`, `Data/Repositories/{SalesRepository,RepositoryBase}.cs` (varios resultados), `Models/Dtos/SalesDtos.cs`, `Infrastructure/Auth/Permissions.cs` (`Orders.Cancel`), `Program.cs`, `appsettings.json` (`PaymentGateway`), `Infrastructure/DevChecks/{B3_1_SalesChecks,DevCatalog}.cs`, pruebas `Unit/B3_1_SalesUnitTests.cs`, `Integration/B3_1_SalesTests.cs` y `Integration/AppFactory.cs` (`EnsureDevUserIdAsync`).
+- **BD:** `scripts_db/historial/2026-12-16_010_F3-B3.1_ventas.sql` — 11 tablas, 7 SPs de ventas, `usp_Catalog_DeleteDev` actualizado, permiso `Orders.Cancel` (Desarrollador y Administrador), ajustes `Payment.Transfer*` vacíos. Consolidados 01–03 actualizados. Aplicado en AppVentas y AppVentas_Test; `recrear-bd.ps1` OK (10 versiones). **Hosting:** faltan 008, 009 y 010 (A-017).
+- **Checks:** 3 nuevos (máquina de estados, flujo de un pedido con categoría dev-, cifrado y pasarela). 46/46 Ok.
+- **Pruebas:** 20 nuevas de B3.1 en verde. `dotnet test` 472/472 tras el ajuste de B1.5 (entrada siguiente).
+- **Por qué:** B3.1, decisiones 1A–9A.
+- **Cómo revertir:** revertir el commit de B3.1 y quitar las tablas `sales.*`, los SPs nuevos, el permiso `Orders.Cancel` y los ajustes `Payment.*` (y restaurar `usp_Catalog_DeleteDev` de 007).
+- **Commit:** `[F3/B3.1] Modelo de ventas`
+
+### 2026-12-16 08:35 · F3 · B3.1 · Avisos
+- **Qué:** A-017 anota que al hosting le faltan 008, 009 y 010. Nuevo **A-020**: respaldar `almacen/llaves` (sin esas llaves no se descifran las claves entregadas); marcado en B7.1 de Pasos.
+- **Archivos:** `memoria/04_avisos.md`, `memoria/03_pasos.md`, `memoria/02_cambios.md`.
+- **BD:** —
+- **Commit:** `[F3/B3.1] Modelo de ventas`
+
+### 2026-12-16 08:50 · F1 · B1.5 · Ajuste de prueba por B3.1 (bloque cerrado)
+- **Qué:** `Permissions_All_TieneLos12CodigosSinRepetir` esperaba 12 permisos; con `Orders.Cancel` son 13. Ahora se llama `Permissions_All_TieneLosCodigosEsperadosSinRepetir` y compara la lista completa por nombre, para que cada permiso nuevo sea explícito.
+- **Archivos:** `tests/AppVentas.Tests/Unit/B1_5_AuthUnitTests.cs`.
+- **BD:** —
+- **Por qué:** regla de oro 8; el usuario aprobó el ajuste.
+- **Pruebas:** `dotnet test` 472/472.
+- **Commit:** `[F3/B3.1] Modelo de ventas`
+
+### 2026-12-16 08:55 · F3 · B3.1 · Cierre
+- **Qué:** el usuario confirmó el cierre de B3.1. T3.1.1–T3.1.5 marcadas en Pasos; «Estado actual» apunta a B3.2. El hosting sigue sin 008, 009 y 010 (A-017); A-020 abierto.
+- **Archivos:** `memoria/03_pasos.md`, `memoria/02_cambios.md`.
+- **BD:** —
+- **Commit:** `[F3/B3.1] Modelo de ventas`

@@ -27,6 +27,7 @@ public static class Permissions
         public const string View = "Orders.View";
         public const string Confirm = "Orders.Confirm";
         public const string Deliver = "Orders.Deliver";
+        public const string Cancel = "Orders.Cancel"; // F3/B3.1 (9A)
     }
 
     public static class Users

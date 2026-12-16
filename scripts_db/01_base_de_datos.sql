@@ -1,4 +1,4 @@
-/* 01_base_de_datos.sql · F0/B0.3 · 2026-12-06 · actualizado F2/B2.7 · 2026-12-16
+/* 01_base_de_datos.sql · F0/B0.3 · 2026-12-06 · actualizado F3/B3.1 · 2026-12-16
    Estado consolidado más reciente de esquemas, tablas e índices.
    Se ejecuta conectado a la BD de destino (sqlcmd -d). No menciona el nombre de la BD.
    Re-ejecutable: IF OBJECT_ID(...) IS NULL / IF NOT EXISTS. */
@@ -437,3 +437,233 @@ BEGIN
 END
 GO
 
+
+
+/* ===== sales: modelo de ventas (F3/B3.1) ===== */
+
+-- sales.OrderStatuses: estados del pedido con su nombre en español. IsFinal = no admite más cambios.
+IF OBJECT_ID(N'sales.OrderStatuses', N'U') IS NULL
+BEGIN
+    CREATE TABLE sales.OrderStatuses
+    (
+        Code      NVARCHAR(20)  NOT NULL CONSTRAINT PK_OrderStatuses PRIMARY KEY,
+        Name      NVARCHAR(50)  NOT NULL,
+        SortOrder INT           NOT NULL,
+        IsFinal   BIT           NOT NULL CONSTRAINT DF_OrderStatuses_IsFinal DEFAULT 0
+    );
+END
+GO
+
+-- sales.OrderStatusTransitions: transiciones permitidas. Permission = permiso que exige a un usuario del admin;
+-- AllowSystem = también la puede hacer el sistema sin usuario (bots, pasarela); RequiresComment = motivo obligatorio.
+IF OBJECT_ID(N'sales.OrderStatusTransitions', N'U') IS NULL
+BEGIN
+    CREATE TABLE sales.OrderStatusTransitions
+    (
+        FromStatus      NVARCHAR(20) NOT NULL CONSTRAINT FK_OrderStatusTransitions_From REFERENCES sales.OrderStatuses (Code),
+        ToStatus        NVARCHAR(20) NOT NULL CONSTRAINT FK_OrderStatusTransitions_To REFERENCES sales.OrderStatuses (Code),
+        Permission      NVARCHAR(50) NOT NULL,
+        AllowSystem     BIT          NOT NULL CONSTRAINT DF_OrderStatusTransitions_AllowSystem DEFAULT 0,
+        RequiresComment BIT          NOT NULL CONSTRAINT DF_OrderStatusTransitions_RequiresComment DEFAULT 0,
+        ActionLabel     NVARCHAR(50) NOT NULL,
+        CONSTRAINT PK_OrderStatusTransitions PRIMARY KEY (FromStatus, ToStatus),
+        CONSTRAINT CK_OrderStatusTransitions_NotSame CHECK (FromStatus <> ToStatus)
+    );
+END
+GO
+
+-- sales.Carts: un carrito por invitado (AnonymousId de la cookie) o por usuario.
+IF OBJECT_ID(N'sales.Carts', N'U') IS NULL
+BEGIN
+    CREATE TABLE sales.Carts
+    (
+        Id          INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Carts PRIMARY KEY,
+        AnonymousId UNIQUEIDENTIFIER  NULL,
+        UserId      INT               NULL CONSTRAINT FK_Carts_Users REFERENCES auth.Users (Id),
+        CreatedAt   DATETIME2(3)      NOT NULL CONSTRAINT DF_Carts_CreatedAt DEFAULT SYSUTCDATETIME(),
+        UpdatedAt   DATETIME2(3)      NOT NULL CONSTRAINT DF_Carts_UpdatedAt DEFAULT SYSUTCDATETIME(),
+        CONSTRAINT CK_Carts_Owner CHECK (AnonymousId IS NOT NULL OR UserId IS NOT NULL)
+    );
+    CREATE UNIQUE INDEX UX_Carts_AnonymousId ON sales.Carts (AnonymousId) WHERE AnonymousId IS NOT NULL;
+    CREATE UNIQUE INDEX UX_Carts_UserId ON sales.Carts (UserId) WHERE UserId IS NOT NULL;
+    CREATE INDEX IX_Carts_UpdatedAt ON sales.Carts (UpdatedAt);
+END
+GO
+
+-- sales.CartItems: un elemento (una sola vez, es digital) o un paquete (puede repetirse con otra selección).
+IF OBJECT_ID(N'sales.CartItems', N'U') IS NULL
+BEGIN
+    CREATE TABLE sales.CartItems
+    (
+        Id        INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_CartItems PRIMARY KEY,
+        CartId    INT               NOT NULL CONSTRAINT FK_CartItems_Carts REFERENCES sales.Carts (Id) ON DELETE CASCADE,
+        ItemId    INT               NULL CONSTRAINT FK_CartItems_Items REFERENCES catalog.Items (Id),
+        BundleId  INT               NULL CONSTRAINT FK_CartItems_Bundles REFERENCES catalog.Bundles (Id),
+        CreatedAt DATETIME2(3)      NOT NULL CONSTRAINT DF_CartItems_CreatedAt DEFAULT SYSUTCDATETIME(),
+        CONSTRAINT CK_CartItems_Kind CHECK ((ItemId IS NULL AND BundleId IS NOT NULL) OR (ItemId IS NOT NULL AND BundleId IS NULL))
+    );
+    CREATE INDEX IX_CartItems_CartId ON sales.CartItems (CartId);
+    CREATE UNIQUE INDEX UX_CartItems_Item ON sales.CartItems (CartId, ItemId) WHERE ItemId IS NOT NULL;
+END
+GO
+
+-- sales.CartItemComponents: los elementos elegidos para una línea de paquete.
+IF OBJECT_ID(N'sales.CartItemComponents', N'U') IS NULL
+BEGIN
+    CREATE TABLE sales.CartItemComponents
+    (
+        CartItemId INT NOT NULL CONSTRAINT FK_CartItemComponents_CartItems REFERENCES sales.CartItems (Id) ON DELETE CASCADE,
+        ItemId     INT NOT NULL CONSTRAINT FK_CartItemComponents_Items REFERENCES catalog.Items (Id),
+        CONSTRAINT PK_CartItemComponents PRIMARY KEY (CartItemId, ItemId)
+    );
+END
+GO
+
+-- sales.Orders: el pedido. Code legible (AV-AAMM-XXXX, 2A); del token del ticket solo se guarda su SHA-256 (3A).
+-- Subtotal = suma de precios normales; Total = lo que se paga; Discount = la diferencia (negativa si un paquete no conviene).
+IF OBJECT_ID(N'sales.Orders', N'U') IS NULL
+BEGIN
+    CREATE TABLE sales.Orders
+    (
+        Id              INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Orders PRIMARY KEY,
+        Code            NVARCHAR(12)   NOT NULL CONSTRAINT UQ_Orders_Code UNIQUE,
+        AccessTokenHash BINARY(32)     NOT NULL,
+        UserId          INT            NULL CONSTRAINT FK_Orders_Users REFERENCES auth.Users (Id),
+        CustomerName    NVARCHAR(120)  NOT NULL,
+        Phone           NVARCHAR(16)   NOT NULL CONSTRAINT CK_Orders_Phone CHECK (Phone LIKE N'+[1-9]%' AND LEN(Phone) BETWEEN 9 AND 16),
+        Email           NVARCHAR(256)  NULL,
+        Notes           NVARCHAR(500)  NULL,
+        Status          NVARCHAR(20)   NOT NULL CONSTRAINT FK_Orders_Status REFERENCES sales.OrderStatuses (Code),
+        Subtotal        DECIMAL(10,2)  NOT NULL CONSTRAINT CK_Orders_Subtotal CHECK (Subtotal >= 0),
+        Total           DECIMAL(10,2)  NOT NULL CONSTRAINT CK_Orders_Total CHECK (Total > 0),
+        Discount        AS CAST(Subtotal - Total AS DECIMAL(10,2)),
+        PaymentMethod   NVARCHAR(10)   NOT NULL CONSTRAINT CK_Orders_PaymentMethod CHECK (PaymentMethod IN (N'Transfer', N'Gateway')),
+        Channel         NVARCHAR(10)   NOT NULL CONSTRAINT CK_Orders_Channel CHECK (Channel IN (N'Web', N'Telegram', N'WhatsApp')),
+        StatusChangedAt DATETIME2(3)   NOT NULL CONSTRAINT DF_Orders_StatusChangedAt DEFAULT SYSUTCDATETIME(),
+        IsDeleted       BIT            NOT NULL CONSTRAINT DF_Orders_IsDeleted DEFAULT 0,
+        CreatedAt       DATETIME2(3)   NOT NULL CONSTRAINT DF_Orders_CreatedAt DEFAULT SYSUTCDATETIME(),
+        CreatedBy       INT            NULL,
+        UpdatedAt       DATETIME2(3)   NULL,
+        UpdatedBy       INT            NULL,
+        RowVer          ROWVERSION     NOT NULL,
+        CONSTRAINT CK_Orders_Code CHECK (Code LIKE N'AV-[0-9][0-9][0-9][0-9]-____')
+    );
+    -- Lista del admin (pendientes primero, B3.4), búsqueda por teléfono e historial del cliente (F4).
+    CREATE INDEX IX_Orders_Status_CreatedAt ON sales.Orders (Status, CreatedAt) WHERE IsDeleted = 0;
+    CREATE INDEX IX_Orders_Phone ON sales.Orders (Phone) WHERE IsDeleted = 0;
+    CREATE INDEX IX_Orders_UserId ON sales.Orders (UserId, CreatedAt) WHERE UserId IS NOT NULL AND IsDeleted = 0;
+END
+GO
+
+-- sales.OrderItems: copia de lo comprado. Un paquete es una línea padre (BundleId, su precio) con componentes
+-- hijos (ParentOrderItemId, UnitPrice 0, NormalPrice informativo); cada elemento lleva su tipo de entrega.
+IF OBJECT_ID(N'sales.OrderItems', N'U') IS NULL
+BEGIN
+    CREATE TABLE sales.OrderItems
+    (
+        Id                INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_OrderItems PRIMARY KEY,
+        OrderId           INT            NOT NULL CONSTRAINT FK_OrderItems_Orders REFERENCES sales.Orders (Id),
+        ParentOrderItemId INT            NULL CONSTRAINT FK_OrderItems_Parent REFERENCES sales.OrderItems (Id),
+        ItemId            INT            NULL CONSTRAINT FK_OrderItems_Items REFERENCES catalog.Items (Id),
+        BundleId          INT            NULL CONSTRAINT FK_OrderItems_Bundles REFERENCES catalog.Bundles (Id),
+        Name              NVARCHAR(200)  NOT NULL,
+        CategoryName      NVARCHAR(100)  NOT NULL,
+        NormalPrice       DECIMAL(10,2)  NOT NULL CONSTRAINT CK_OrderItems_NormalPrice CHECK (NormalPrice >= 0),
+        UnitPrice         DECIMAL(10,2)  NOT NULL CONSTRAINT CK_OrderItems_UnitPrice CHECK (UnitPrice >= 0),
+        PromotionId       INT            NULL,
+        PromotionName     NVARCHAR(120)  NULL,
+        DeliveryType      NVARCHAR(10)   NULL CONSTRAINT CK_OrderItems_DeliveryType CHECK (DeliveryType IN (N'File', N'Key', N'Link')),
+        SortOrder         INT            NOT NULL,
+        CONSTRAINT CK_OrderItems_Kind CHECK (
+            (BundleId IS NOT NULL AND ItemId IS NULL AND ParentOrderItemId IS NULL AND DeliveryType IS NULL)
+            OR (ItemId IS NOT NULL AND BundleId IS NULL AND DeliveryType IS NOT NULL)),
+        CONSTRAINT CK_OrderItems_ComponentPrice CHECK (ParentOrderItemId IS NULL OR UnitPrice = 0)
+    );
+    CREATE INDEX IX_OrderItems_OrderId ON sales.OrderItems (OrderId, SortOrder);
+    CREATE INDEX IX_OrderItems_ItemId ON sales.OrderItems (ItemId) WHERE ItemId IS NOT NULL;
+END
+GO
+
+-- sales.OrderStatusHistory: línea de tiempo. FromStatus NULL = creación. Source: quién originó el cambio.
+IF OBJECT_ID(N'sales.OrderStatusHistory', N'U') IS NULL
+BEGIN
+    CREATE TABLE sales.OrderStatusHistory
+    (
+        Id         INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_OrderStatusHistory PRIMARY KEY,
+        OrderId    INT            NOT NULL CONSTRAINT FK_OrderStatusHistory_Orders REFERENCES sales.Orders (Id),
+        FromStatus NVARCHAR(20)   NULL CONSTRAINT FK_OrderStatusHistory_From REFERENCES sales.OrderStatuses (Code),
+        ToStatus   NVARCHAR(20)   NOT NULL CONSTRAINT FK_OrderStatusHistory_To REFERENCES sales.OrderStatuses (Code),
+        Comment    NVARCHAR(500)  NULL,
+        Source     NVARCHAR(10)   NOT NULL CONSTRAINT CK_OrderStatusHistory_Source CHECK (Source IN (N'Web', N'Admin', N'Telegram', N'WhatsApp', N'Gateway', N'System')),
+        UserId     INT            NULL,
+        CreatedAt  DATETIME2(3)   NOT NULL CONSTRAINT DF_OrderStatusHistory_CreatedAt DEFAULT SYSUTCDATETIME()
+    );
+    CREATE INDEX IX_OrderStatusHistory_OrderId ON sales.OrderStatusHistory (OrderId, Id);
+END
+GO
+
+-- sales.PaymentReceipts: comprobantes de transferencia (archivo fuera de wwwroot). Status: Pending | Accepted | Rejected.
+IF OBJECT_ID(N'sales.PaymentReceipts', N'U') IS NULL
+BEGIN
+    CREATE TABLE sales.PaymentReceipts
+    (
+        Id            INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_PaymentReceipts PRIMARY KEY,
+        OrderId       INT            NOT NULL CONSTRAINT FK_PaymentReceipts_Orders REFERENCES sales.Orders (Id),
+        FilePath      NVARCHAR(260)  NOT NULL,
+        OriginalName  NVARCHAR(200)  NULL,
+        ContentType   NVARCHAR(100)  NOT NULL,
+        SizeBytes     INT            NOT NULL CONSTRAINT CK_PaymentReceipts_Size CHECK (SizeBytes > 0),
+        Source        NVARCHAR(10)   NOT NULL CONSTRAINT CK_PaymentReceipts_Source CHECK (Source IN (N'Admin', N'Telegram', N'WhatsApp')),
+        Status        NVARCHAR(10)   NOT NULL CONSTRAINT DF_PaymentReceipts_Status DEFAULT N'Pending'
+                                     CONSTRAINT CK_PaymentReceipts_Status CHECK (Status IN (N'Pending', N'Accepted', N'Rejected')),
+        ReviewComment NVARCHAR(500)  NULL,
+        CreatedAt     DATETIME2(3)   NOT NULL CONSTRAINT DF_PaymentReceipts_CreatedAt DEFAULT SYSUTCDATETIME(),
+        CreatedBy     INT            NULL,
+        ReviewedAt    DATETIME2(3)   NULL,
+        ReviewedBy    INT            NULL
+    );
+    CREATE INDEX IX_PaymentReceipts_OrderId ON sales.PaymentReceipts (OrderId, Id);
+END
+GO
+
+-- sales.Deliveries: una por línea de elemento. Value: ruta del archivo, clave cifrada por la app (IsProtected) o enlace.
+IF OBJECT_ID(N'sales.Deliveries', N'U') IS NULL
+BEGIN
+    CREATE TABLE sales.Deliveries
+    (
+        Id           INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Deliveries PRIMARY KEY,
+        OrderItemId  INT             NOT NULL CONSTRAINT FK_Deliveries_OrderItems REFERENCES sales.OrderItems (Id)
+                                     CONSTRAINT UQ_Deliveries_OrderItem UNIQUE,
+        DeliveryType NVARCHAR(10)    NOT NULL CONSTRAINT CK_Deliveries_Type CHECK (DeliveryType IN (N'File', N'Key', N'Link')),
+        Value        NVARCHAR(2000)  NOT NULL,
+        IsProtected  BIT             NOT NULL,
+        FileName     NVARCHAR(200)   NULL,
+        CreatedAt    DATETIME2(3)    NOT NULL CONSTRAINT DF_Deliveries_CreatedAt DEFAULT SYSUTCDATETIME(),
+        CreatedBy    INT             NULL,
+        UpdatedAt    DATETIME2(3)    NULL,
+        UpdatedBy    INT             NULL,
+        -- Una clave nunca se guarda en texto plano (6A).
+        CONSTRAINT CK_Deliveries_KeyProtected CHECK (DeliveryType <> N'Key' OR IsProtected = 1)
+    );
+END
+GO
+
+-- sales.Payments: pagos de la pasarela (F8, A-014). Preparada, sin uso.
+IF OBJECT_ID(N'sales.Payments', N'U') IS NULL
+BEGIN
+    CREATE TABLE sales.Payments
+    (
+        Id                INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Payments PRIMARY KEY,
+        OrderId           INT            NOT NULL CONSTRAINT FK_Payments_Orders REFERENCES sales.Orders (Id),
+        Provider          NVARCHAR(30)   NOT NULL,
+        ProviderReference NVARCHAR(100)  NOT NULL,
+        Amount            DECIMAL(10,2)  NOT NULL CONSTRAINT CK_Payments_Amount CHECK (Amount > 0),
+        Currency          CHAR(3)        NOT NULL CONSTRAINT DF_Payments_Currency DEFAULT 'MXN',
+        Status            NVARCHAR(12)   NOT NULL CONSTRAINT CK_Payments_Status CHECK (Status IN (N'Created', N'Pending', N'Approved', N'Declined', N'Refunded', N'Cancelled')),
+        CreatedAt         DATETIME2(3)   NOT NULL CONSTRAINT DF_Payments_CreatedAt DEFAULT SYSUTCDATETIME(),
+        UpdatedAt         DATETIME2(3)   NULL,
+        CONSTRAINT UQ_Payments_Reference UNIQUE (Provider, ProviderReference)
+    );
+    CREATE INDEX IX_Payments_OrderId ON sales.Payments (OrderId);
+END
+GO

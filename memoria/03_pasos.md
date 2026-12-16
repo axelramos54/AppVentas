@@ -11,8 +11,8 @@
 
 ## Estado actual
 
-- **Último bloque cerrado:** B2.7 — Administración del catálogo (2026-12-16) · F2 completa
-- **Bloque en curso / siguiente:** B3.1 — Modelo de ventas (F3)
+- **Último bloque cerrado:** B3.1 — Modelo de ventas (2026-12-16)
+- **Bloque en curso / siguiente:** B3.2 — Carrito
 - **Fecha de inicio del proyecto:** 2026-12-05
 
 ---
@@ -169,11 +169,11 @@
 ## F3 — Carrito y pedidos
 
 ### B3.1 — Modelo de ventas
-- [ ] T3.1.1 Proponer el modelo y la máquina de estados; obtener aprobación.
-- [ ] T3.1.2 Tablas y SPs con transiciones de estado validadas en la BD.
-- [ ] T3.1.3 Código de pedido legible y token de acceso (se guarda solo su hash).
-- [ ] T3.1.4 Preparar la pasarela: interfaz `IPaymentGateway` y tabla `sales.Payments`, sin implementación. ⚠️ A-014
-- [ ] T3.1.5 Pruebas de la máquina de estados y *checks*.
+- [x] T3.1.1 Proponer el modelo y la máquina de estados; obtener aprobación. ✅ 2026-12-16
+- [x] T3.1.2 Tablas y SPs con transiciones de estado validadas en la BD. ✅ 2026-12-16
+- [x] T3.1.3 Código de pedido legible y token de acceso (se guarda solo su hash). ✅ 2026-12-16
+- [x] T3.1.4 Preparar la pasarela: interfaz `IPaymentGateway` y tabla `sales.Payments`, sin implementación. ⚠️ A-014 ✅ 2026-12-16
+- [x] T3.1.5 Pruebas de la máquina de estados y *checks*. ✅ 2026-12-16
 
 ### B3.2 — Carrito
 - [ ] T3.2.1 Carrito de invitado (cookie anónima) y de usuario.
@@ -309,7 +309,7 @@
 
 ## F7 — Publicación ⚠️ A-001 ⚠️ A-007 ⚠️ A-011
 
-### B7.1 — Preparación de producción ⚠️ A-010 ☑️ A-012 ⚠️ A-017
+### B7.1 — Preparación de producción ⚠️ A-010 ☑️ A-012 ⚠️ A-017 ⚠️ A-020
 - [ ] T7.1.1 `appsettings.Production.json` sin secretos; secretos configurados en el hosting.
 - [ ] T7.1.2 Ruta de almacenamiento de archivos en el hosting.
 - [ ] T7.1.3 Scripts al día en la BD del hosting; `SchemaVersions` verificada.

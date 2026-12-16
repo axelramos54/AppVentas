@@ -1,4 +1,4 @@
-/* 03_datos_iniciales.sql · F0/B0.3 · 2026-12-06 · actualizado F2/B2.7 · 2026-12-16
+/* 03_datos_iniciales.sql · F0/B0.3 · 2026-12-06 · actualizado F3/B3.1 · 2026-12-16
    Datos iniciales: roles, permisos, tipos de acción y configuración.
    Se ejecuta también en producción. Re-ejecutable (MERGE / IF NOT EXISTS).
    Al final registra en dbo.SchemaVersions los incrementales que ya incluyen los consolidados 01–03. */
@@ -20,6 +20,7 @@ USING (VALUES
     (N'Orders.View',     N'Ver pedidos.',                                    N'Orders'),
     (N'Orders.Confirm',  N'Confirmar pagos de pedidos.',                     N'Orders'),
     (N'Orders.Deliver',  N'Enviar entregables y terminar pedidos.',          N'Orders'),
+    (N'Orders.Cancel',   N'Cancelar pedidos.',                               N'Orders'),
     (N'Users.Manage',    N'Administrar usuarios.',                           N'Users'),
     (N'Roles.Manage',    N'Administrar roles y permisos.',                   N'Users'),
     (N'Settings.Manage', N'Cambiar la configuración del sitio.',             N'Settings'),
@@ -86,12 +87,57 @@ USING (VALUES
     (N'Aside.Steps',          N'[{"strong":"Elige","text":"tus servicios y agrégalos al carrito."},{"strong":"Agenda tu pedido","text":"y recibe tu ticket."},{"strong":"Transfiere","text":"y recibe tus archivos, claves o enlaces."}]', N'Json', N'Aside', N'Pasos', N'Lista JSON de pasos: [{"strong":"…","text":"…"}].', 2),
     (N'Aside.SupportHours',   N'', N'Text', N'Aside', N'Horario de atención', N'Vacío = no se muestra.', 3),
     (N'Services.Title',       N'Servicios', N'Text', N'Servicios', N'Título', N'Encabezado de /servicios.', 1),
-    (N'Services.Description', N'Elige una categoría para explorar todo lo que tenemos.', N'Text', N'Servicios', N'Introducción', N'Una línea bajo el título.', 2)
+    (N'Services.Description', N'Elige una categoría para explorar todo lo que tenemos.', N'Text', N'Servicios', N'Introducción', N'Una línea bajo el título.', 2),
+    -- Datos para transferir (F3/B3.1, decisión 8A): marcadores; los reales se capturan en el servidor.
+    (N'Payment.TransferBank',         N'', N'Text', N'Pagos', N'Banco', N'Banco de la cuenta que recibe las transferencias.', 1),
+    (N'Payment.TransferBeneficiary',  N'', N'Text', N'Pagos', N'Titular', N'Nombre del titular de la cuenta.', 2),
+    (N'Payment.TransferClabe',        N'', N'Text', N'Pagos', N'CLABE', N'18 dígitos.', 3),
+    (N'Payment.TransferCard',         N'', N'Text', N'Pagos', N'Tarjeta (opcional)', N'Para depósitos en OXXO o transferencia a tarjeta. Vacío = no se muestra.', 4),
+    (N'Payment.TransferInstructions', N'Usa tu código de pedido como concepto o referencia de la transferencia.', N'Text', N'Pagos', N'Instrucciones', N'Se muestran en el ticket bajo los datos.', 5)
 ) AS s ([Key], Value, DataType, GroupName, Label, Description, SortOrder)
 ON t.[Key] = s.[Key]
 WHEN MATCHED THEN UPDATE SET DataType = s.DataType, GroupName = s.GroupName, Label = s.Label, Description = s.Description, SortOrder = s.SortOrder
 WHEN NOT MATCHED THEN INSERT ([Key], Value, DataType, GroupName, Label, Description, SortOrder)
                       VALUES (s.[Key], s.Value, s.DataType, s.GroupName, s.Label, s.Description, s.SortOrder);
+GO
+
+-- Estados del pedido y transiciones permitidas (F3/B3.1, decisión 1A).
+MERGE sales.OrderStatuses AS t
+USING (VALUES
+    (N'PendingPayment',  N'Pendiente de pago',    1, 0),
+    (N'ReceiptReceived', N'Comprobante recibido', 2, 0),
+    (N'Rejected',        N'Rechazada',            3, 0),
+    (N'ToFulfill',       N'Por realizar',         4, 0),
+    (N'Sent',            N'Enviada',              5, 0),
+    (N'Completed',       N'Terminada',            6, 1),
+    (N'Cancelled',       N'Cancelada',            7, 1)
+) AS s (Code, Name, SortOrder, IsFinal)
+ON t.Code = s.Code
+WHEN MATCHED THEN UPDATE SET Name = s.Name, SortOrder = s.SortOrder, IsFinal = s.IsFinal
+WHEN NOT MATCHED THEN INSERT (Code, Name, SortOrder, IsFinal) VALUES (s.Code, s.Name, s.SortOrder, s.IsFinal);
+GO
+
+-- Transiciones (decisión 1A). A «Comprobante recibido» solo se llega registrando un comprobante (usp_PaymentReceipts_Add).
+MERGE sales.OrderStatusTransitions AS t
+USING (VALUES
+    (N'PendingPayment',  N'ReceiptReceived', N'Orders.Confirm', 1, 0, N'Registrar comprobante'),
+    (N'PendingPayment',  N'ToFulfill',       N'Orders.Confirm', 1, 0, N'Confirmar pago'),
+    (N'PendingPayment',  N'Cancelled',       N'Orders.Cancel',  0, 1, N'Cancelar pedido'),
+    (N'ReceiptReceived', N'ToFulfill',       N'Orders.Confirm', 1, 0, N'Confirmar pago'),
+    (N'ReceiptReceived', N'Rejected',        N'Orders.Confirm', 0, 1, N'Rechazar comprobante'),
+    (N'ReceiptReceived', N'Cancelled',       N'Orders.Cancel',  0, 1, N'Cancelar pedido'),
+    (N'Rejected',        N'ReceiptReceived', N'Orders.Confirm', 1, 0, N'Registrar comprobante'),
+    (N'Rejected',        N'Cancelled',       N'Orders.Cancel',  0, 1, N'Cancelar pedido'),
+    (N'ToFulfill',       N'Sent',            N'Orders.Deliver', 0, 0, N'Marcar como enviada'),
+    (N'ToFulfill',       N'Cancelled',       N'Orders.Cancel',  0, 1, N'Cancelar pedido'),
+    (N'Sent',            N'Completed',       N'Orders.Deliver', 0, 0, N'Marcar como terminada'),
+    (N'Sent',            N'ToFulfill',       N'Orders.Deliver', 0, 1, N'Corregir entrega')
+) AS s (FromStatus, ToStatus, Permission, AllowSystem, RequiresComment, ActionLabel)
+ON t.FromStatus = s.FromStatus AND t.ToStatus = s.ToStatus
+WHEN MATCHED THEN UPDATE SET Permission = s.Permission, AllowSystem = s.AllowSystem, RequiresComment = s.RequiresComment, ActionLabel = s.ActionLabel
+WHEN NOT MATCHED THEN INSERT (FromStatus, ToStatus, Permission, AllowSystem, RequiresComment, ActionLabel)
+                      VALUES (s.FromStatus, s.ToStatus, s.Permission, s.AllowSystem, s.RequiresComment, s.ActionLabel)
+WHEN NOT MATCHED BY SOURCE THEN DELETE;
 GO
 
 /* ===== Registro de incrementales incluidos en los consolidados 01–03 (decisión B1.1) =====
@@ -106,7 +152,8 @@ USING (VALUES
     (N'2026-12-15_006_F2-B2.3_servicios', N'B2.3', N'Semilla de los textos de la página Servicios.'),
     (N'2026-12-16_007_F2-B2.6_promociones', N'B2.6', N'Promociones y paquetes (tablas, precio vigente y SPs).'),
     (N'2026-12-16_008_F2-B2.7_admin_catalogo', N'B2.7', N'Administración del catálogo (1): versión de fila, mover y activar.'),
-    (N'2026-12-16_009_F2-B2.7_admin_elementos_ofertas', N'B2.7', N'Administración del catálogo (2): elementos, promociones y paquetes.')
+    (N'2026-12-16_009_F2-B2.7_admin_elementos_ofertas', N'B2.7', N'Administración del catálogo (2): elementos, promociones y paquetes.'),
+    (N'2026-12-16_010_F3-B3.1_ventas', N'B3.1', N'Modelo de ventas: carritos, pedidos, estados, comprobantes, entregas y pagos.')
 ) AS s (Id, Block, Description)
 ON t.Id = s.Id
 WHEN NOT MATCHED THEN
