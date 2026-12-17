@@ -49,7 +49,7 @@ public class B1_5_AuthTests(TestDatabaseFixture db)
         var response = await NoRedirect(factory).GetAsync(url);
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.StartsWith("http://localhost/admin/entrar?returnUrl=", response.Headers.Location!.ToString());
+        Assert.StartsWith("http://localhost/cuenta/entrar?returnUrl=", response.Headers.Location!.ToString());
     }
 
     [Fact]
@@ -197,18 +197,18 @@ public class B1_5_AuthTests(TestDatabaseFixture db)
             var client = factory.CreateClient();
             var login = await AppFactory.LoginAsync(client, user.Phone, user.Password);
             var form = await login.Content.ReadAsStringAsync();
-            Assert.Equal("/admin/contrasena", login.RequestMessage!.RequestUri!.AbsolutePath);
+            Assert.Equal("/cuenta/contrasena", login.RequestMessage!.RequestUri!.AbsolutePath);
             Assert.Contains("data-av-password-required", form);
 
             var blocked = await client.GetAsync("/dev/bloque/B1.1");
-            Assert.Equal("/admin/contrasena", blocked.RequestMessage!.RequestUri!.AbsolutePath);
+            Assert.Equal("/cuenta/contrasena", blocked.RequestMessage!.RequestUri!.AbsolutePath);
             Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/dev/api/checks?bloque=B1.1")).StatusCode);
 
             // Contraseña común: se rechaza.
             var weak = await PostChangeAsync(client, form, user.Password, "1234567890");
             Assert.Contains("muy común", await weak.Content.ReadAsStringAsync());
 
-            var page = await client.GetStringAsync("/admin/contrasena");
+            var page = await client.GetStringAsync("/cuenta/contrasena");
             var changed = await PostChangeAsync(client, page, user.Password, "nueva frase segura 2026");
             Assert.Equal("/admin", changed.RequestMessage!.RequestUri!.AbsolutePath); // B1.6 (4A): con Admin.Access, a /admin
             Assert.Contains("Contraseña actualizada", await changed.Content.ReadAsStringAsync());
@@ -226,7 +226,7 @@ public class B1_5_AuthTests(TestDatabaseFixture db)
     }
 
     private static Task<HttpResponseMessage> PostChangeAsync(HttpClient client, string html, string current, string next) =>
-        client.PostAsync("/admin/contrasena", new FormUrlEncodedContent(new Dictionary<string, string>
+        client.PostAsync("/cuenta/contrasena", new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["__RequestVerificationToken"] = AppFactory.AntiforgeryToken(html),
             ["CurrentPassword"] = current,
@@ -247,12 +247,12 @@ public class B1_5_AuthTests(TestDatabaseFixture db)
 
             var mine = factory.CreateClient();
             await AppFactory.LoginAsync(mine, user.Phone, user.Password);
-            var page = await mine.GetStringAsync("/admin/contrasena");
+            var page = await mine.GetStringAsync("/cuenta/contrasena");
             await PostChangeAsync(mine, page, user.Password, "otra frase segura 2026");
 
             Assert.Contains("Hub de desarrollador", await mine.GetStringAsync("/dev")); // la sesión que cambió sigue
             var kicked = await other.GetAsync("/dev");
-            Assert.Equal("/admin/entrar", kicked.RequestMessage!.RequestUri!.AbsolutePath); // la otra se cerró
+            Assert.Equal("/cuenta/entrar", kicked.RequestMessage!.RequestUri!.AbsolutePath); // la otra se cerró
         }
         finally
         {
@@ -267,13 +267,13 @@ public class B1_5_AuthTests(TestDatabaseFixture db)
         var client = await factory.CreateDevClientAsync();
         var html = await client.GetStringAsync("/dev");
 
-        var response = await client.PostAsync("/admin/salir", new FormUrlEncodedContent(new Dictionary<string, string>
+        var response = await client.PostAsync("/cuenta/salir", new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["__RequestVerificationToken"] = AppFactory.AntiforgeryToken(html),
         }));
 
         Assert.Equal("/", response.RequestMessage!.RequestUri!.AbsolutePath);
-        Assert.Equal("/admin/entrar", (await client.GetAsync("/dev")).RequestMessage!.RequestUri!.AbsolutePath);
+        Assert.Equal("/cuenta/entrar", (await client.GetAsync("/dev")).RequestMessage!.RequestUri!.AbsolutePath);
     }
 
     [Fact]

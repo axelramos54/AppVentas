@@ -46,7 +46,7 @@ public partial class B2_7_CatalogAdminTests(TestDatabaseFixture db)
         var response = await factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }).GetAsync("/admin/catalogo");
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.StartsWith("/admin/entrar", response.Headers.Location?.PathAndQuery);
+        Assert.StartsWith("/cuenta/entrar", response.Headers.Location?.PathAndQuery);
     }
 
     [Fact]

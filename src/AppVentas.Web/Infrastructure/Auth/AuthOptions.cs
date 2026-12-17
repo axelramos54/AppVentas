@@ -14,6 +14,9 @@ public sealed class AuthOptions
     /// <summary>Duración de la sesión (deslizante, decisión 4A).</summary>
     public int SessionHours { get; set; } = 8;
 
+    /// <summary>Días que dura la sesión con «Recordarme» (B4.1, decisión 4A). Deslizante: se renueva al usar el sitio.</summary>
+    public int RememberMeDays { get; set; } = 30;
+
     /// <summary>Cada cuántos minutos se revalida la sesión contra la BD (decisión 7A). 0 = en cada petición.</summary>
     public int SessionValidationMinutes { get; set; } = 5;
 

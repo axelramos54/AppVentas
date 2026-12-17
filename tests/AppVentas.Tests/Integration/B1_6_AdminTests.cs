@@ -20,7 +20,7 @@ public partial class B1_6_AdminTests(TestDatabaseFixture db)
         var response = await factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }).GetAsync("/admin");
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.StartsWith("http://localhost/admin/entrar?returnUrl=%2Fadmin", response.Headers.Location!.ToString());
+        Assert.StartsWith("http://localhost/cuenta/entrar?returnUrl=%2Fadmin", response.Headers.Location!.ToString());
     }
 
     [Fact]

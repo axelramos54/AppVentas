@@ -74,9 +74,9 @@ public sealed partial class AppFactory : WebApplicationFactory<Program>
         await EnsureDevUserAsync(roles ?? [Roles.Developer]);
         var client = CreateClient();
         using var response = await LoginAsync(client, DevPhone, DevPassword);
-        // Con éxito, la redirección sale de /admin/entrar (B1.6: a /admin, /dev o el inicio según permisos);
+        // Con éxito, la redirección sale de /cuenta/entrar (B1.6: a /admin, /dev o el inicio según permisos);
         // con error, el formulario se vuelve a mostrar ahí mismo.
-        if (response.RequestMessage?.RequestUri?.AbsolutePath is null or "/admin/entrar")
+        if (response.RequestMessage?.RequestUri?.AbsolutePath is null or "/cuenta/entrar")
         {
             throw new InvalidOperationException($"No se pudo iniciar sesión con el usuario __dev__ ({(int)response.StatusCode}).");
         }
@@ -110,12 +110,12 @@ public sealed partial class AppFactory : WebApplicationFactory<Program>
         return client;
     }
 
-    /// <summary>Publica el formulario /admin/entrar (con token antiforgery). No sigue la redirección final.</summary>
+    /// <summary>Publica el formulario /cuenta/entrar (con token antiforgery). No sigue la redirección final.</summary>
     public static async Task<HttpResponseMessage> LoginAsync(HttpClient client, string phone, string password, string? returnUrl = null)
     {
-        var page = await client.GetStringAsync("/admin/entrar");
+        var page = await client.GetStringAsync("/cuenta/entrar");
         var token = TokenRegex().Match(page).Groups[1].Value;
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/admin/entrar")
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/cuenta/entrar")
         {
             Content = new FormUrlEncodedContent(new Dictionary<string, string>
             {

@@ -1,5 +1,6 @@
 @model AppVentas.Web.Models.ViewModels.PrivacyViewModel
-@* Aviso de privacidad (F3/B3.3, 7A; A-009): el texto lo proporciona el usuario en el ajuste Legal.PrivacyNotice. *@
+@* Aviso de privacidad (F3/B3.3, 7A; A-009): el texto lo captura el usuario en /admin/configuracion (ajuste Legal.PrivacyNotice).
+   B4.1: una línea que empieza con «## » es un subtítulo. *@
 
 <article class="av-legal">
     <h1>Aviso de privacidad</h1>
@@ -14,7 +15,14 @@
     {
         @foreach (var paragraph in Model.Paragraphs)
         {
-            <p>@paragraph</p>
+            if (paragraph.StartsWith("## ", StringComparison.Ordinal))
+            {
+                <h2>@paragraph[3..].Trim()</h2>
+            }
+            else
+            {
+                <p>@paragraph</p>
+            }
         }
     }
 </article>

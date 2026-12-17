@@ -1,0 +1,94 @@
+@model AdminSettingsViewModel
+@* Configuración (F4/B4.1, decisión 1A): Pagos, Legal y Soporte. Un solo formulario; si algo no es válido no se guarda nada
+   y cada error va junto a su campo. B5.3 suma los demás grupos. *@
+@{
+    ViewData["Title"] = "Configuración";
+}
+
+<div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+    <div>
+        <h1 class="h2 mb-1">Configuración</h1>
+        <p class="av-muted mb-0">Datos que ven tus clientes en el ticket y en el aviso de privacidad.</p>
+    </div>
+    <a class="btn btn-sm av-btn-secondary" href="/privacidad" target="_blank" rel="noopener">
+        <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Ver aviso de privacidad
+    </a>
+</div>
+
+<partial name="~/Views/Account/_FormErrors.cshtml" />
+
+@if (Model.Unavailable)
+{
+    <div class="av-empty">
+        <i class="bi bi-cloud-slash" aria-hidden="true"></i>
+        <p class="fw-semibold mb-1">No pudimos cargar la configuración</p>
+        <p class="av-muted mb-3">Revisa la conexión con la base de datos e intenta de nuevo.</p>
+        <a class="btn btn-primary" href="/admin/configuracion">Reintentar</a>
+    </div>
+}
+else
+{
+    @if (Model.ErrorCount > 0)
+    {
+        <div class="alert av-alert d-flex gap-2 align-items-start" role="alert" data-av-settings-errors>
+            <i class="bi bi-exclamation-circle av-form-error-icon" aria-hidden="true"></i>
+            <p class="mb-0">No se guardó nada: revisa @(Model.ErrorCount == 1 ? "el campo marcado" : $"los {Model.ErrorCount} campos marcados").</p>
+        </div>
+    }
+
+    <form method="post" action="/admin/configuracion" asp-antiforgery="true" novalidate class="av-admin-form" data-av-settings-form>
+        <div class="av-form-grid">
+            @foreach (var group in Model.Groups)
+            {
+                var sectionId = "sec-" + group.Name.ToLowerInvariant();
+                <section class="av-form-section @(group.Fields.Any(f => f.IsLong) ? "av-form-section--wide" : null)" aria-labelledby="@sectionId">
+                    <h2 id="@sectionId" class="h6 av-form-section-title"><i class="bi @group.Icon me-1" aria-hidden="true"></i> @group.Name</h2>
+                    <p class="av-muted small mb-3">@group.Intro</p>
+                    @foreach (var f in group.Fields)
+                    {
+                        var described = $"{f.Id}-help {f.Id}-error";
+                        <div class="mb-3">
+                            <label class="form-label" for="@f.Id">@f.Label</label>
+                            @if (f.IsLong)
+                            {
+                                <textarea class="form-control av-settings-long @(f.Error is null ? null : "input-validation-error")" id="@f.Id" name="s[@f.Key]" rows="16"
+                                          maxlength="@f.MaxLength" aria-describedby="@described" aria-invalid="@(f.Error is null ? "false" : "true")" data-av-counter>@f.Value</textarea>
+                            }
+                            else if (f.IsMultiLine)
+                            {
+                                <textarea class="form-control @(f.Error is null ? null : "input-validation-error")" id="@f.Id" name="s[@f.Key]" rows="3"
+                                          maxlength="@f.MaxLength" aria-describedby="@described" aria-invalid="@(f.Error is null ? "false" : "true")">@f.Value</textarea>
+                            }
+                            else
+                            {
+                                <input class="form-control @(f.Error is null ? null : "input-validation-error")" id="@f.Id" name="s[@f.Key]" value="@f.Value"
+                                       maxlength="@f.MaxLength" autocomplete="off" aria-describedby="@described" aria-invalid="@(f.Error is null ? "false" : "true")"
+                                       inputmode="@(f.Key is "Payment.TransferClabe" or "Payment.TransferCard" or "Support.WhatsApp" ? "numeric" : null)" />
+                            }
+                            <p class="form-text av-muted mb-0" id="@f.Id-help">
+                                @f.Description
+                                @if (f.IsLong)
+                                {
+                                    <span class="d-block" data-av-counter-for="@f.Id">Máximo @f.MaxLength.ToString("N0") caracteres.</span>
+                                }
+                                @if (f.UpdatedAt is { } updated)
+                                {
+                                    <span class="d-block">Actualizado el @TicketViewModel.LocalText(updated)</span>
+                                }
+                            </p>
+                            <span class="av-field-error" id="@f.Id-error">@f.Error</span>
+                        </div>
+                    }
+                </section>
+            }
+        </div>
+
+        <div class="av-form-actions">
+            <button type="submit" class="btn btn-primary">Guardar cambios</button>
+        </div>
+    </form>
+}
+
+@section Scripts {
+    <script type="module" src="~/js/admin-settings.js" asp-append-version="true"></script>
+}

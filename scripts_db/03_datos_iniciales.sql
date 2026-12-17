@@ -1,4 +1,4 @@
-/* 03_datos_iniciales.sql · F0/B0.3 · 2026-12-06 · actualizado F3/B3.6 · 2026-12-16
+/* 03_datos_iniciales.sql · F0/B0.3 · 2026-12-06 · actualizado F4/B4.1 · 2026-12-16
    Datos iniciales: roles, permisos, tipos de acción y configuración.
    Se ejecuta también en producción. Re-ejecutable (MERGE / IF NOT EXISTS).
    Al final registra en dbo.SchemaVersions los incrementales que ya incluyen los consolidados 01–03. */
@@ -16,7 +16,7 @@ GO
    Al agregar un incremental nuevo, actualiza aquí su Id en 01, 02 y 03 (lo comprueba B3_3_ScriptGuardTests). */
 IF OBJECT_ID(N'dbo.SchemaVersions', N'U') IS NOT NULL   -- anidado: en una BD nueva la tabla aún no existe
 BEGIN
-    IF EXISTS (SELECT 1 FROM dbo.SchemaVersions) AND NOT EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE Id = N'2026-12-16_015_F3-B3.6_entrega_cliente')
+    IF EXISTS (SELECT 1 FROM dbo.SchemaVersions) AND NOT EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE Id = N'2026-12-16_016_F4-B4.1_registro_clientes')
     BEGIN
         RAISERROR(N'Esta base de datos está en una versión anterior y los consolidados no la actualizan. No se ejecutó nada de este script; los errores que aparezcan después son solo de compilación. Aplica en orden los incrementales de scripts_db/historial/ que falten en dbo.SchemaVersions.', 16, 1);
         SET NOEXEC ON;
@@ -51,7 +51,7 @@ MERGE auth.Roles AS t
 USING (VALUES
     (N'Developer',     N'Desarrollador', N'Todos los permisos, incluido /dev.'),
     (N'Administrator', N'Administrador', N'Todos los permisos excepto /dev.'),
-    (N'Customer',      N'Cliente',       N'Cuenta de cliente (permisos en F4).')
+    (N'Customer',      N'Cliente',       N'Cuenta de cliente: se crea al registrarse en el sitio (B4.1).')
 ) AS s (Code, Name, Description)
 ON t.Code = s.Code
 WHEN NOT MATCHED THEN INSERT (Code, Name, Description, IsSystem) VALUES (s.Code, s.Name, s.Description, 1);
@@ -161,7 +161,7 @@ GO
 MERGE dbo.SiteSettings AS t
 USING (VALUES
     (N'Payment.ReceiptInstructions', N'', N'Text', N'Pagos', N'Envío del comprobante', N'Cómo enviar el comprobante (p. ej., «Envíalo al WhatsApp 55… con tu código»). Vacío = texto general.', 6),
-    (N'Legal.PrivacyNotice',         N'', N'Text', N'Legal', N'Aviso de privacidad', N'Texto de /privacidad (un párrafo por línea). Vacío = «Aviso de privacidad en preparación».', 1),
+    (N'Legal.PrivacyNotice',         N'', N'Text', N'Legal', N'Aviso de privacidad', N'Texto de /privacidad: un párrafo por línea; una línea que empieza con «## » es un subtítulo. Vacío = «Aviso de privacidad en preparación».', 1),
     (N'Support.WhatsApp',            N'', N'Text', N'Soporte', N'WhatsApp de soporte', N'Número de WhatsApp (10 dígitos) para «¿Algo no funciona?» en el ticket. Vacío = no se muestra.', 1)   -- B3.6 (6A)
 ) AS s ([Key], Value, DataType, GroupName, Label, Description, SortOrder)
 ON t.[Key] = s.[Key]
@@ -189,7 +189,8 @@ USING (VALUES
     (N'2026-12-16_012_F3-B3.3_agendar', N'B3.3', N'Agendar pedido: vaciar lo pedido del carrito, pedidos recientes, comprobante y aviso de privacidad.'),
     (N'2026-12-16_013_F3-B3.4_pedidos_admin', N'B3.4', N'Gestión de pedidos (admin): listado por pestañas, datos del detalle y nota al confirmar sin comprobante.'),
     (N'2026-12-16_014_F3-B3.5_avisos_tiempo_real', N'B3.5', N'Notificaciones en tiempo real: datos del aviso y contador «Por atender».'),
-    (N'2026-12-16_015_F3-B3.6_entrega_cliente', N'B3.6', N'Entrega al cliente: peso y vencimiento de archivos, actividad del cliente y WhatsApp de soporte.')
+    (N'2026-12-16_015_F3-B3.6_entrega_cliente', N'B3.6', N'Entrega al cliente: peso y vencimiento de archivos, actividad del cliente y WhatsApp de soporte.'),
+    (N'2026-12-16_016_F4-B4.1_registro_clientes', N'B4.1', N'Registro de clientes: nombre, aceptación del aviso de privacidad y alta con el rol Cliente.')
 ) AS s (Id, Block, Description)
 ON t.Id = s.Id
 WHEN NOT MATCHED THEN
@@ -201,7 +202,7 @@ SET NOEXEC OFF;
 GO
 IF OBJECT_ID(N'dbo.SchemaVersions', N'U') IS NOT NULL
 BEGIN
-    IF EXISTS (SELECT 1 FROM dbo.SchemaVersions) AND NOT EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE Id = N'2026-12-16_015_F3-B3.6_entrega_cliente')
+    IF EXISTS (SELECT 1 FROM dbo.SchemaVersions) AND NOT EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE Id = N'2026-12-16_016_F4-B4.1_registro_clientes')
         RAISERROR(N'No se aplicó nada: la base de datos está en una versión anterior. Aplica primero los incrementales que falten de scripts_db/historial/.', 16, 1);
 END
 GO

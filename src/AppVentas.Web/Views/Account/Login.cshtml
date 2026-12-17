@@ -1,17 +1,20 @@
 @model AppVentas.Web.Models.ViewModels.LoginViewModel
-@* Inicio de sesión de administración (F1/B1.5). Provisional: el público llega en B4.1. *@
+@* Inicio de sesión (F1/B1.5; público y único desde F4/B4.1, decisión 2A): clientes y equipo entran aquí.
+   «Recordarme» (4A) viene marcado: 30 días deslizantes. Sin marcar, la sesión termina al cerrar el navegador. *@
 @{
     ViewData["Title"] = "Iniciar sesión";
     ViewData["HideAside"] = true;
+    var registerUrl = string.IsNullOrEmpty(Model.ReturnUrl) ? "/cuenta/registro" : $"/cuenta/registro?returnUrl={Uri.EscapeDataString(Model.ReturnUrl)}";
 }
 
 <section class="av-auth" aria-labelledby="titulo-entrar">
-    <p class="av-eyebrow mb-2">Administración</p>
-    <h1 id="titulo-entrar" class="h2 mb-4">Inicia sesión</h1>
+    <p class="av-eyebrow mb-2">Tu cuenta</p>
+    <h1 id="titulo-entrar" class="h2 mb-2">Inicia sesión</h1>
+    <p class="av-muted mb-4">Entra con tu teléfono para ver tus pedidos más rápido.</p>
 
     <partial name="_FormErrors" />
 
-    <form method="post" action="/admin/entrar" asp-antiforgery="true" novalidate data-av-login-form>
+    <form method="post" action="/cuenta/entrar" asp-antiforgery="true" novalidate data-av-login-form>
         <input type="hidden" asp-for="ReturnUrl" />
 
         <div class="mb-3">
@@ -20,14 +23,29 @@
             <span asp-validation-for="Phone" id="phone-error"></span>
         </div>
 
-        <div class="mb-4">
+        <div class="mb-3">
             <label class="form-label" asp-for="Password"></label>
-            <input class="form-control" asp-for="Password" autocomplete="current-password" aria-describedby="password-error" />
+            <div class="av-password" data-av-password>
+                <input class="form-control" asp-for="Password" autocomplete="current-password" aria-describedby="password-error" />
+                <button type="button" class="av-password-toggle" data-av-password-toggle aria-label="Mostrar contraseña" aria-pressed="false">
+                    <i class="bi bi-eye" aria-hidden="true"></i>
+                </button>
+            </div>
             <span asp-validation-for="Password" id="password-error"></span>
+        </div>
+
+        <div class="form-check mb-4">
+            <input class="form-check-input" asp-for="RememberMe" />
+            <label class="form-check-label" asp-for="RememberMe"></label>
         </div>
 
         <button type="submit" class="btn btn-primary w-100">Iniciar sesión</button>
     </form>
 
-    <p class="av-muted small mt-4 mb-0">¿Olvidaste tu contraseña? Pide a un administrador que la restablezca.</p>
+    <p class="text-center mt-4 mb-2">¿No tienes cuenta? <a href="@registerUrl">Crea una</a></p>
+    <p class="av-muted small text-center mb-0">¿Olvidaste tu contraseña? Escríbenos y te ayudamos a recuperarla.</p>
 </section>
+
+@section Scripts {
+    <script type="module" src="~/js/account.js" asp-append-version="true"></script>
+}

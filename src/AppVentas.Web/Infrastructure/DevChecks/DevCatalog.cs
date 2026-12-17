@@ -34,7 +34,7 @@ public static class DevCatalog
             B("B1.2", "Hub de desarrollador /dev", L("Índice /dev", "/dev"), L("JSON de todos los checks", "/dev/api/checks")),
             B("B1.3", "Logs y manejo de errores", L("Visor de errores", "/dev/errores"), L("Página 404", "/no-existe"), L("Página 500 (vista directa)", "/error/500"), L("JSON de checks", "/dev/api/checks?bloque=B1.3")),
             B("B1.4", "Sistema de diseño y layout", L("Sistema de diseño", "/dev/diseno"), L("Inicio con el layout", "/"), L("Página 404", "/no-existe"), L("JSON de checks", "/dev/api/checks?bloque=B1.4")),
-            B("B1.5", "Autenticación, roles y permisos", L("Iniciar sesión", "/admin/entrar"), L("Cambiar contraseña", "/admin/contrasena"), L("JSON de checks", "/dev/api/checks?bloque=B1.5")),
+            B("B1.5", "Autenticación, roles y permisos", L("Iniciar sesión", "/cuenta/entrar"), L("Cambiar contraseña", "/cuenta/contrasena"), L("JSON de checks", "/dev/api/checks?bloque=B1.5")),
             B("B1.6", "Área de administración (base)", L("Panel de administración", "/admin"), L("JSON de checks", "/dev/api/checks?bloque=B1.6")),
             B("B1.7", "Publicación de prueba en MonsterASP (opcional)"),
         ]),
@@ -59,7 +59,7 @@ public static class DevCatalog
         ]),
         new("F4", "Cuenta de usuario",
         [
-            B("B4.1", "Registro e inicio de sesión de clientes"),
+            B("B4.1", "Registro e inicio de sesión de clientes", L("Crear cuenta", "/cuenta/registro"), L("Iniciar sesión", "/cuenta/entrar"), L("Configuración", "/admin/configuracion"), L("Aviso de privacidad", "/privacidad"), L("JSON de checks", "/dev/api/checks?bloque=B4.1")),
             B("B4.2", "Perfil"),
             B("B4.3", "Historial de compras"),
             B("B4.4", "Vincular pedidos de invitado"),

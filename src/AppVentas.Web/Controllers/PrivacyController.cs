@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace AppVentas.Web.Controllers;
 
-/// <summary>/privacidad (F3/B3.3, 7A; A-009): texto configurable que proporciona el usuario. Claude Code no redacta textos legales.</summary>
+/// <summary>/privacidad (F3/B3.3, 7A; A-009): texto configurable en /admin/configuracion (B4.1). El usuario lo revisa y lo aprueba.</summary>
 [Route("privacidad")]
 public sealed class PrivacyController(ISiteSettingsService settings) : Controller
 {

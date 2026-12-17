@@ -1,10 +1,42 @@
 @using AppVentas.Web.Infrastructure.Auth
-@* Sesión en la barra (F1/B1.5): botón Salir con el teléfono enmascarado. Sin sesión, no muestra nada (el acceso público llega en B4.1). *@
+@* Cuenta en la barra (F1/B1.5; pública desde F4/B4.1).
+   Sin sesión: «Entrar» (vuelve a la página actual). Con sesión: menú con el nombre (o el teléfono enmascarado),
+   Administración si tiene Admin.Access, cambiar contraseña y Salir. «Mi perfil» y «Mis pedidos» llegan en B4.2 y B4.3. *@
+@{
+    var path = Context.Request.Path.Value ?? "/";
+    var here = path.StartsWith("/cuenta/", StringComparison.OrdinalIgnoreCase) ? "/" : path + Context.Request.QueryString;
+}
 @if (User.Identity?.IsAuthenticated == true && AuthClaims.UserIdOf(User) is not null)
 {
-    <form method="post" action="/admin/salir" asp-antiforgery="true" class="d-inline" data-av-account>
-        <button type="submit" class="av-btn-icon" aria-label="Salir (@PhoneNumber.Mask(User.Identity.Name))" title="Salir">
-            <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+    var name = AuthClaims.DisplayNameOf(User);
+    var masked = PhoneNumber.Mask(User.Identity.Name);
+    <div class="dropdown" data-av-account>
+        <button class="av-btn-icon" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Tu cuenta (@(name ?? masked))" title="Tu cuenta">
+            <i class="bi bi-person-circle" aria-hidden="true"></i>
         </button>
-    </form>
+        <div class="dropdown-menu dropdown-menu-end av-account-menu">
+            <div class="px-3 pt-1 pb-2">
+                @if (name is not null)
+                {
+                    <p class="fw-semibold mb-0">Hola, @name</p>
+                }
+                <p class="av-muted small mb-0">@masked</p>
+            </div>
+            <div class="dropdown-divider"></div>
+            @if (User.HasClaim(AuthClaims.Permission, Permissions.Admin.Access))
+            {
+                <a class="dropdown-item d-flex align-items-center gap-2" href="/admin"><i class="bi bi-speedometer2" aria-hidden="true"></i> Administración</a>
+            }
+            <a class="dropdown-item d-flex align-items-center gap-2" href="/cuenta/contrasena"><i class="bi bi-key" aria-hidden="true"></i> Cambiar contraseña</a>
+            <form method="post" action="/cuenta/salir" asp-antiforgery="true">
+                <button type="submit" class="dropdown-item d-flex align-items-center gap-2"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Salir</button>
+            </form>
+        </div>
+    </div>
+}
+else
+{
+    <a class="av-btn-icon" href="/cuenta/entrar?returnUrl=@Uri.EscapeDataString(here)" aria-label="Iniciar sesión" title="Iniciar sesión" data-av-signin>
+        <i class="bi bi-person" aria-hidden="true"></i>
+    </a>
 }

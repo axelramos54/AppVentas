@@ -1,0 +1,73 @@
+@model AppVentas.Web.Models.ViewModels.RegisterViewModel
+@* Registro de clientes (F4/B4.1): nombre, teléfono, correo opcional (sin repetirse), contraseña con indicador de fortaleza
+   y aceptación del aviso de privacidad. Comprar no exige cuenta: el texto lo dice. Los pedidos de invitado
+   no se vinculan solos (A-008, decisión 5): se agregan en B4.4. *@
+@{
+    ViewData["Title"] = "Crear cuenta";
+    ViewData["HideAside"] = true;
+    var loginUrl = string.IsNullOrEmpty(Model.ReturnUrl) ? "/cuenta/entrar" : $"/cuenta/entrar?returnUrl={Uri.EscapeDataString(Model.ReturnUrl)}";
+}
+
+<section class="av-auth" aria-labelledby="titulo-registro">
+    <p class="av-eyebrow mb-2">Tu cuenta</p>
+    <h1 id="titulo-registro" class="h2 mb-2">Crea tu cuenta</h1>
+    <p class="av-muted mb-4">Guarda tus datos y consulta tus pedidos en un solo lugar. Para comprar no necesitas cuenta.</p>
+
+    <partial name="_FormErrors" />
+
+    <form method="post" action="/cuenta/registro" asp-antiforgery="true" novalidate data-av-register-form>
+        <input type="hidden" asp-for="ReturnUrl" />
+
+        <div class="mb-3">
+            <label class="form-label" asp-for="FullName"></label>
+            <input class="form-control" asp-for="FullName" autocomplete="name" maxlength="100" aria-describedby="name-error" />
+            <span asp-validation-for="FullName" id="name-error"></span>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" asp-for="Phone"></label>
+            <input class="form-control" asp-for="Phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="10 dígitos" aria-describedby="phone-help phone-error" />
+            <div class="form-text av-muted" id="phone-help">Con él inicias sesión y te avisamos de tus pedidos.</div>
+            <span asp-validation-for="Phone" id="phone-error"></span>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" asp-for="Email"></label>
+            <input class="form-control" asp-for="Email" type="email" inputmode="email" autocomplete="email" maxlength="256" aria-describedby="email-error" />
+            <span asp-validation-for="Email" id="email-error"></span>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" asp-for="Password"></label>
+            <div class="av-password" data-av-password>
+                <input class="form-control" asp-for="Password" autocomplete="new-password" aria-describedby="password-help password-strength password-error"
+                       data-av-strength-input data-min-length="@Model.MinPasswordLength" />
+                <button type="button" class="av-password-toggle" data-av-password-toggle aria-label="Mostrar contraseña" aria-pressed="false">
+                    <i class="bi bi-eye" aria-hidden="true"></i>
+                </button>
+            </div>
+            <div class="av-strength" data-av-strength data-level="0" aria-hidden="true">
+                <span></span><span></span><span></span><span></span>
+            </div>
+            <div class="form-text av-muted" id="password-help">Al menos @Model.MinPasswordLength caracteres. Una frase fácil de recordar funciona bien.</div>
+            <div class="form-text av-strength-label" id="password-strength" aria-live="polite" data-av-strength-label></div>
+            <span asp-validation-for="Password" id="password-error"></span>
+        </div>
+
+        <div class="form-check mb-1">
+            <input class="form-check-input" asp-for="AcceptsPrivacy" aria-describedby="privacy-error" />
+            <label class="form-check-label" asp-for="AcceptsPrivacy">
+                He leído y acepto el <a href="/privacidad" target="_blank" rel="noopener">aviso de privacidad</a>
+            </label>
+        </div>
+        <span asp-validation-for="AcceptsPrivacy" id="privacy-error" class="d-block mb-4"></span>
+
+        <button type="submit" class="btn btn-primary w-100 mt-3">Crear cuenta</button>
+    </form>
+
+    <p class="text-center mt-4 mb-0">¿Ya tienes cuenta? <a href="@loginUrl">Inicia sesión</a></p>
+</section>
+
+@section Scripts {
+    <script type="module" src="~/js/account.js" asp-append-version="true"></script>
+}

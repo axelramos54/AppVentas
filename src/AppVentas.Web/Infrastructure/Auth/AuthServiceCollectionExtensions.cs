@@ -35,7 +35,7 @@ public static class AuthServiceCollectionExtensions
                 // §1.8: Secure fuera de local. En Development se permite http (perfil http y el check que se llama a sí mismo).
                 options.Cookie.SecurePolicy = environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
                 options.SlidingExpiration = true;
-                options.LoginPath = "/admin/entrar";
+                options.LoginPath = Controllers.AccountController.LoginPath; // B4.1 (2A): un solo inicio de sesión
                 options.LogoutPath = MustChangePasswordMiddleware.LogoutPath;
                 options.ReturnUrlParameter = "returnUrl";
                 options.EventsType = typeof(SessionValidator);

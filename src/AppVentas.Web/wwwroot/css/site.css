@@ -979,6 +979,40 @@ a.av-category-card:focus-visible { outline: 2px solid var(--av-coral-soft); outl
     padding-block: var(--av-sp-6);
 }
 
+/* B4.1: mostrar/ocultar contraseña (el botón es interactivo: hover y foco coral) e indicador de fortaleza (informativo: fríos). */
+.av-password { position: relative; }
+.av-password .form-control { padding-right: calc(var(--av-touch) + var(--av-sp-1)); }
+.av-password-toggle {
+    position: absolute;
+    inset-block: 0;
+    right: 0;
+    width: var(--av-touch);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    background: transparent;
+    color: var(--av-text-2);
+    border-radius: var(--av-r-sm);
+    transition: color var(--av-dur-fast) var(--av-ease-out);
+}
+.av-password-toggle:hover { color: var(--av-coral-hover); }
+.av-password-toggle:focus-visible { outline: 2px solid var(--av-coral-soft); outline-offset: -2px; }
+
+.av-strength { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--av-sp-1); margin-top: var(--av-sp-2); }
+.av-strength span {
+    height: 4px;
+    border-radius: var(--av-r-pill);
+    background: var(--av-border);
+    transition: background-color var(--av-dur-base) var(--av-ease-out);
+}
+.av-strength[data-level="1"] span:nth-child(-n+1),
+.av-strength[data-level="2"] span:nth-child(-n+2),
+.av-strength[data-level="3"] span:nth-child(-n+3),
+.av-strength[data-level="4"] span { background: var(--av-cold); }
+.av-strength-label { color: var(--av-text-2); min-height: 1.25em; }
+.av-strength-label:empty { min-height: 0; margin: 0; }
+
 .av-form-error-icon {
     color: var(--av-coral);
     margin-top: 2px;
@@ -1421,6 +1455,7 @@ a.av-category-card:focus-visible { outline: 2px solid var(--av-coral-soft); outl
 
 .av-legal { max-width: 720px; padding-block: var(--av-sp-5) var(--av-sp-8); }
 .av-legal h1 { font-size: var(--av-fs-h2); margin-bottom: var(--av-sp-5); }
+.av-legal h2 { font-size: var(--av-fs-h3); margin-top: var(--av-sp-6); margin-bottom: var(--av-sp-3); } /* B4.1: subtítulos «## » */
 
 /* ===== B3.3 · Ticket impreso: solo el contenido, en blanco y negro legible ===== */
 @media print {

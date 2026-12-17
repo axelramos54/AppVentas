@@ -5,8 +5,8 @@ namespace AppVentas.Web.Infrastructure.Auth;
 /// </summary>
 public sealed class MustChangePasswordMiddleware(RequestDelegate next)
 {
-    public const string ChangePasswordPath = "/admin/contrasena";
-    public const string LogoutPath = "/admin/salir";
+    public const string ChangePasswordPath = Controllers.AccountController.ChangePasswordPath; // B4.1: /cuenta/contrasena
+    public const string LogoutPath = Controllers.AccountController.LogoutPath;
 
     public Task InvokeAsync(HttpContext context)
     {
@@ -15,7 +15,7 @@ public sealed class MustChangePasswordMiddleware(RequestDelegate next)
         if (!guarded
             || path.StartsWithSegments(ChangePasswordPath)
             || path.StartsWithSegments(LogoutPath)
-            || path.StartsWithSegments("/admin/entrar")
+            || path.StartsWithSegments("/admin/entrar") // redirige a /cuenta/entrar
             || !context.User.HasClaim(AuthClaims.MustChangePassword, "1"))
         {
             return next(context);

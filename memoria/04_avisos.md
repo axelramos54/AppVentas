@@ -94,6 +94,7 @@
 - **Acción requerida:** el **usuario** proporciona el texto.
 - **Nota (2026-12-16, B3.3):** ya existe `/privacidad` con el texto configurable `Legal.PrivacyNotice` (vacío = «Aviso de privacidad en preparación») y la nota breve bajo el formulario de agendar (decisión 7A). Sigue abierto hasta que el usuario capture el texto; se revisa en B4.1.
 - **Nota (2026-12-16, cierre de F3):** por decisión del usuario, la captura de ajustes (`Legal.PrivacyNotice`, `Payment.*` y `Support.WhatsApp`) se hace dentro de B4.1.
+- **Nota (2026-12-16, B4.1):** el usuario pidió a Claude Code **sugerir** un texto. Se dejó un borrador en `documentos/aviso_privacidad_borrador.txt`: sigue los elementos del aviso integral de la LFPDPPP, tiene datos entre corchetes que el usuario llena y **no es asesoría legal**. El usuario lo revisa (de preferencia con un profesional) y lo captura en `/admin/configuracion`, que admite subtítulos con «## ». El registro guarda cuándo aceptó cada cliente (`auth.Users.PrivacyAcceptedAt`). Sigue abierto hasta que el usuario capture el texto final; el check «Ajustes capturados» de `/dev/bloque/B4.1` avisa mientras esté vacío.
 
 ### A-010 · Scripts en la base de datos del hosting
 - **Estado:** Abierto
@@ -144,6 +145,7 @@
 - **Nota (2026-12-16, B3.3, incidente):** el usuario corrió el consolidado `02` sobre la BD del hosting (que está en 007) y salieron errores `Invalid column name 'RowVer'`: los consolidados crean una BD desde cero, no actualizan una existente. Los procedimientos que sí compilaron quedaron en su versión nueva. **Arreglo:** aplicar en orden 008–012 (verificado en una copia 001–007: queda igual que una BD nueva). Desde B3.3 los consolidados `01`–`03` traen una **protección de versión**: en una BD con versiones anteriores avisan y no ejecutan nada.
 - **Nota (2026-12-16, B3.6):** al hosting le faltan **008 a 015** (en ese orden). La forma recomendada de ponerlo al día: `herramientas/aplicar-incrementales.ps1 -Servidor <servidor> -Base db85479 -Usuario <usuario> -SoloRevisar` para ver qué falta, y sin `-SoloRevisar` para aplicarlo. Las BD locales `AppVentas` y `AppVentas_Test` están en 015 y se compararon: misma estructura y mismo código.
 - **Nota (2026-12-16, cierre de F3):** el usuario revisó el hosting con `aplicar-incrementales.ps1 -SoloRevisar`: tiene las **15 versiones (001–015), al día**. El aviso sigue abierto como regla: cada incremental nuevo se aplica en el hosting con esa herramienta.
+- **Nota (2026-12-16, B4.1):** se suma `2026-12-16_016_F4-B4.1_registro_clientes.sql`. Al hosting le falta **016**; se aplica con `aplicar-incrementales.ps1` (local y pruebas ya están en 016).
 
 ### A-018 · Editor de temas (paletas por temporada o promoción)
 - **Estado:** Abierto

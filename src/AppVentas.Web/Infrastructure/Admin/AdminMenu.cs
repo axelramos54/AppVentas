@@ -39,7 +39,7 @@ public static class AdminMenu
         new("pedidos", "Pedidos", "bi-receipt", Permissions.Orders.View, "/admin/pedidos", null, "Pedidos, comprobantes y entregas."),
         new("usuarios", "Usuarios", "bi-people", Permissions.Users.Manage, null, "F5", "Cuentas de clientes y administradores."),
         new("roles", "Roles", "bi-shield-lock", Permissions.Users.ManageRoles, null, "F5", "Roles y sus permisos: qué puede hacer cada uno."),
-        new("configuracion", "Configuración", "bi-sliders", Permissions.Settings.Manage, null, "F5", "Datos del sitio, pagos y herramientas."),
+        new("configuracion", "Configuración", "bi-sliders", Permissions.Settings.Manage, "/admin/configuracion", null, "Datos para transferir, aviso de privacidad y soporte (B4.1); lo demás en B5.3."),
         new("logs", "Logs", "bi-journal-text", Permissions.Logs.View, null, "F5", "Errores y eventos importantes."),
         new("estadisticas", "Estadísticas", "bi-bar-chart", Permissions.Stats.View, null, "F5", "Ventas, visitas y pedidos."),
         new(DeveloperKey, "Desarrollador", "bi-code-slash", Permissions.Dev.Access, "/dev", null, "Hub /dev con los checks de cada bloque.", AdminMenuGroup.Tools),

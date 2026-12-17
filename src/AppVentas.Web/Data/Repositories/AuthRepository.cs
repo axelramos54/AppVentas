@@ -20,6 +20,9 @@ public interface IAuthRepository
     Task<Result<int>> CountRealUsersAsync(CancellationToken ct);
     Task<Result<int>> DeleteDevUserAsync(int userId, CancellationToken ct);
     Task<Result<IReadOnlyList<PermissionDto>>> GetAllPermissionsAsync(CancellationToken ct);
+
+    /// <summary>Registro público con el rol Cliente (B4.1). 50004 si el teléfono o el correo ya existen.</summary>
+    Task<Result<int>> RegisterCustomerAsync(string phone, string fullName, string? email, string passwordHash, CancellationToken ct);
 }
 
 public sealed class AuthRepository(ISqlConnectionFactory connectionFactory)
@@ -79,4 +82,8 @@ public sealed class AuthRepository(ISqlConnectionFactory connectionFactory)
 
     public Task<Result<IReadOnlyList<PermissionDto>>> GetAllPermissionsAsync(CancellationToken ct) =>
         QueryAsync<PermissionDto>("auth.usp_Permissions_GetAll", null, ct);
+
+    public Task<Result<int>> RegisterCustomerAsync(string phone, string fullName, string? email, string passwordHash, CancellationToken ct) =>
+        QuerySingleOrDefaultAsync<int>("auth.usp_Users_Register",
+            new { Phone = phone, FullName = fullName, Email = email, PasswordHash = passwordHash }, ct);
 }

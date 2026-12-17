@@ -335,7 +335,7 @@ public partial class B3_4_OrdersAdminTests(TestDatabaseFixture db)
         using var garbage = await client.GetAsync("/admin/pedidos/no-es-un-codigo");
 
         Assert.Equal(HttpStatusCode.Redirect, anon.StatusCode);
-        Assert.StartsWith("/admin/entrar", anon.Headers.Location?.PathAndQuery ?? anon.Headers.Location?.OriginalString);
+        Assert.StartsWith("/cuenta/entrar", anon.Headers.Location?.PathAndQuery ?? anon.Headers.Location?.OriginalString);
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, garbage.StatusCode);
     }

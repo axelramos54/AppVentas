@@ -116,7 +116,8 @@ public sealed class SiteSettingsService(
         var result = await repository.SetValueAsync(key, value, userId, ct);
         if (result.IsFailure) return result;
         cache.Remove(CacheKey);
-        await events.LogAsync(SettingChangedEvent, "SiteSetting", key, $"Ajuste «{key}» actualizado.", new { key, value }, userId, ct);
+        // B4.1: sin el valor (puede ser la CLABE o la tarjeta, §1.8, o un texto largo): solo la clave y su longitud.
+        await events.LogAsync(SettingChangedEvent, "SiteSetting", key, $"Ajuste «{key}» actualizado.", new { key, length = value?.Length ?? 0 }, userId, ct);
         return Result.Success();
     }
 }

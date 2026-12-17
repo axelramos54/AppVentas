@@ -1,4 +1,4 @@
-/* 02_procedimientos.sql · F0/B0.3 · 2026-12-06 · actualizado F3/B3.6 · 2026-12-16
+/* 02_procedimientos.sql · F0/B0.3 · 2026-12-06 · actualizado F4/B4.1 · 2026-12-16
    Estado consolidado más reciente de todos los procedimientos almacenados y funciones.
    Re-ejecutable: CREATE OR ALTER PROCEDURE. */
 
@@ -15,7 +15,7 @@ GO
    Al agregar un incremental nuevo, actualiza aquí su Id en 01, 02 y 03 (lo comprueba B3_3_ScriptGuardTests). */
 IF OBJECT_ID(N'dbo.SchemaVersions', N'U') IS NOT NULL   -- anidado: en una BD nueva la tabla aún no existe
 BEGIN
-    IF EXISTS (SELECT 1 FROM dbo.SchemaVersions) AND NOT EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE Id = N'2026-12-16_015_F3-B3.6_entrega_cliente')
+    IF EXISTS (SELECT 1 FROM dbo.SchemaVersions) AND NOT EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE Id = N'2026-12-16_016_F4-B4.1_registro_clientes')
     BEGIN
         RAISERROR(N'Esta base de datos está en una versión anterior y los consolidados no la actualizan. No se ejecutó nada de este script; los errores que aparezcan después son solo de compilación. Aplica en orden los incrementales de scripts_db/historial/ que falten en dbo.SchemaVersions.', 16, 1);
         SET NOEXEC ON;
@@ -317,15 +317,15 @@ BEGIN
 END
 GO
 
-/* auth.usp_Users_GetSessionState · F1/B1.5 · 2026-12-09
-   Estado para revalidar una sesión (cada N minutos). Sin fila si el usuario ya no existe. */
+/* auth.usp_Users_GetSessionState · F1/B1.5 · actualizado F4/B4.1 · 2026-12-16
+   Estado mínimo para revalidar la sesión; B4.1 agrega FullName para el menú de la cuenta. */
 CREATE OR ALTER PROCEDURE auth.usp_Users_GetSessionState
     @UserId INT
 AS
 BEGIN
     SET NOCOUNT ON;
 
-    SELECT Id, Phone, SecurityStamp, IsActive, LockoutEnd, MustChangePassword
+    SELECT Id, Phone, SecurityStamp, IsActive, LockoutEnd, MustChangePassword, FullName
     FROM auth.Users
     WHERE Id = @UserId;
 END
@@ -399,6 +399,46 @@ BEGIN
 
         INSERT INTO auth.UserRoles (UserId, RoleId)
         SELECT @Id, r.Id FROM auth.Roles r JOIN @Roles x ON x.Code = r.Code;
+    COMMIT TRANSACTION;
+
+    SELECT @Id;
+END
+GO
+
+/* auth.usp_Users_Register · F4/B4.1 · 2026-12-16
+   Registro público: crea la cuenta con el rol Cliente y la fecha de aceptación del aviso de privacidad.
+   Teléfono o correo repetidos → 50004 (el mensaje dice cuál, para marcar el campo). Devuelve el Id. */
+CREATE OR ALTER PROCEDURE auth.usp_Users_Register
+    @Phone        NVARCHAR(16),
+    @FullName     NVARCHAR(100),
+    @Email        NVARCHAR(256) = NULL,
+    @PasswordHash NVARCHAR(512)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    SET @FullName = NULLIF(LTRIM(RTRIM(@FullName)), N'');
+    SET @Email    = NULLIF(LTRIM(RTRIM(@Email)), N'');
+    IF @FullName IS NULL
+        THROW 50002, N'Escribe tu nombre.', 1;
+
+    IF EXISTS (SELECT 1 FROM auth.Users WHERE Phone = @Phone)
+        THROW 50004, N'Ya existe una cuenta con ese teléfono.', 1;
+    IF @Email IS NOT NULL AND EXISTS (SELECT 1 FROM auth.Users WHERE Email = @Email)
+        THROW 50004, N'Ya existe una cuenta con ese correo.', 1;
+
+    DECLARE @RoleId INT = (SELECT Id FROM auth.Roles WHERE Code = N'Customer');
+    IF @RoleId IS NULL
+        THROW 50001, N'No existe el rol Cliente.', 1;
+
+    DECLARE @Id INT;
+    BEGIN TRANSACTION;
+        INSERT INTO auth.Users (Phone, Email, FullName, PasswordHash, MustChangePassword, PrivacyAcceptedAt)
+        VALUES (@Phone, @Email, @FullName, @PasswordHash, 0, SYSUTCDATETIME());
+        SET @Id = SCOPE_IDENTITY();
+
+        INSERT INTO auth.UserRoles (UserId, RoleId) VALUES (@Id, @RoleId);
     COMMIT TRANSACTION;
 
     SELECT @Id;
@@ -2800,7 +2840,7 @@ SET NOEXEC OFF;
 GO
 IF OBJECT_ID(N'dbo.SchemaVersions', N'U') IS NOT NULL
 BEGIN
-    IF EXISTS (SELECT 1 FROM dbo.SchemaVersions) AND NOT EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE Id = N'2026-12-16_015_F3-B3.6_entrega_cliente')
+    IF EXISTS (SELECT 1 FROM dbo.SchemaVersions) AND NOT EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE Id = N'2026-12-16_016_F4-B4.1_registro_clientes')
         RAISERROR(N'No se aplicó nada: la base de datos está en una versión anterior. Aplica primero los incrementales que falten de scripts_db/historial/.', 16, 1);
 END
 GO

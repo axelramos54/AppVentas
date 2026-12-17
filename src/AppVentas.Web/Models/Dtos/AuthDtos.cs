@@ -30,6 +30,9 @@ public sealed class SessionStateDto
     public bool IsActive { get; init; }
     public DateTime? LockoutEnd { get; init; }
     public bool MustChangePassword { get; init; }
+
+    /// <summary>Nombre del cliente (B4.1). Null en cuentas creadas antes o por el sistema.</summary>
+    public string? FullName { get; init; }
 }
 
 public sealed class RoleDto
