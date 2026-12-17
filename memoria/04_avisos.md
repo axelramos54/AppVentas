@@ -50,6 +50,7 @@
 - **Revisar en:** B1.7 y B7.2.
 - **Acción requerida:** Claude Code muestra en `/dev` el transporte usado; el usuario lo verifica en producción.
 - **Avance (2026-12-16, B3.5):** `/dev/bloque/B3.5` ya muestra el transporte negociado y tiene el botón «Enviar aviso de prueba». En local se negocia **WebSockets**; si el hosting no los admite, el cliente pasa solo a ServerSentEvents o LongPolling (probado con LongPolling en las pruebas automáticas). Falta verlo en MonsterASP: abrir esa página en producción y anotar aquí el transporte.
+- **Nota (2026-12-16, cierre de F3):** el usuario envió el aviso de prueba desde `/dev/bloque/B3.5` y llegó (dos avisos recibidos). Falta anotar aquí qué transporte se negoció en producción (la línea «Transporte» de esa página) para cerrarlo.
 
 ### A-005 · Costos y requisitos de WhatsApp
 - **Estado:** Abierto
@@ -92,6 +93,7 @@
 - **Revisar en:** B4.1.
 - **Acción requerida:** el **usuario** proporciona el texto.
 - **Nota (2026-12-16, B3.3):** ya existe `/privacidad` con el texto configurable `Legal.PrivacyNotice` (vacío = «Aviso de privacidad en preparación») y la nota breve bajo el formulario de agendar (decisión 7A). Sigue abierto hasta que el usuario capture el texto; se revisa en B4.1.
+- **Nota (2026-12-16, cierre de F3):** por decisión del usuario, la captura de ajustes (`Legal.PrivacyNotice`, `Payment.*` y `Support.WhatsApp`) se hace dentro de B4.1.
 
 ### A-010 · Scripts en la base de datos del hosting
 - **Estado:** Abierto
@@ -141,6 +143,7 @@
 - **Nota (2026-12-16, B3.3):** se suma `2026-12-16_012_F3-B3.3_agendar.sql`. Faltan 008, 009, 010, 011 y 012, en ese orden.
 - **Nota (2026-12-16, B3.3, incidente):** el usuario corrió el consolidado `02` sobre la BD del hosting (que está en 007) y salieron errores `Invalid column name 'RowVer'`: los consolidados crean una BD desde cero, no actualizan una existente. Los procedimientos que sí compilaron quedaron en su versión nueva. **Arreglo:** aplicar en orden 008–012 (verificado en una copia 001–007: queda igual que una BD nueva). Desde B3.3 los consolidados `01`–`03` traen una **protección de versión**: en una BD con versiones anteriores avisan y no ejecutan nada.
 - **Nota (2026-12-16, B3.6):** al hosting le faltan **008 a 015** (en ese orden). La forma recomendada de ponerlo al día: `herramientas/aplicar-incrementales.ps1 -Servidor <servidor> -Base db85479 -Usuario <usuario> -SoloRevisar` para ver qué falta, y sin `-SoloRevisar` para aplicarlo. Las BD locales `AppVentas` y `AppVentas_Test` están en 015 y se compararon: misma estructura y mismo código.
+- **Nota (2026-12-16, cierre de F3):** el usuario revisó el hosting con `aplicar-incrementales.ps1 -SoloRevisar`: tiene las **15 versiones (001–015), al día**. El aviso sigue abierto como regla: cada incremental nuevo se aplica en el hosting con esa herramienta.
 
 ### A-018 · Editor de temas (paletas por temporada o promoción)
 - **Estado:** Abierto
@@ -158,6 +161,7 @@
 - **Revisar en:** B7.1 (ruta de almacenamiento) y en cada publicación.
 - **Acción requerida:** Claude Code verifica en B7.1 que la publicación no borre `almacen/`; el **usuario** respalda la carpeta del hosting.
 - **Nota (2026-12-16, B3.6):** nueva herramienta `herramientas/respaldar-llaves.ps1`: guarda `almacen/llaves` en un `.zip` con fecha en `Documentos\AppVentas-respaldos` (se niega a guardarlo dentro del repositorio) y explica cómo restaurarlo. En B3.6, si las llaves faltan, el cliente ve «No se pudo mostrar esta clave. Escríbenos y te ayudamos» en vez de un error. Sigue abierto: el **usuario** respalda las llaves locales con la herramienta y las del hosting por FTP; B7.1 verifica que publicar no borre `almacen/`.
+- **Nota (2026-12-16, cierre de F3):** el usuario confirmó que las llaves ya están respaldadas. Sigue abierto para B7.1 (que publicar no borre `almacen/`) y para repetir el respaldo si se generan llaves nuevas.
 
 ---
 

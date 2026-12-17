@@ -12,7 +12,7 @@
 ## Estado actual
 
 - **Último bloque cerrado:** B3.6 — Entrega al cliente (2026-12-16) · cierra F3
-- **Bloque en curso / siguiente:** B4.1 — Registro e inicio de sesión de clientes (F4) · se retoma en un chat nuevo
+- **Bloque en curso / siguiente:** B4.1 — Registro e inicio de sesión de clientes (F4) · se retoma en un chat nuevo · incluye la captura de ajustes `Legal.PrivacyNotice`, `Payment.*` y `Support.WhatsApp` (decisión del usuario, 2026-12-16)
 - **Fecha de inicio del proyecto:** 2026-12-05
 
 ---

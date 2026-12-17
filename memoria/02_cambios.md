@@ -1556,3 +1556,13 @@
 - **BD:** script 015 (local y pruebas).
 - **Pruebas:** 609/609; *checks* de B3.6 3/3 en Ok.
 - **Commit:** `[F3/B3.6] Entrega al cliente`
+
+### 2026-12-16 19:00 · F3 · Etiqueta de fase y estado del hosting
+- **Qué:**
+  - con aprobación del usuario se creó y subió la etiqueta anotada `fase-3` en `fd0a734` (`[F3/B3.6]`): «Fase 3 — Carrito y pedidos (B3.1–B3.6)»;
+  - el usuario revisó el hosting con `herramientas/aplicar-incrementales.ps1 -SoloRevisar`: 15 versiones, al día (A-017);
+  - confirmó que las llaves están respaldadas (A-020);
+  - envió el aviso de prueba de `/dev/bloque/B3.5` y llegó; falta anotar el transporte (A-003);
+  - decidió hacer la captura de ajustes (`Legal.PrivacyNotice`, `Payment.*`, `Support.WhatsApp`) dentro de B4.1 (A-009).
+- **Archivos:** `memoria/04_avisos.md`, `memoria/03_pasos.md`, `memoria/02_cambios.md`.
+- **Commit:** `[F3] Etiqueta de fase y estado del hosting`
