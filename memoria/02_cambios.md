@@ -1476,3 +1476,83 @@
 - **BD:** —
 - **Pruebas:** 574/574; checks de B3.5 2/2 en Ok.
 - **Commit:** `[F3/B3.5] Notificaciones en tiempo real`
+
+### 2026-12-16 22:30 · F3 · B3.6 · Decisión
+- **Qué:** el usuario eligió para B3.6 (Entrega al cliente):
+  1. **1.a:** los entregables se ven en el ticket solo con el pedido «Enviada» o «Terminada»; antes aparece «Estamos preparando tus entregas».
+  2. **2.a:** «Descargar» genera un enlace firmado que vence en 5 minutos; el archivo nunca tiene una dirección fija.
+  3. **3.c con el funcionamiento de la a:**
+     - descargas ilimitadas y registradas mientras el archivo exista; si el pedido se cancela, se cortan;
+     - los archivos subidos se borran pasados 30 días (hasta 50 MB y 5 archivos por pedido) o 15 días (más de 50 MB o más de 5 archivos), contados desde que el pedido pasó a «Enviada» (o a «Cancelada», si nunca se envió);
+     - los límites van en configuración (`DeliveryRetention`); las claves y los enlaces no se borran;
+     - la limpieza la hace la app al arrancar y cada 6 horas, porque el plan gratuito no tiene tareas programadas, y registra cada archivo borrado;
+     - el cliente ve «Disponible hasta…» y, al vencer, «Ya no está disponible» con WhatsApp; el administrador ve «Archivo vencido» y, si el pedido sigue «Enviada», puede volver a subirlo con «Corregir entrega». Regla aprobada.
+  4. **4.a:** claves ocultas con «Mostrar» y «Copiar»; cada vez que se muestran queda registrado; al imprimir no salen.
+  5. **5.a:** el administrador ve en el detalle las descargas y las claves mostradas por el cliente (línea de tiempo y contador por entrega).
+  6. **6.a:** «¿Algo no funciona? Escríbenos por WhatsApp» con el código ya escrito, si hay número de contacto capturado.
+  7. **7.a:** nada extra; el administrador marca «Terminada».
+- **Archivos:** —
+- **Commit:** `[F3/B3.6] Entrega al cliente`
+
+### 2026-12-16 18:05 · F3 · B3.6 · Entrega al cliente
+- **Qué:** sección «Tus entregables» del ticket y retención de archivos, según las decisiones 1A, 2A, 3C (regla aprobada), 4A, 5A, 6A y 7A.
+  - **Ticket:**
+    - con «Por realizar» dice «Estamos preparando tus entregas»; con «Enviada» o «Terminada» muestra una fila por elemento (los componentes de un paquete, cada uno);
+    - **archivo:** «Descargar» manda el token del ticket en un formulario POST con antifalsificación (nunca en la dirección); el servidor responde con un enlace firmado de 5 minutos (`/pedido/descarga/{firma}`, Data Protection con límite de tiempo). Al abrirlo se vuelve a leer el pedido (cancelado o corregido = no descarga) y se sirve como adjunto con `nosniff`, `no-store` y CSP `sandbox`;
+    - **clave:** oculta, con «Mostrar» y «Copiar» (POST con antifalsificación, respuesta JSON `no-store`); al imprimir aparece «Consulta tu clave en el sitio»;
+    - **enlace:** «Abrir» (`noopener noreferrer`) y «Copiar»;
+    - «Disponible hasta…», «Ya no está disponible» y «¿Algo no funciona? Escríbenos por WhatsApp» con el código del pedido (ajuste `Support.WhatsApp`; si está vacío, no se muestra).
+  - **Registro y límites:** nuevos eventos `Sales.DeliveryDownloaded`, `Sales.DeliveryKeyShown` y `Sales.DeliveryFileExpired`, sin el valor de la clave; límite «deliveries» de 30 por minuto por IP en las tres rutas.
+  - **Retención (3C):**
+    - 30 días hasta 50 MB y 5 archivos por pedido, 15 si pasa de alguno, contados desde el **último** paso a «Enviada» o «Cancelada» (detalle interno: si se corrige y se reenvía, el archivo nuevo tiene su plazo completo);
+    - `DeliveryFileCleanupService` corre al arrancar (60 s) y cada 6 h: marca `FileExpiredAt`, borra el archivo y lo registra. Configurable en `DeliveryRetention` (`appsettings.json`); apagado en las pruebas;
+    - las claves y los enlaces no se borran.
+  - **Panel (5A):** por entrega, «Descargado por el cliente N veces» o «Mostrada al cliente N veces», «disponible hasta…» o «Archivo vencido el …» y el peso del archivo; la línea de tiempo incluye las acciones del cliente y los borrados; el encabezado de entregas resume el plazo.
+  - **BD — script 015:**
+    - `sales.Deliveries.SizeBytes` y `FileExpiredAt`;
+    - `usp_Deliveries_Save` (`@SizeBytes`, quita la marca de vencido) y `usp_Orders_GetDetail` (devuelve las columnas nuevas), actualizados;
+    - nuevos `usp_Deliveries_GetFileCandidates`, `usp_Deliveries_MarkFileExpired` y `usp_Orders_GetCustomerActivity`;
+    - ajuste `Support.WhatsApp`.
+  - **/dev/bloque/B3.6:** 3 *checks*: plazo de los archivos (solo lee, limpieza en seco), rutas protegidas (solo lee) y recorrido del cliente (escribe, protegido por DevWriteGuard).
+  - **Verificación:**
+    - 35 pruebas nuevas; suite completa 609/609;
+    - en el navegador, pedido de invitado → pago → tres entregas → «Enviada» → «Mostrar» clave y descarga de 2.4 MB → el panel muestra el uso → archivo vencido simulado; en claro y oscuro, móvil y escritorio.
+- **Archivos:**
+  - **nuevos:** `scripts_db/historial/2026-12-16_015_F3-B3.6_entrega_cliente.sql`, `Infrastructure/Sales/{CustomerDeliveryService,DeliveryRetention,DeliveryFileCleanup}.cs`, `Infrastructure/DevChecks/B3_6_CustomerDeliveryChecks.cs`, `Views/Ticket/DownloadUnavailable.cshtml`, `wwwroot/js/ticket-deliveries.js`, `tests/.../B3_6_CustomerDeliveryTests.cs` y `B3_6_CustomerDeliveryUnitTests.cs`;
+  - **modificados:** consolidados 01–03, `TicketController`, `Ticket/Index.cshtml`, `OrdersAdmin/Detail.cshtml`, `AdminOrderViewModels`, `CheckoutViewModels`, `SalesRepository`, `SalesDtos`, `OrderService`, `OrderAdminService`, `SalesServiceCollectionExtensions`, `SiteSettingsService`, `DevCatalog`, `site.css`, `site.js` (`window.av.copy`), `appsettings.json` y `appsettings.Test.json`.
+- **Pendiente para el usuario:**
+  - aplicar el script 015 en el hosting después del 014;
+  - capturar `Support.WhatsApp` si quiere el enlace de soporte;
+  - A-020 (respaldo de `almacen/llaves`) sigue abierto.
+- **Observación:** `B2_7_CatalogAdminItemsOffersTests.Paquetes_CrearMoverYConflicto` falló una vez en la suite completa y pasó en las 4 corridas siguientes (intermitente, sin relación con B3.6).
+- **Commit:** `[F3/B3.6] Entrega al cliente`
+
+### 2026-12-16 18:40 · F3 · B3.6 · Revisión de BD, pendientes y avisos antes del cierre
+- **Qué:** a petición del usuario, antes de cerrar B3.6 se revisaron la BD, los pendientes y los avisos.
+  - **BD:**
+    - `AppVentas` y `AppVentas_Test` tienen las 15 versiones (001–015);
+    - se comparó la estructura (tablas, columnas, índices, *checks*), los datos del sistema (ajustes, permisos, roles, estados y transiciones) y el código de todos los SP: son iguales. Solo cambian comentarios de encabezado, por cómo se separa cada lote;
+    - además, aplicar 001–015 a una BD vacía con la nueva herramienta da exactamente lo mismo que los consolidados.
+  - **Pendientes de Pasos:** antes de B4.1 solo queda B1.7 (publicación de prueba), omitido por decisión del usuario el 2026-12-15.
+  - **Prueba intermitente de B2.7:** `Paquetes_CrearMoverYConflicto` falló una vez y no se reprodujo en 8 corridas de B2.7, B3.4 y B3.6 (992 pruebas). El primer guardado sí funcionó (el orden se comprobó); el segundo no mostró el conflicto por una causa que no quedó registrada. Se agregó un diagnóstico al *assert* (estado, dirección final, título, aviso y errores de la página) para identificarla si vuelve a pasar. El procedimiento `usp_Bundles_Save` se revisó y es correcto.
+  - **Avisos:**
+    - **A-010 y A-017:** nueva `herramientas/aplicar-incrementales.ps1`. Al hosting le faltan 008–015.
+    - **A-020:** nueva `herramientas/respaldar-llaves.ps1` (no guarda dentro del repositorio).
+    - **A-001:** nota sobre la limpieza dentro de la app.
+    - Los demás avisos abiertos dependen del usuario (A-002, A-003, A-005, A-009, A-014), del hosting o de bloques futuros (A-006, A-008, A-011, A-018); A-007 y A-015 son reglas permanentes. No hay nada más que se pueda resolver ahora.
+- **Archivos:** `herramientas/aplicar-incrementales.ps1` y `herramientas/respaldar-llaves.ps1` (nuevos), `tests/.../B2_7_CatalogAdminItemsOffersTests.cs`, `memoria/04_avisos.md`, `CLAUDE.md` (comandos frecuentes).
+- **Pruebas:** 609/609.
+- **Commit:** `[F3/B3.6] Entrega al cliente`
+
+### 2026-12-16 18:45 · F3 · B3.6 · Cierre
+- **Qué:** el usuario pidió cerrar B3.6 tras la revisión y continuar con B4.1 en un chat nuevo. T3.6.1–T3.6.3 marcadas en Pasos; «Estado actual» → B4.1 (Registro e inicio de sesión de clientes). Con B3.6 se completa F3.
+- **Pendientes que siguen (usuario):**
+  - aplicar en el hosting 008–015 con `herramientas/aplicar-incrementales.ps1` (A-017);
+  - ver en producción el transporte de `/dev/bloque/B3.5` (A-003);
+  - capturar `Payment.*`, `Legal.PrivacyNotice` (A-009, se revisa en B4.1) y `Support.WhatsApp`;
+  - respaldar `almacen/llaves` (A-020);
+  - decidir la etiqueta `fase-3`.
+- **Archivos:** `memoria/03_pasos.md`, `memoria/02_cambios.md`.
+- **BD:** script 015 (local y pruebas).
+- **Pruebas:** 609/609; *checks* de B3.6 3/3 en Ok.
+- **Commit:** `[F3/B3.6] Entrega al cliente`

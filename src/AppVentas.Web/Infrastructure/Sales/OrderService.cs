@@ -18,6 +18,9 @@ public static class SalesEvents
     public const string DeliverySaved = "Sales.DeliverySaved";
     public const string AccessTokenRegenerated = "Sales.AccessTokenRegenerated";
     public const string CartMergeFailed = "Sales.CartMergeFailed";   // B3.2
+    public const string DeliveryDownloaded = "Sales.DeliveryDownloaded";   // B3.6: el cliente descargó un archivo
+    public const string DeliveryKeyShown = "Sales.DeliveryKeyShown";       // B3.6: el cliente mostró una clave (nunca el valor)
+    public const string DeliveryFileExpired = "Sales.DeliveryFileExpired"; // B3.6: archivo borrado por vencimiento (regla 3C)
 }
 
 /// <summary>Pedidos: creación con código y token, consulta del ticket, máquina de estados, comprobantes y entregas. F3/B3.1.</summary>
@@ -35,7 +38,7 @@ public interface IOrderService
     Task<Result<OrderDetail?>> GetAsync(int orderId, CancellationToken ct);
     Task<Result<string>> ChangeStatusAsync(int orderId, string toStatus, string? comment, int? userId, string source, byte[]? rowVersion, CancellationToken ct);
     Task<Result<int>> AddReceiptAsync(int orderId, ReceiptInput receipt, int? userId, CancellationToken ct);
-    Task<Result<int>> SaveDeliveryAsync(int orderItemId, string deliveryType, string value, string? fileName, int? userId, CancellationToken ct);
+    Task<Result<int>> SaveDeliveryAsync(int orderItemId, string deliveryType, string value, string? fileName, int? userId, CancellationToken ct, long? sizeBytes = null);
 
     /// <summary>Valor visible de una entrega (la clave descifrada). Null si no se puede descifrar.</summary>
     string? ReadDeliveryValue(Models.Dtos.DeliveryDto delivery);
@@ -134,7 +137,7 @@ public sealed class OrderService(
         return added;
     }
 
-    public async Task<Result<int>> SaveDeliveryAsync(int orderItemId, string deliveryType, string value, string? fileName, int? userId, CancellationToken ct)
+    public async Task<Result<int>> SaveDeliveryAsync(int orderItemId, string deliveryType, string value, string? fileName, int? userId, CancellationToken ct, long? sizeBytes = null)
     {
         if (!SalesCodes.DeliveryTypes.Contains(deliveryType)) return Invalid<int>("Tipo de entrega no válido.");
         var text = value?.Trim() ?? "";
@@ -144,7 +147,7 @@ public sealed class OrderService(
 
         var isKey = deliveryType == "Key";
         var stored = isKey ? protector.Protect(text) : text;
-        var saved = await repository.SaveDeliveryAsync(orderItemId, deliveryType, stored, isKey, fileName, userId, ct);
+        var saved = await repository.SaveDeliveryAsync(orderItemId, deliveryType, stored, isKey, fileName, userId, ct, sizeBytes);
         if (saved.IsFailure) return Result<int>.Failure(saved.Code, saved.Detail ?? saved.Message, saved.Detail);
         await events.LogAsync(SalesEvents.DeliverySaved, "OrderItem", orderItemId.ToString(CultureInfo.InvariantCulture), "Entrega registrada.",
             new { deliveryType }, userId, ct);

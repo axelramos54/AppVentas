@@ -11,8 +11,8 @@
 
 ## Estado actual
 
-- **Último bloque cerrado:** B3.5 — Notificaciones en tiempo real (2026-12-16)
-- **Bloque en curso / siguiente:** B3.6 — Entrega al cliente
+- **Último bloque cerrado:** B3.6 — Entrega al cliente (2026-12-16) · cierra F3
+- **Bloque en curso / siguiente:** B4.1 — Registro e inicio de sesión de clientes (F4) · se retoma en un chat nuevo
 - **Fecha de inicio del proyecto:** 2026-12-05
 
 ---
@@ -205,9 +205,9 @@
 - [x] T3.5.4 Mostrar en `/dev` el transporte usado (WebSockets / SSE / long polling). ✅ 2026-12-16
 
 ### B3.6 — Entrega al cliente
-- [ ] T3.6.1 Entregables visibles en el ticket cuando el pedido está Enviado o Terminado.
-- [ ] T3.6.2 Descarga protegida de archivos; claves y enlaces con botón para copiar.
-- [ ] T3.6.3 Pruebas y *checks*.
+- [x] T3.6.1 Entregables visibles en el ticket cuando el pedido está Enviado o Terminado. ✅ 2026-12-16
+- [x] T3.6.2 Descarga protegida de archivos; claves y enlaces con botón para copiar. ✅ 2026-12-16
+- [x] T3.6.3 Pruebas y *checks*. ✅ 2026-12-16
 
 ---
 

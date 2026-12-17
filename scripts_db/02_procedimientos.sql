@@ -1,4 +1,4 @@
-/* 02_procedimientos.sql · F0/B0.3 · 2026-12-06 · actualizado F3/B3.5 · 2026-12-16
+/* 02_procedimientos.sql · F0/B0.3 · 2026-12-06 · actualizado F3/B3.6 · 2026-12-16
    Estado consolidado más reciente de todos los procedimientos almacenados y funciones.
    Re-ejecutable: CREATE OR ALTER PROCEDURE. */
 
@@ -15,7 +15,7 @@ GO
    Al agregar un incremental nuevo, actualiza aquí su Id en 01, 02 y 03 (lo comprueba B3_3_ScriptGuardTests). */
 IF OBJECT_ID(N'dbo.SchemaVersions', N'U') IS NOT NULL   -- anidado: en una BD nueva la tabla aún no existe
 BEGIN
-    IF EXISTS (SELECT 1 FROM dbo.SchemaVersions) AND NOT EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE Id = N'2026-12-16_014_F3-B3.5_avisos_tiempo_real')
+    IF EXISTS (SELECT 1 FROM dbo.SchemaVersions) AND NOT EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE Id = N'2026-12-16_015_F3-B3.6_entrega_cliente')
     BEGIN
         RAISERROR(N'Esta base de datos está en una versión anterior y los consolidados no la actualizan. No se ejecutó nada de este script; los errores que aparezcan después son solo de compilación. Aplica en orden los incrementales de scripts_db/historial/ que falten en dbo.SchemaVersions.', 16, 1);
         SET NOEXEC ON;
@@ -1975,9 +1975,10 @@ BEGIN
 END
 GO
 
-/* sales.usp_Orders_GetDetail · F3/B3.1 · 2026-12-16
+/* sales.usp_Orders_GetDetail · F3/B3.1 · actualizado F3/B3.6 · 2026-12-16
    Un pedido con todo lo suyo (cinco resultados: pedido, líneas, línea de tiempo, comprobantes y entregas).
-   Por @Id (admin) o por @Code + @AccessTokenHash (ticket del cliente). Si no coincide no devuelve filas: la app responde 404. */
+   Por @Id (admin) o por @Code + @AccessTokenHash (ticket del cliente). Si no coincide no devuelve filas: la app responde 404.
+   B3.6: las entregas traen el peso del archivo y cuándo se borró por vencimiento. */
 CREATE OR ALTER PROCEDURE sales.usp_Orders_GetDetail
     @Id              INT = NULL,
     @Code            NVARCHAR(12) = NULL,
@@ -2005,7 +2006,7 @@ BEGIN
     SELECT Id, FilePath, OriginalName, ContentType, SizeBytes, Source, Status, ReviewComment, CreatedAt, CreatedBy, ReviewedAt, ReviewedBy
     FROM sales.PaymentReceipts WHERE OrderId = @OrderId ORDER BY Id;
 
-    SELECT d.Id, d.OrderItemId, d.DeliveryType, d.Value, d.IsProtected, d.FileName, d.CreatedAt, d.UpdatedAt
+    SELECT d.Id, d.OrderItemId, d.DeliveryType, d.Value, d.IsProtected, d.FileName, d.SizeBytes, d.FileExpiredAt, d.CreatedAt, d.UpdatedAt
     FROM sales.Deliveries d JOIN sales.OrderItems i ON i.Id = d.OrderItemId
     WHERE i.OrderId = @OrderId ORDER BY i.SortOrder, d.Id;
 END
@@ -2130,16 +2131,17 @@ BEGIN
 END
 GO
 
-/* sales.usp_Deliveries_Save · F3/B3.1 · 2026-12-16
-   Guarda (o reemplaza) la entrega de una línea de elemento mientras el pedido está «Por realizar» (si no, 50003).
-   Una clave debe llegar cifrada (@IsProtected = 1). Devuelve el Id. */
+/* sales.usp_Deliveries_Save · F3/B3.1 · actualizado F3/B3.6 · 2026-12-16
+   Registra o reemplaza la entrega de una línea (solo con el pedido «Por realizar»). @SizeBytes = peso del archivo subido;
+   al guardar se quita la marca de vencido (B3.6: el administrador vuelve a subir un archivo que ya se borró). */
 CREATE OR ALTER PROCEDURE sales.usp_Deliveries_Save
     @OrderItemId  INT,
     @DeliveryType NVARCHAR(10),
     @Value        NVARCHAR(2000),
     @IsProtected  BIT,
     @FileName     NVARCHAR(200) = NULL,
-    @UserId       INT = NULL
+    @UserId       INT = NULL,
+    @SizeBytes    BIGINT = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -2147,6 +2149,7 @@ BEGIN
     IF @DeliveryType NOT IN (N'File', N'Key', N'Link') OR NULLIF(LTRIM(RTRIM(@Value)), N'') IS NULL THROW 50002, N'Entrega no válida.', 1;
     IF @DeliveryType = N'Key' AND @IsProtected = 0 THROW 50002, N'Una clave no se guarda sin cifrar.', 1;
     IF @DeliveryType = N'Link' AND @Value NOT LIKE N'https://%' AND @Value NOT LIKE N'http://%' THROW 50002, N'El enlace debe empezar con https://.', 1;
+    SET @SizeBytes = CASE WHEN @DeliveryType = N'File' AND @SizeBytes >= 0 THEN @SizeBytes END;
 
     BEGIN TRANSACTION;
     DECLARE @Status NVARCHAR(20), @IsItem BIT;
@@ -2159,11 +2162,12 @@ BEGIN
 
     DECLARE @Now DATETIME2(3) = SYSUTCDATETIME();
     UPDATE sales.Deliveries
-    SET DeliveryType = @DeliveryType, Value = @Value, IsProtected = @IsProtected, FileName = @FileName, UpdatedAt = @Now, UpdatedBy = @UserId
+    SET DeliveryType = @DeliveryType, Value = @Value, IsProtected = @IsProtected, FileName = @FileName,
+        SizeBytes = @SizeBytes, FileExpiredAt = NULL, UpdatedAt = @Now, UpdatedBy = @UserId
     WHERE OrderItemId = @OrderItemId;
     IF @@ROWCOUNT = 0
-        INSERT INTO sales.Deliveries (OrderItemId, DeliveryType, Value, IsProtected, FileName, CreatedAt, CreatedBy)
-        VALUES (@OrderItemId, @DeliveryType, @Value, @IsProtected, @FileName, @Now, @UserId);
+        INSERT INTO sales.Deliveries (OrderItemId, DeliveryType, Value, IsProtected, FileName, SizeBytes, CreatedAt, CreatedBy)
+        VALUES (@OrderItemId, @DeliveryType, @Value, @IsProtected, @FileName, @SizeBytes, @Now, @UserId);
     UPDATE sales.Orders SET UpdatedAt = @Now, UpdatedBy = @UserId
     WHERE Id = (SELECT OrderId FROM sales.OrderItems WHERE Id = @OrderItemId);
     COMMIT TRANSACTION;
@@ -2732,12 +2736,71 @@ BEGIN
 END
 GO
 
+/* ===== sales: entrega al cliente (F3/B3.6) ===== */
+
+/* sales.usp_Deliveries_GetFileCandidates · F3/B3.6 · 2026-12-16
+   Archivos subidos que siguen en disco, de pedidos que ya pasaron a «Enviada» o «Cancelada» (BaseAt = la última vez: si se corrige y se reenvía, el plazo empieza de nuevo).
+   Con el peso total y la cantidad de archivos del pedido, para que la app decida 30 o 15 días (regla 3C). */
+CREATE OR ALTER PROCEDURE sales.usp_Deliveries_GetFileCandidates
+AS
+BEGIN
+    SET NOCOUNT ON;
+    WITH Base AS (
+        SELECT h.OrderId, MAX(h.CreatedAt) AS BaseAt
+        FROM sales.OrderStatusHistory h
+        WHERE h.ToStatus IN (N'Sent', N'Cancelled')
+        GROUP BY h.OrderId
+    ), Files AS (
+        SELECT i.OrderId, SUM(ISNULL(d.SizeBytes, 0)) AS OrderFileBytes, COUNT(*) AS OrderFileCount
+        FROM sales.Deliveries d JOIN sales.OrderItems i ON i.Id = d.OrderItemId
+        WHERE d.DeliveryType = N'File'
+        GROUP BY i.OrderId
+    )
+    SELECT d.Id AS DeliveryId, d.OrderItemId, i.OrderId, d.Value AS FilePath, d.SizeBytes, b.BaseAt, f.OrderFileBytes, f.OrderFileCount
+    FROM sales.Deliveries d
+    JOIN sales.OrderItems i ON i.Id = d.OrderItemId
+    JOIN sales.Orders o ON o.Id = i.OrderId
+    JOIN Base b ON b.OrderId = i.OrderId
+    JOIN Files f ON f.OrderId = i.OrderId
+    WHERE d.DeliveryType = N'File' AND d.FileExpiredAt IS NULL AND o.Status <> N'ToFulfill'
+    ORDER BY b.BaseAt, d.Id;
+END
+GO
+
+/* sales.usp_Deliveries_MarkFileExpired · F3/B3.6 · 2026-12-16
+   Marca el archivo de una entrega como borrado por vencimiento. Devuelve 1 si lo marcó. */
+CREATE OR ALTER PROCEDURE sales.usp_Deliveries_MarkFileExpired
+    @DeliveryId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    UPDATE sales.Deliveries SET FileExpiredAt = SYSUTCDATETIME()
+    WHERE Id = @DeliveryId AND DeliveryType = N'File' AND FileExpiredAt IS NULL;
+    SELECT @@ROWCOUNT;
+END
+GO
+
+/* sales.usp_Orders_GetCustomerActivity · F3/B3.6 · 2026-12-16
+   Lo que pasó con las entregas del lado del cliente (5A): descargas, claves mostradas y archivos vencidos, del más nuevo al más viejo. */
+CREATE OR ALTER PROCEDURE sales.usp_Orders_GetCustomerActivity
+    @OrderId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT e.OccurredAt, e.EventType, TRY_CAST(JSON_VALUE(e.Data, N'$.deliveryId') AS INT) AS DeliveryId
+    FROM logs.EventLogs e
+    WHERE e.Entity = N'Order' AND e.EntityId = CAST(@OrderId AS NVARCHAR(100))
+      AND e.EventType IN (N'Sales.DeliveryDownloaded', N'Sales.DeliveryKeyShown', N'Sales.DeliveryFileExpired')
+    ORDER BY e.Id DESC;
+END
+GO
+
 -- Fin del script: apaga la protección de versión y, si se activó, repite el aviso al final (SSMS lo muestra como lo último).
 SET NOEXEC OFF;
 GO
 IF OBJECT_ID(N'dbo.SchemaVersions', N'U') IS NOT NULL
 BEGIN
-    IF EXISTS (SELECT 1 FROM dbo.SchemaVersions) AND NOT EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE Id = N'2026-12-16_014_F3-B3.5_avisos_tiempo_real')
+    IF EXISTS (SELECT 1 FROM dbo.SchemaVersions) AND NOT EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE Id = N'2026-12-16_015_F3-B3.6_entrega_cliente')
         RAISERROR(N'No se aplicó nada: la base de datos está en una versión anterior. Aplica primero los incrementales que falten de scripts_db/historial/.', 16, 1);
 END
 GO

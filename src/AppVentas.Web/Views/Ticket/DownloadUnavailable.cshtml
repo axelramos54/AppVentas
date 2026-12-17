@@ -1,0 +1,10 @@
+@model string
+@* Descarga del ticket que no se pudo servir (F3/B3.6): enlace firmado vencido o alterado, archivo borrado por vencimiento
+   o pedido que ya no está «Enviada»/«Terminada». No revela cuál de los casos fue más allá del mensaje. *@
+<section class="av-download-gone" role="status">
+    <i class="bi bi-file-earmark-x" aria-hidden="true"></i>
+    <h1>No pudimos descargar el archivo</h1>
+    <p>@Model</p>
+    <p>Regresa a tu ticket con el enlace que guardaste y toca «Descargar» otra vez. Si sigue sin funcionar, escríbenos con tu código de pedido.</p>
+    <a class="btn btn-primary" href="/">Ir al inicio</a>
+</section>

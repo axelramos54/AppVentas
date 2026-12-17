@@ -115,7 +115,7 @@ export function toast(message, { icon = 'bi-check-circle', delay = 3500, action 
     new window.bootstrap.Toast(element, { delay }).show();
 }
 
-window.av = Object.assign(window.av ?? {}, { toast, setTheme: setThemeChoice, track: (data) => sendEvent(data) });
+window.av = Object.assign(window.av ?? {}, { toast, copy: (text) => copyText(text), setTheme: setThemeChoice, track: (data) => sendEvent(data) });
 
 applyTheme(readThemeChoice());
 

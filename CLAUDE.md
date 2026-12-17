@@ -40,6 +40,8 @@ dotnet build
 dotnet test
 dotnet run --project src/AppVentas.Web
 powershell -ExecutionPolicy Bypass -File herramientas/recrear-bd.ps1 -Base AppVentas_Test
+powershell -ExecutionPolicy Bypass -File herramientas/aplicar-incrementales.ps1 -Base AppVentas -SoloRevisar
+powershell -ExecutionPolicy Bypass -File herramientas/respaldar-llaves.ps1
 sqlcmd -S ".\SQLEXPRESS" -E -C -d AppVentas -b -f 65001 -i "scripts_db/historial/<script>.sql"
 ```
 Con la app corriendo: `/dev`, `/dev/bloque/{id}`, `/dev/api/checks?bloque={id}`.

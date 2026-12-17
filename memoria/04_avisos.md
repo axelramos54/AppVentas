@@ -32,6 +32,7 @@
 - **Detalle:** 1 sitio, 256 MB de RAM, 1 BD de 1 GB, sin envío de correo, sin tareas programadas, HTTPS por ticket, solo centro de datos en Europa. Por eso: los bots van dentro de la misma app, los archivos en disco, la recuperación de contraseña es sin correo y no hay procesos programados (la depuración de logs es manual y las estadísticas se calculan bajo demanda).
 - **Revisar en:** B1.7 y F7; antes si el usuario cambia a Premium.
 - **Acción requerida:** Claude Code respeta estas restricciones. Si el usuario cambia de plan, proponer los ajustes.
+- **Nota (2026-12-16, B3.6):** sin tareas programadas, la limpieza de archivos entregados vencidos (regla 3C) corre dentro de la app: al arrancar y cada 6 h mientras está encendida (`DeliveryFileCleanupService`). Si el hosting duerme la app, la limpieza ocurre en el siguiente arranque; un archivo puede durar algo más que su plazo, nunca menos.
 
 ### A-002 · HTTPS en el hosting se pide por ticket
 - **Estado:** Abierto
@@ -99,6 +100,7 @@
 - **Detalle:** en MonsterASP la BD se crea desde el panel, así que **no** se ejecuta `00_crear_bd.sql`. Se ejecutan `01`, `02` y `03` conectados a esa BD (SSMS o `sqlcmd`). `04_datos_demo.sql` **nunca** va a producción.
 - **Revisar en:** cada publicación.
 - **Acción requerida:** Claude Code prepara el orden de ejecución; el usuario lo ejecuta o autoriza.
+- **Nota (2026-12-16, B3.6):** nueva herramienta `herramientas/aplicar-incrementales.ps1`: compara `dbo.SchemaVersions` de la BD indicada con `scripts_db/historial/` y aplica en orden solo los que faltan (se detiene si hay un hueco o un error; nunca ejecuta consolidados ni demo). Con `-Usuario` pide la contraseña en pantalla para el hosting. Verificada aplicando 001–015 a una BD vacía: queda igual (estructura, datos de sistema y código de los SP) que una BD creada con los consolidados.
 
 ### A-011 · Datos demo solo en local y pruebas
 - **Estado:** Abierto
@@ -138,6 +140,7 @@
 - **Nota (2026-12-16, B3.2):** se suma `2026-12-16_011_F3-B3.2_carrito.sql`. Faltan 008, 009, 010 y 011, en ese orden.
 - **Nota (2026-12-16, B3.3):** se suma `2026-12-16_012_F3-B3.3_agendar.sql`. Faltan 008, 009, 010, 011 y 012, en ese orden.
 - **Nota (2026-12-16, B3.3, incidente):** el usuario corrió el consolidado `02` sobre la BD del hosting (que está en 007) y salieron errores `Invalid column name 'RowVer'`: los consolidados crean una BD desde cero, no actualizan una existente. Los procedimientos que sí compilaron quedaron en su versión nueva. **Arreglo:** aplicar en orden 008–012 (verificado en una copia 001–007: queda igual que una BD nueva). Desde B3.3 los consolidados `01`–`03` traen una **protección de versión**: en una BD con versiones anteriores avisan y no ejecutan nada.
+- **Nota (2026-12-16, B3.6):** al hosting le faltan **008 a 015** (en ese orden). La forma recomendada de ponerlo al día: `herramientas/aplicar-incrementales.ps1 -Servidor <servidor> -Base db85479 -Usuario <usuario> -SoloRevisar` para ver qué falta, y sin `-SoloRevisar` para aplicarlo. Las BD locales `AppVentas` y `AppVentas_Test` están en 015 y se compararon: misma estructura y mismo código.
 
 ### A-018 · Editor de temas (paletas por temporada o promoción)
 - **Estado:** Abierto
@@ -154,6 +157,7 @@
 - **Detalle:** las claves entregadas se guardan cifradas con Data Protection; sus llaves viven en `{Storage:RootPath}/llaves` (fuera del repositorio). Si esa carpeta se pierde o no se copia al publicar, las claves ya entregadas no se pueden descifrar (habría que capturarlas otra vez) y se cierran las sesiones. En el hosting la carpeta debe persistir entre publicaciones y respaldarse.
 - **Revisar en:** B7.1 (ruta de almacenamiento) y en cada publicación.
 - **Acción requerida:** Claude Code verifica en B7.1 que la publicación no borre `almacen/`; el **usuario** respalda la carpeta del hosting.
+- **Nota (2026-12-16, B3.6):** nueva herramienta `herramientas/respaldar-llaves.ps1`: guarda `almacen/llaves` en un `.zip` con fecha en `Documentos\AppVentas-respaldos` (se niega a guardarlo dentro del repositorio) y explica cómo restaurarlo. En B3.6, si las llaves faltan, el cliente ve «No se pudo mostrar esta clave. Escríbenos y te ayudamos» en vez de un error. Sigue abierto: el **usuario** respalda las llaves locales con la herramienta y las del hosting por FTP; B7.1 verifica que publicar no borre `almacen/`.
 
 ---
 

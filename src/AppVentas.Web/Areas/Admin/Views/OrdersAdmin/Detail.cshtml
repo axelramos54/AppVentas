@@ -4,7 +4,8 @@
 @using AppVentas.Web.Infrastructure.Catalog
 @inject Microsoft.Extensions.Options.IOptions<OrderFileOptions> FileSettings
 @* Detalle de un pedido (F3/B3.4): acciones según el estado y los permisos (las irreversibles piden confirmación), comprobantes (1A),
-   entregas por línea (2A), contacto (5A), claves ocultas con registro (6A), nuevo enlace del ticket (7A) y línea de tiempo. *@
+   entregas por línea (2A), contacto (5A), claves ocultas con registro (6A), nuevo enlace del ticket (7A) y línea de tiempo.
+   B3.6: uso del cliente por entrega (descargas y claves mostradas), plazo de los archivos y archivos vencidos. *@
 @{
     var o = Model.Order;
     var d = Model.Detail;
@@ -183,6 +184,10 @@
         @* ===== Líneas y entregas (2A, 6A) ===== *@
         <section class="av-admin-card" id="entregas" aria-labelledby="titulo-entregas">
             <h2 id="titulo-entregas" class="h6 av-form-section-title">@(deliverables.Count == 1 ? "Elemento y entrega" : "Elementos y entregas")</h2>
+            @if (Model.RetentionText is { } retentionText)
+            {
+                <p class="av-muted small" data-av-retention><i class="bi bi-clock-history" aria-hidden="true"></i> @retentionText@(Model.FilesExpireAt is { } filesExpire ? $" (hasta el {Model.Local(filesExpire)})" : ", contados desde que se envíe el pedido").</p>
+            }
             @if (o.Status is OrderStatuses.PendingPayment or OrderStatuses.ReceiptReceived or OrderStatuses.Rejected)
             {
                 <p class="av-muted small">Las entregas se registran cuando confirmes el pago.</p>
@@ -221,9 +226,14 @@
                             <div class="av-delivery-value">
                                 @switch (delivery.DeliveryType)
                                 {
+                                    case "File" when delivery.FileExpiredAt is { } expiredAt:
+                                        <i class="bi bi-file-earmark-x" aria-hidden="true"></i>
+                                        <span>@(delivery.FileName ?? "Archivo") <span class="av-tag av-tag--warn" data-av-file-expired>Archivo vencido el @Model.Local(expiredAt)</span></span>
+                                        break;
                                     case "File":
                                         <i class="bi bi-file-earmark-arrow-down" aria-hidden="true"></i>
                                         <a href="/admin/pedidos/@o.Code/entregas/@delivery.Id/archivo">@(delivery.FileName ?? "Archivo")</a>
+                                        @if (delivery.SizeBytes is { } deliverySize) { <span class="av-muted small">@OrderFileStore.Megabytes(deliverySize)</span> }
                                         break;
                                     case "Link":
                                         <i class="bi bi-link-45deg" aria-hidden="true"></i>
@@ -245,6 +255,19 @@
                                 }
                                 <span class="av-muted small ms-auto">@Model.Local(delivery.UpdatedAt ?? delivery.CreatedAt)</span>
                             </div>
+                            @* B3.6 (5A): uso del cliente y plazo del archivo (3C). *@
+                            @if (delivery.DeliveryType is "File" or "Key")
+                            {
+                                var uses = Model.CustomerUsesOf(delivery.Id);
+                                <p class="av-delivery-usage small av-muted mb-0" data-av-customer-uses="@uses">
+                                    @(uses == 0 ? (delivery.DeliveryType == "File" ? "El cliente aún no lo descarga" : "El cliente aún no la muestra")
+                                        : delivery.DeliveryType == "File" ? $"Descargado por el cliente {uses} {(uses == 1 ? "vez" : "veces")}" : $"Mostrada al cliente {uses} {(uses == 1 ? "vez" : "veces")}")
+                                    @if (delivery.DeliveryType == "File" && delivery.FileExpiredAt is null && Model.FilesExpireAt is { } filesUntil)
+                                    {
+                                        <span>· disponible hasta el @Model.Local(filesUntil)</span>
+                                    }
+                                </p>
+                            }
                             @if (delivery.DeliveryType == "Key" && Model.RevealsOf(delivery.Id).Any())
                             {
                                 <details class="av-reveals">

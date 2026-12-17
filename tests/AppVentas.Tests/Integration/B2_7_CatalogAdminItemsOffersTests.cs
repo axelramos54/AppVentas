@@ -28,6 +28,16 @@ public partial class B2_7_CatalogAdminTests
 
     private static string Version(string html) => Regex.Match(html, "name=\"Form.RowVersion\" value=\"([^\"]+)\"").Groups[1].Value;
 
+    /// <summary>Estado, dirección final, título y errores visibles de una respuesta, para entender una falla intermitente.</summary>
+    private static string Diagnose(HttpResponseMessage response, string html)
+    {
+        var title = Regex.Match(html, "<title>([^<]*)</title>").Groups[1].Value;
+        var errors = Regex.Matches(html, "class=\"[^\"]*(?:validation-summary-errors|field-validation-error|text-danger|av-form-error)[^\"]*\"[^>]*>(.*?)</", RegexOptions.Singleline)
+            .Select(m => Regex.Replace(m.Groups[1].Value, "<[^>]+>", " ").Trim()).Where(t => t.Length > 0);
+        var toast = Regex.Match(html, "data-av-initial-toast=\"([^\"]*)\"").Groups[1].Value;
+        return $"Sin aviso de conflicto. {(int)response.StatusCode} {response.RequestMessage?.RequestUri?.PathAndQuery} · «{title}» · toast «{toast}» · errores: {string.Join(" | ", errors)}";
+    }
+
     [Fact]
     public async Task Elementos_ListaConBusquedaFiltrosYPaginas()
     {
@@ -197,7 +207,9 @@ public partial class B2_7_CatalogAdminTests
             var order = Regex.Matches(await one.Content.ReadAsStringAsync(), "id=\"paquete-(\\d+)\"").Select(m => int.Parse(m.Groups[1].Value)).ToList();
 
             Assert.Equal([ids[1], ids[0]], order);                                         // editar no cambia el orden
-            Assert.Contains("Otra persona guardó cambios en este paquete", await two.Content.ReadAsStringAsync());
+            // Diagnóstico (2026-12-16): falló una vez sin poder reproducirse; si vuelve a pasar, el mensaje dice qué página llegó.
+            var twoHtml = await two.Content.ReadAsStringAsync();
+            Assert.True(twoHtml.Contains("Otra persona guardó cambios en este paquete", StringComparison.Ordinal), Diagnose(two, twoHtml));
         }
         finally
         {

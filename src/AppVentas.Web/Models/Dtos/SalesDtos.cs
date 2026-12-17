@@ -113,6 +113,8 @@ public sealed class DeliveryDto
     public string Value { get; init; } = "";
     public bool IsProtected { get; init; }
     public string? FileName { get; init; }
+    public long? SizeBytes { get; init; }          // B3.6: peso del archivo subido
+    public DateTime? FileExpiredAt { get; init; }  // B3.6: se borró por vencimiento
     public DateTime CreatedAt { get; init; }
     public DateTime? UpdatedAt { get; init; }
 }
@@ -180,4 +182,25 @@ public sealed class OrderNoticeDto
     public string Channel { get; init; } = "";
     public string Status { get; init; } = "";
     public string StatusName { get; init; } = "";
+}
+
+/// <summary>Archivo entregado que sigue en disco, con los datos de su pedido para la regla de retención (F3/B3.6).</summary>
+public sealed class DeliveryFileCandidateDto
+{
+    public int DeliveryId { get; init; }
+    public int OrderItemId { get; init; }
+    public int OrderId { get; init; }
+    public string FilePath { get; init; } = "";
+    public long? SizeBytes { get; init; }
+    public DateTime BaseAt { get; init; }
+    public long OrderFileBytes { get; init; }
+    public int OrderFileCount { get; init; }
+}
+
+/// <summary>Descarga, clave mostrada o archivo vencido del lado del cliente (F3/B3.6, 5A).</summary>
+public sealed class CustomerActivityDto
+{
+    public DateTime OccurredAt { get; init; }
+    public string EventType { get; init; } = "";
+    public int? DeliveryId { get; init; }
 }

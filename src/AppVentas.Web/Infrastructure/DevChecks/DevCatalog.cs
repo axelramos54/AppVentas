@@ -55,7 +55,7 @@ public static class DevCatalog
             B("B3.3", "Agendar pedido y ticket", L("Agendar (con algo en el carrito)", "/carrito/agendar"), L("Aviso de privacidad", "/privacidad"), L("JSON de checks", "/dev/api/checks?bloque=B3.3")),
             B("B3.4", "Gestión de pedidos (admin)", L("Pedidos", "/admin/pedidos"), L("Por atender", "/admin/pedidos?vista=por-atender"), L("JSON de checks", "/dev/api/checks?bloque=B3.4")),
             B("B3.5", "Notificaciones en tiempo real", L("Pedidos", "/admin/pedidos"), L("JSON de checks", "/dev/api/checks?bloque=B3.5")) with { Panel = "_DevRealtime" },
-            B("B3.6", "Entrega al cliente"),
+            B("B3.6", "Entrega al cliente", L("Pedidos", "/admin/pedidos"), L("JSON de checks", "/dev/api/checks?bloque=B3.6")),
         ]),
         new("F4", "Cuenta de usuario",
         [

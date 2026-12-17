@@ -27,6 +27,7 @@ public static class SiteSettingKeys
     public const string TransferInstructions = "Payment.TransferInstructions";
     public const string ReceiptInstructions = "Payment.ReceiptInstructions";   // B3.3 (5A)
     public const string PrivacyNotice = "Legal.PrivacyNotice";                 // B3.3 (7A, A-009)
+    public const string SupportWhatsApp = "Support.WhatsApp";                  // B3.6 (6A)
 
     public static readonly IReadOnlyList<string> All =
         [HeroEyebrow, HeroTitle, HeroDescription, HeroButton, ShelfMaxItems, AsideStepsTitle, AsideSteps, AsideSupportHours,

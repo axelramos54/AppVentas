@@ -1,10 +1,12 @@
 @model AppVentas.Web.Models.ViewModels.TicketViewModel
 @using AppVentas.Web.Infrastructure.Catalog
 @using AppVentas.Web.Infrastructure.Sales
+@using AppVentas.Web.Models.ViewModels
 @* Ticket del cliente (F3/B3.3): código grande con copiar, estado, avance, cómo pagar, detalle y datos del pedido.
    El enlace con su token es la única llave: se ofrece copiarlo o compartirlo y se recuerda en este navegador (4A).
    Sin datos de transferencia capturados: «En breve te compartiremos los datos para transferir» (6A).
-   Telegram, WhatsApp y el pago en línea quedan como «Próximamente» (B6.4 y F8). Versión para imprimir con @media print. *@
+   Telegram, WhatsApp y el pago en línea quedan como «Próximamente» (B6.4 y F8). Versión para imprimir con @media print.
+   B3.6: «Tus entregables» con «Descargar» (enlace firmado de 5 min), claves con «Mostrar» y «Copiar» (no se imprimen) y enlaces con «Abrir». *@
 @{
     var o = Model.Detail.Order;
     var pay = Model.Payment;
@@ -122,6 +124,109 @@
                 </section>
             }
 
+            @* ===== Tus entregables (B3.6): visibles con el pedido «Enviada» o «Terminada» (1A) ===== *@
+            @if (Model.Deliveries is { } dl && (dl.Visible || dl.Preparing))
+            {
+                <section class="av-ticket-card" id="entregables" aria-labelledby="entregables-titulo" data-av-deliveries>
+                    <h2 id="entregables-titulo">Tus entregables</h2>
+                    @if (dl.Preparing)
+                    {
+                        <p class="av-ticket-note" data-av-deliveries-preparing><i class="bi bi-hourglass-split" aria-hidden="true"></i> Estamos preparando tus entregas. Aparecerán aquí en cuanto estén listas.</p>
+                    }
+                    else
+                    {
+                        @if (Model.DeliveryMessage is { } deliveryMessage)
+                        {
+                            <p class="av-ticket-alert" role="alert"><i class="bi bi-info-circle" aria-hidden="true"></i> @deliveryMessage</p>
+                        }
+                        @if (dl.FilesAvailableUntil is { } until && dl.Items.Any(i => i.Kind == "File" && !i.FileExpired))
+                        {
+                            <p class="av-ticket-note" data-av-files-until><i class="bi bi-clock" aria-hidden="true"></i> Descarga tus archivos antes del <strong>@TicketViewModel.DateText(until)</strong>; después se borran para liberar espacio.</p>
+                        }
+
+                        @* Token del ticket y antifalsificación para «Mostrar» (el token nunca va en la dirección de estas peticiones). *@
+                        <form hidden data-av-key-form>
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="@TicketLinks.TokenParam" value="@Model.Token" />
+                        </form>
+
+                        <ul class="av-ticket-deliveries">
+                            @foreach (var d in dl.Items)
+                            {
+                                var delivery = d.Delivery;
+                                var icon = d.Kind switch { "File" => "bi-file-earmark-arrow-down", "Key" => "bi-key", "Link" => "bi-link-45deg", _ => "bi-hourglass-split" };
+                                <li class="av-ticket-delivery @(d.FileExpired ? "is-gone" : null)" data-av-delivery="@d.Kind">
+                                    <span class="av-ticket-delivery-icon" aria-hidden="true"><i class="bi @icon"></i></span>
+                                    <div class="av-ticket-delivery-body">
+                                        <p class="av-ticket-delivery-name">@d.Item.Name</p>
+                                        @switch (d.Kind)
+                                        {
+                                            case "File":
+                                                <p class="av-ticket-delivery-meta">
+                                                    @if (d.BundleName is { } bundleFile) { <span>De @bundleFile</span> }
+                                                    @if (d.FileExpired) { <span>Ya no está disponible</span> }
+                                                    else
+                                                    {
+                                                        <span class="av-ticket-delivery-file">@(delivery!.FileName ?? "Archivo")</span>
+                                                        @if (delivery.SizeBytes is { } size) { <span>@TicketViewModel.SizeText(size)</span> }
+                                                    }
+                                                </p>
+                                                break;
+                                            case "Key":
+                                                <p class="av-ticket-delivery-meta">@if (d.BundleName is { } bundleKey) { <span>De @bundleKey</span> } <span>Clave</span></p>
+                                                <p class="av-ticket-delivery-secret">
+                                                    <span class="av-mono av-no-print" data-av-key-value aria-live="polite">••••••••••••</span>
+                                                    <span class="av-print-only">Consulta tu clave en el sitio.</span>
+                                                </p>
+                                                break;
+                                            case "Link":
+                                                <p class="av-ticket-delivery-meta">@if (d.BundleName is { } bundleLink) { <span>De @bundleLink</span> } <span>@TicketViewModel.LinkHost(delivery!.Value)</span></p>
+                                                break;
+                                            default:
+                                                <p class="av-ticket-delivery-meta">En preparación</p>
+                                                break;
+                                        }
+                                    </div>
+                                    <div class="av-ticket-delivery-actions av-no-print">
+                                        @switch (d.Kind)
+                                        {
+                                            case "File" when !d.FileExpired:
+                                                <form method="post" action="/pedido/@Model.Detail.Order.Code/entregas/@delivery!.Id/descargar">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="@TicketLinks.TokenParam" value="@Model.Token" />
+                                                    <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-download" aria-hidden="true"></i> Descargar</button>
+                                                </form>
+                                                break;
+                                            case "Key":
+                                                <button type="button" class="btn av-btn-secondary btn-sm" data-av-key-show="/pedido/@Model.Detail.Order.Code/entregas/@delivery!.Id/clave" aria-label="Mostrar la clave de @d.Item.Name">
+                                                    <i class="bi bi-eye" aria-hidden="true"></i> <span>Mostrar</span>
+                                                </button>
+                                                <button type="button" class="av-icon-action" data-av-key-copy aria-label="Copiar la clave de @d.Item.Name">
+                                                    <i class="bi bi-copy" aria-hidden="true"></i>
+                                                </button>
+                                                break;
+                                            case "Link":
+                                                <a class="btn btn-primary btn-sm" href="@delivery!.Value" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Abrir</a>
+                                                <button type="button" class="av-icon-action" data-av-copy="@delivery.Value" data-av-copy-done="Enlace copiado" aria-label="Copiar el enlace de @d.Item.Name">
+                                                    <i class="bi bi-copy" aria-hidden="true"></i>
+                                                </button>
+                                                break;
+                                        }
+                                    </div>
+                                </li>
+                            }
+                        </ul>
+
+                        @if (dl.SupportWhatsAppUrl is { } support)
+                        {
+                            <p class="av-ticket-note av-no-print" data-av-support>
+                                <i class="bi bi-whatsapp" aria-hidden="true"></i> ¿Algo no funciona? <a href="@support" target="_blank" rel="noopener noreferrer">Escríbenos por WhatsApp</a>
+                            </p>
+                        }
+                    }
+                </section>
+            }
+
             <section class="av-ticket-card" aria-labelledby="detalle-titulo">
                 <h2 id="detalle-titulo">Detalle</h2>
                 <ul class="av-checkout-lines">
@@ -188,3 +293,7 @@
 
     <p class="av-ticket-print-link">Consulta tu pedido en: @Model.AbsoluteUrl</p>
 </article>
+
+@section Scripts {
+    <script type="module" src="~/js/ticket-deliveries.js" asp-append-version="true"></script>
+}

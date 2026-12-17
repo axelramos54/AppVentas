@@ -56,6 +56,12 @@ public sealed record OrderAdminExtras(IReadOnlyList<OrderActorDto> Actors, IRead
 /// <summary>Detalle del admin: el pedido, los datos que solo ve el equipo y la máquina de estados.</summary>
 public sealed record AdminOrderView(OrderDetail Detail, OrderAdminExtras Extras, OrderStateMachine Machine)
 {
+    /// <summary>Descargas, claves mostradas y archivos vencidos del lado del cliente (B3.6, 5A).</summary>
+    public IReadOnlyList<CustomerActivityDto> CustomerActivity { get; init; } = [];
+
+    /// <summary>Cuándo vence (o venció) cada archivo subido, según la regla de retención (B3.6, 3C).</summary>
+    public DeliveryRetentionInfo? Retention { get; init; }
+
     public string? ActorPhone(int? userId) => userId is null ? null : Extras.Actors.FirstOrDefault(a => a.Id == userId)?.Phone;
 }
 
@@ -91,6 +97,7 @@ public sealed class OrderAdminService(
     IOrderFileStore files,
     IEventLogger events,
     TimeProvider clock,
+    DeliveryRetention retention,
     ILogger<OrderAdminService> logger) : IOrderAdminService
 {
     public const string KeyRevealedEvent = "Sales.DeliveryKeyRevealed";
@@ -115,7 +122,13 @@ public sealed class OrderAdminService(
         if (extras.IsFailure) return Result<AdminOrderView?>.Failure(extras.Code, extras.Message, extras.Detail);
         var machine = await orders.GetStateMachineAsync(ct);
         if (machine.IsFailure) return Result<AdminOrderView?>.Failure(machine.Code, machine.Message, machine.Detail);
-        return Result<AdminOrderView?>.Success(new AdminOrderView(detail.Value, extras.Value, machine.Value));
+        var activity = await repository.GetCustomerActivityAsync(orderId, ct); // B3.6
+        if (activity.IsFailure) return Result<AdminOrderView?>.Failure(activity.Code, activity.Message, activity.Detail);
+        return Result<AdminOrderView?>.Success(new AdminOrderView(detail.Value, extras.Value, machine.Value)
+        {
+            CustomerActivity = activity.Value,
+            Retention = retention.For(detail.Value),
+        });
     }
 
     public Task<Result<string>> ChangeStatusAsync(int orderId, string toStatus, string? comment, int userId, byte[]? rowVersion, CancellationToken ct) =>
@@ -149,7 +162,7 @@ public sealed class OrderAdminService(
                 var stored = await files.SaveDeliveryAsync(input.File, input.FileName, ct);
                 if (stored.IsFailure) return Result<int>.Failure(stored.Code, stored.Message, stored.Detail);
                 uploaded = stored.Value;
-                saved = await orders.SaveDeliveryAsync(orderItemId, "File", uploaded.Path, uploaded.OriginalName ?? "archivo", userId, ct);
+                saved = await orders.SaveDeliveryAsync(orderItemId, "File", uploaded.Path, uploaded.OriginalName ?? "archivo", userId, ct, uploaded.SizeBytes);
                 break;
             case DeliveryInput.Key:
                 saved = await orders.SaveDeliveryAsync(orderItemId, "Key", input.Text ?? "", null, userId, ct);

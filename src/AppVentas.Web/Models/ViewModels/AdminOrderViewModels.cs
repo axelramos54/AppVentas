@@ -162,9 +162,38 @@ public sealed record AdminOrderDetailViewModel(
                     line?.Name, null, null));
             }
 
+            // B3.6 (5A): lo que hizo el cliente con sus entregas, y los archivos que se borraron por vencimiento.
+            foreach (var a in View.CustomerActivity)
+            {
+                var name = DeliveryName(a.DeliveryId);
+                var (icon, title, who) = a.EventType switch
+                {
+                    SalesEvents.DeliveryDownloaded => ("bi-download", "El cliente descargó", "Cliente"),
+                    SalesEvents.DeliveryKeyShown => ("bi-eye", "El cliente mostró la clave", "Cliente"),
+                    _ => ("bi-trash3", "Archivo borrado por vencimiento", "Sistema"),
+                };
+                entries.Add(new AdminTimelineEntry(a.OccurredAt, icon, title, name, who, null));
+            }
+
             return entries.OrderByDescending(e => e.AtUtc).ToList();
         }
     }
+
+    /* ===== B3.6: entrega al cliente ===== */
+
+    /// <summary>Veces que el cliente descargó el archivo o mostró la clave de una entrega.</summary>
+    public int CustomerUsesOf(int deliveryId) => View.CustomerActivity.Count(a =>
+        a.DeliveryId == deliveryId && a.EventType is SalesEvents.DeliveryDownloaded or SalesEvents.DeliveryKeyShown);
+
+    /// <summary>«Disponible hasta …» de los archivos subidos (null mientras el pedido no se ha enviado).</summary>
+    public DateTime? FilesExpireAt => View.Retention?.ExpiresAt;
+
+    public string? RetentionText => View.Retention is { } r
+        ? $"{r.Files} {(r.Files == 1 ? "archivo" : "archivos")} · {OrderFileStore.Megabytes(r.Bytes)} · se guardan {r.Days} días"
+        : null;
+
+    private string? DeliveryName(int? deliveryId) =>
+        Detail.Deliveries.FirstOrDefault(d => d.Id == deliveryId) is { } d ? Detail.Items.FirstOrDefault(i => i.Id == d.OrderItemId)?.Name : null;
 
     public string Local(DateTime utc) => ToLocal(utc).ToString("d MMM yyyy, HH:mm", CultureInfo.GetCultureInfo("es-MX"));
 

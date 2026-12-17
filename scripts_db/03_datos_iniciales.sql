@@ -1,4 +1,4 @@
-/* 03_datos_iniciales.sql · F0/B0.3 · 2026-12-06 · actualizado F3/B3.5 · 2026-12-16
+/* 03_datos_iniciales.sql · F0/B0.3 · 2026-12-06 · actualizado F3/B3.6 · 2026-12-16
    Datos iniciales: roles, permisos, tipos de acción y configuración.
    Se ejecuta también en producción. Re-ejecutable (MERGE / IF NOT EXISTS).
    Al final registra en dbo.SchemaVersions los incrementales que ya incluyen los consolidados 01–03. */
@@ -16,7 +16,7 @@ GO
    Al agregar un incremental nuevo, actualiza aquí su Id en 01, 02 y 03 (lo comprueba B3_3_ScriptGuardTests). */
 IF OBJECT_ID(N'dbo.SchemaVersions', N'U') IS NOT NULL   -- anidado: en una BD nueva la tabla aún no existe
 BEGIN
-    IF EXISTS (SELECT 1 FROM dbo.SchemaVersions) AND NOT EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE Id = N'2026-12-16_014_F3-B3.5_avisos_tiempo_real')
+    IF EXISTS (SELECT 1 FROM dbo.SchemaVersions) AND NOT EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE Id = N'2026-12-16_015_F3-B3.6_entrega_cliente')
     BEGIN
         RAISERROR(N'Esta base de datos está en una versión anterior y los consolidados no la actualizan. No se ejecutó nada de este script; los errores que aparezcan después son solo de compilación. Aplica en orden los incrementales de scripts_db/historial/ que falten en dbo.SchemaVersions.', 16, 1);
         SET NOEXEC ON;
@@ -161,7 +161,8 @@ GO
 MERGE dbo.SiteSettings AS t
 USING (VALUES
     (N'Payment.ReceiptInstructions', N'', N'Text', N'Pagos', N'Envío del comprobante', N'Cómo enviar el comprobante (p. ej., «Envíalo al WhatsApp 55… con tu código»). Vacío = texto general.', 6),
-    (N'Legal.PrivacyNotice',         N'', N'Text', N'Legal', N'Aviso de privacidad', N'Texto de /privacidad (un párrafo por línea). Vacío = «Aviso de privacidad en preparación».', 1)
+    (N'Legal.PrivacyNotice',         N'', N'Text', N'Legal', N'Aviso de privacidad', N'Texto de /privacidad (un párrafo por línea). Vacío = «Aviso de privacidad en preparación».', 1),
+    (N'Support.WhatsApp',            N'', N'Text', N'Soporte', N'WhatsApp de soporte', N'Número de WhatsApp (10 dígitos) para «¿Algo no funciona?» en el ticket. Vacío = no se muestra.', 1)   -- B3.6 (6A)
 ) AS s ([Key], Value, DataType, GroupName, Label, Description, SortOrder)
 ON t.[Key] = s.[Key]
 WHEN MATCHED THEN UPDATE SET DataType = s.DataType, GroupName = s.GroupName, Label = s.Label, Description = s.Description, SortOrder = s.SortOrder
@@ -187,7 +188,8 @@ USING (VALUES
     (N'2026-12-16_011_F3-B3.2_carrito', N'B3.2', N'Carrito: precios vigentes, paquetes, combinación al iniciar sesión y limpieza de vencidos.'),
     (N'2026-12-16_012_F3-B3.3_agendar', N'B3.3', N'Agendar pedido: vaciar lo pedido del carrito, pedidos recientes, comprobante y aviso de privacidad.'),
     (N'2026-12-16_013_F3-B3.4_pedidos_admin', N'B3.4', N'Gestión de pedidos (admin): listado por pestañas, datos del detalle y nota al confirmar sin comprobante.'),
-    (N'2026-12-16_014_F3-B3.5_avisos_tiempo_real', N'B3.5', N'Notificaciones en tiempo real: datos del aviso y contador «Por atender».')
+    (N'2026-12-16_014_F3-B3.5_avisos_tiempo_real', N'B3.5', N'Notificaciones en tiempo real: datos del aviso y contador «Por atender».'),
+    (N'2026-12-16_015_F3-B3.6_entrega_cliente', N'B3.6', N'Entrega al cliente: peso y vencimiento de archivos, actividad del cliente y WhatsApp de soporte.')
 ) AS s (Id, Block, Description)
 ON t.Id = s.Id
 WHEN NOT MATCHED THEN
@@ -199,7 +201,7 @@ SET NOEXEC OFF;
 GO
 IF OBJECT_ID(N'dbo.SchemaVersions', N'U') IS NOT NULL
 BEGIN
-    IF EXISTS (SELECT 1 FROM dbo.SchemaVersions) AND NOT EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE Id = N'2026-12-16_014_F3-B3.5_avisos_tiempo_real')
+    IF EXISTS (SELECT 1 FROM dbo.SchemaVersions) AND NOT EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE Id = N'2026-12-16_015_F3-B3.6_entrega_cliente')
         RAISERROR(N'No se aplicó nada: la base de datos está en una versión anterior. Aplica primero los incrementales que falten de scripts_db/historial/.', 16, 1);
 END
 GO

@@ -36,7 +36,26 @@ public sealed record TicketViewModel(OrderDetail Detail, string Token, PaymentIn
         ? Detail.Receipts.Where(r => r.Status == "Rejected").OrderByDescending(r => r.ReviewedAt ?? r.CreatedAt).FirstOrDefault()?.ReviewComment
         : null;
 
+    /// <summary>«Tus entregables» (B3.6). Vacío fuera del ticket.</summary>
+    public TicketDeliveries? Deliveries { get; init; }
+
+    /// <summary>Aviso tras un «Descargar» que no se pudo (archivo vencido o pedido cambiado).</summary>
+    public string? DeliveryMessage { get; init; }
+
     public string CreatedText => LocalText(Detail.Order.CreatedAt);
+
+    /// <summary>«15 de enero de 2027» en hora de México.</summary>
+    public static string DateText(DateTime utc) =>
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), MexicoTime.Zone)
+            .ToString("d 'de' MMMM 'de' yyyy", CultureInfo.GetCultureInfo("es-MX"));
+
+    /// <summary>Peso legible: «850 KB», «12.4 MB».</summary>
+    public static string SizeText(long bytes) => bytes < 1024 * 1024
+        ? string.Create(CultureInfo.InvariantCulture, $"{Math.Max(1, (int)Math.Ceiling(bytes / 1024.0))} KB")
+        : string.Create(CultureInfo.InvariantCulture, $"{bytes / (1024 * 1024.0):0.#} MB");
+
+    /// <summary>Dominio de un enlace para mostrarlo corto (el enlace completo se abre o se copia).</summary>
+    public static string LinkHost(string url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.Host : url;
 
     public static string LocalText(DateTime utc) =>
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), MexicoTime.Zone)

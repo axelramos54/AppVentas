@@ -1,4 +1,4 @@
-/* 01_base_de_datos.sql · F0/B0.3 · 2026-12-06 · actualizado F3/B3.5 · 2026-12-16
+/* 01_base_de_datos.sql · F0/B0.3 · 2026-12-06 · actualizado F3/B3.6 · 2026-12-16
    Estado consolidado más reciente de esquemas, tablas e índices.
    Se ejecuta conectado a la BD de destino (sqlcmd -d). No menciona el nombre de la BD.
    Re-ejecutable: IF OBJECT_ID(...) IS NULL / IF NOT EXISTS. */
@@ -16,7 +16,7 @@ GO
    Al agregar un incremental nuevo, actualiza aquí su Id en 01, 02 y 03 (lo comprueba B3_3_ScriptGuardTests). */
 IF OBJECT_ID(N'dbo.SchemaVersions', N'U') IS NOT NULL   -- anidado: en una BD nueva la tabla aún no existe
 BEGIN
-    IF EXISTS (SELECT 1 FROM dbo.SchemaVersions) AND NOT EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE Id = N'2026-12-16_014_F3-B3.5_avisos_tiempo_real')
+    IF EXISTS (SELECT 1 FROM dbo.SchemaVersions) AND NOT EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE Id = N'2026-12-16_015_F3-B3.6_entrega_cliente')
     BEGIN
         RAISERROR(N'Esta base de datos está en una versión anterior y los consolidados no la actualizan. No se ejecutó nada de este script; los errores que aparezcan después son solo de compilación. Aplica en orden los incrementales de scripts_db/historial/ que falten en dbo.SchemaVersions.', 16, 1);
         SET NOEXEC ON;
@@ -654,6 +654,8 @@ BEGIN
         Value        NVARCHAR(2000)  NOT NULL,
         IsProtected  BIT             NOT NULL,
         FileName     NVARCHAR(200)   NULL,
+        SizeBytes    BIGINT          NULL,          -- B3.6: peso del archivo subido
+        FileExpiredAt DATETIME2(3)   NULL,          -- B3.6: el archivo se borró por vencimiento (regla 3C)
         CreatedAt    DATETIME2(3)    NOT NULL CONSTRAINT DF_Deliveries_CreatedAt DEFAULT SYSUTCDATETIME(),
         CreatedBy    INT             NULL,
         UpdatedAt    DATETIME2(3)    NULL,
@@ -689,7 +691,7 @@ SET NOEXEC OFF;
 GO
 IF OBJECT_ID(N'dbo.SchemaVersions', N'U') IS NOT NULL
 BEGIN
-    IF EXISTS (SELECT 1 FROM dbo.SchemaVersions) AND NOT EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE Id = N'2026-12-16_014_F3-B3.5_avisos_tiempo_real')
+    IF EXISTS (SELECT 1 FROM dbo.SchemaVersions) AND NOT EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE Id = N'2026-12-16_015_F3-B3.6_entrega_cliente')
         RAISERROR(N'No se aplicó nada: la base de datos está en una versión anterior. Aplica primero los incrementales que falten de scripts_db/historial/.', 16, 1);
 END
 GO
