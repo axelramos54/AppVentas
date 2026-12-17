@@ -11,8 +11,8 @@
 
 ## Estado actual
 
-- **Último bloque cerrado:** B3.6 — Entrega al cliente (2026-12-16) · cierra F3
-- **Bloque en curso / siguiente:** B4.1 — Registro e inicio de sesión de clientes (F4) · **implementado, en revisión del usuario** (decisiones 1A, 2A, correo opcional sin repetirse, 4A, sin vinculación automática) · falta su confirmación para cerrar
+- **Último bloque cerrado:** B4.1 — Registro e inicio de sesión de clientes (2026-12-16)
+- **Bloque en curso / siguiente:** B4.2 — Perfil (F4)
 - **Fecha de inicio del proyecto:** 2026-12-05
 
 ---
@@ -214,11 +214,11 @@
 ## F4 — Cuenta de usuario
 
 ### B4.1 — Registro e inicio de sesión de clientes ⚠️ A-009
-- [ ] T4.1.1 Registro: nombre, teléfono, correo opcional y contraseña, con validación.
-- [ ] T4.1.2 Inicio de sesión público con el estilo del sitio.
-- [ ] T4.1.3 Página de aviso de privacidad con texto configurable.
-- [ ] T4.1.4 Fusión del carrito de invitado al iniciar sesión.
-- [ ] T4.1.5 Pruebas y *checks*.
+- [x] T4.1.1 Registro: nombre, teléfono, correo opcional y contraseña, con validación. ✅ 2026-12-16
+- [x] T4.1.2 Inicio de sesión público con el estilo del sitio. ✅ 2026-12-16
+- [x] T4.1.3 Página de aviso de privacidad con texto configurable. ✅ 2026-12-16
+- [x] T4.1.4 Fusión del carrito de invitado al iniciar sesión. ✅ 2026-12-16
+- [x] T4.1.5 Pruebas y *checks*. ✅ 2026-12-16
 
 ### B4.2 — Perfil
 - [ ] T4.2.1 Ver y editar datos personales.

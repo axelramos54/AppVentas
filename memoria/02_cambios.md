@@ -1584,3 +1584,12 @@
 - **Archivos:** `Controllers/AccountController.cs`, `Infrastructure/Auth/{AccountService,AuthOptions,AuthServiceCollectionExtensions,MustChangePasswordMiddleware}.cs`, `Data/Repositories/AuthRepository.cs`, `Models/Dtos/AuthDtos.cs`, `Models/ViewModels/{AccountViewModels,AdminSettingsViewModels}.cs`, `Infrastructure/Settings/{SettingsEditor,SiteSettingsService,SettingsServiceCollectionExtensions}.cs`, `Areas/Admin/Controllers/SettingsAdminController.cs`, `Areas/Admin/Views/SettingsAdmin/Index.cshtml`, `Views/Account/{Login,Register,ChangePassword}.cshtml`, `Views/Shared/_AccountNav.cshtml`, `Views/Privacy/Index.cshtml`, `Infrastructure/Admin/AdminMenu.cs`, `Infrastructure/DevChecks/{B4_1_CustomerAccountChecks,DevCatalog}.cs`, `wwwroot/js/{account,admin-settings}.js`, `wwwroot/css/{site,admin}.css`, pruebas (`B4_1_*` nuevas; rutas `/cuenta` en `AppFactory`, B1.5, B1.6, B2.7 y B3.4), `scripts_db/…`, `documentos/aviso_privacidad_borrador.txt`.
 - **Pruebas:** 649/649 (609 + 40 nuevas). Compilación sin advertencias nuevas. Revisión visual de `/cuenta/registro` en una instancia aparte (puerto 5199).
 - **Commit:** `[F4/B4.1] Registro e inicio de sesión de clientes` (a petición del usuario; el bloque sigue en revisión hasta su confirmación).
+
+### 2026-12-16 19:37 · F4 · B4.1 · Cierre
+- **Qué:** el usuario revisó B4.1 y pidió cerrarlo. T4.1.1–T4.1.5 marcadas en Pasos; «Estado actual» → B4.2 (Perfil). La implementación ya está en `387f9c9` (subido a `origin/main`).
+- **Pendientes que siguen (usuario):**
+  - aplicar 016 en el hosting con `herramientas/aplicar-incrementales.ps1` (A-017);
+  - capturar en `/admin/configuracion` el aviso de privacidad final (A-009, sigue abierto hasta entonces), los datos de pago y el WhatsApp de soporte;
+  - anotar el transporte de `/dev/bloque/B3.5` en producción (A-003).
+- **Archivos:** `memoria/03_pasos.md`, `memoria/02_cambios.md`.
+- **Commit:** `[F4/B4.1] Cierre del bloque`
